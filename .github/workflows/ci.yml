@@ -79,5 +79,5 @@ jobs:
           retention-days: 14
 
       - name: Audit dependencies
-        # Preserve the threshold set in JAguilar4k/ArchivumParfums-Hexagonal#335.
-        run: npm audit --audit-level=critical
+        # Fails on high and critical advisories, the threshold of JAguilar4k/ArchivumParfums-Hexagonal#125.
+        run: npm audit --audit-level=high
