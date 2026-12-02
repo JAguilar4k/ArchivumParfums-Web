@@ -157,3 +157,73 @@ export const recommendation: Schemas['RecommendationResource'] = {
     presentaciones: featuredPerfume.presentaciones,
   }],
 }
+
+// The panel of the store (#12), for the owner.
+export const panelPath = '/panel'
+const panelLine = (id: string, changes: Partial<Schemas['OrderLineResource']>): Schemas['OrderLineResource'] => ({
+  id, tipo: 'botella', presentacion_id: featuredPerfume.presentaciones[0]!.id, botella_id: null, perfume: featuredPerfume.nombre,
+  ml: null, presentacion_ml: 50, cantidad: 1, precio_unitario: 185_000, paquete_id: null, estado: 'pendiente', ...changes,
+})
+export const panelOrders: Schemas['OrderResource'][] = [
+  {
+    ...demoOrder,
+    id: '0193b0d4-0000-7000-8000-0000000000e1',
+    estado: 'listo',
+    subtotal: 194_500,
+    por_cobrar_ahora: 0,
+    pagado: 102_000,
+    saldo: 92_500,
+    creado_en: '2026-11-29T10:42:00-06:00',
+    vence_en: null,
+    lineas: [
+      panelLine('0193b0d4-0000-7000-8000-0000000000f1', { estado: 'recibida' }),
+      panelLine('0193b0d4-0000-7000-8000-0000000000f2', { tipo: 'decant', presentacion_id: null, botella_id: 'b-1', ml: 5, presentacion_ml: null, precio_unitario: 9_500, estado: 'preparada' }),
+    ],
+  },
+  {
+    ...demoOrder,
+    id: '0193b0d4-0000-7000-8000-0000000000e2',
+    estado: 'encargado',
+    pagado: 102_000,
+    saldo: 92_500,
+    creado_en: '2026-11-28T16:20:00-06:00',
+    vence_en: null,
+    lineas: [
+      panelLine('0193b0d4-0000-7000-8000-0000000000f3', { estado: 'encargada' }),
+      panelLine('0193b0d4-0000-7000-8000-0000000000f4', { tipo: 'decant', presentacion_id: null, botella_id: 'b-1', ml: 5, presentacion_ml: null, precio_unitario: 9_500, estado: 'reservada' }),
+    ],
+  },
+]
+export const panelPerfume: Schemas['PanelPerfume'] = {
+  id: featuredPerfume.id,
+  marca: featuredPerfume.marca,
+  nombre: featuredPerfume.nombre,
+  concentracion: 'Eau de Parfum',
+  genero: 'Unisex',
+  familia: 'Amaderada',
+  descripcion: 'Oud ahumado con un fondo de ámbar.',
+  notas: { salida: ['Azafrán'], corazon: ['Oud'], fondo: ['Ámbar', 'Cuero'] },
+  etiquetas: { momento: ['noche'], clima: ['frio'], ocasion: ['Cena'] },
+  activo: true,
+  presentaciones: featuredPerfume.presentaciones,
+}
+export const panelVariants: Schemas['PanelPerfumeVariant'][] = featuredPerfume.presentaciones.map((variant, index) => ({
+  id: variant.id, ml: variant.ml, precio_venta: variant.precio_venta, precio_manual: index === 0 ? null : variant.precio_venta, activa: true,
+}))
+export const panelBottle: Schemas['PanelBottle'] = {
+  id: '0193b0d4-0000-7000-8000-0000000000c1',
+  presentacion_id: featuredPerfume.presentaciones[1]!.id,
+  perfume: { id: featuredPerfume.id, marca: featuredPerfume.marca, nombre: featuredPerfume.nombre },
+  presentacion: { id: featuredPerfume.presentaciones[1]!.id, ml: 100 },
+  ml_totales: 100,
+  ml_restantes: 80,
+  ml_reservados: 10,
+  ml_disponibles: 70,
+  estado: 'abierta',
+  abierta_en: '2026-11-01T12:00:00-06:00',
+  notas: 'En la vitrina del mostrador',
+}
+export const panelMovements: Schemas['PanelMovement'][] = [
+  { id: 'm-2', tipo: 'reserva', ml: -10, motivo: null, fecha: '2026-11-28T16:20:00-06:00', hecho_por: null, linea_pedido_id: 'l-1', canjeado: false },
+  { id: 'm-1', tipo: 'ajuste', ml: -10, motivo: 'Derrame al servir', fecha: '2026-11-20T10:00:00-06:00', hecho_por: 'Cuenta Dueña', linea_pedido_id: null, canjeado: false },
+]

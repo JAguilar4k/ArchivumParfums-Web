@@ -154,6 +154,16 @@ La vista "Tiendas de la plataforma" (`/plataforma/tiendas`, `src/features/platfo
 - **Después del 201** una línea con `role="status"` dice qué tienda se registró y con qué correo inicia sesión su dueño, el formulario se vacía y la lista se vuelve a cargar.
 - **Accesibilidad (AAA).** Cada campo tiene su pista antes del control, ligada con `aria-describedby`; el botón lleva `aria-disabled` mientras la solicitud está en curso, y cada enlace a una vitrina nombra su tienda.
 
+### Panel de la tienda
+
+El panel (`/panel`, `src/features/panel`, [#12](https://github.com/JAguilar4k/ArchivumParfums-Web/issues/12)) es solo del rol `dueno`, que llega ahí al iniciar sesión sin otra ruta de regreso y lo encuentra en el menú de la sesión como "Panel de la tienda". Un colaborador que abre una de sus rutas ve "Sin permiso", y la API responde 403 de todos modos.
+
+- **Pedidos** (`/panel/pedidos`): la lista de `GET /panel/pedidos` con filtro por estado y página en la dirección, y el detalle con los pasos, los productos, el cobro y las acciones que admite su estado: preparar los decants, marcar no disponible una botella encargada, marcar como listo, entregar, registrar el pago en la tienda (SINPE o efectivo, con referencia) y revisar los reembolsos.
+- **Perfumes** (`/panel/perfumes`): búsqueda por marca o nombre, alta y edición con notas por capa y etiquetas, activar o desactivar, la foto y las presentaciones con el precio de venta que calcula la API y el precio manual opcional.
+- **Botellas para decants** (`/panel/botellas`): registrar una botella abierta, ver sus ml totales, restantes, reservados y disponibles, ajustarlos con motivo obligatorio y ver el historial de movimientos.
+- **Confirmación y errores.** Cada acción que cambia algo se confirma antes (WCAG 3.3.4 y 3.3.6), el foco va a la opción que no cambia nada, y un 409 de la API se muestra con su mensaje junto al botón. Después de una acción una línea con `role="status"` dice qué pasó y el foco vuelve al título.
+- **Pendiente.** Los proveedores y las órdenes de compra esperan a JAguilar4k/ArchivumParfums-Hexagonal#176.
+
 ## Vitrina y recomendaciones
 
 Las páginas públicas de una tienda ([#128](https://github.com/JAguilar4k/ArchivumParfums-Hexagonal/issues/128)) llevan su slug en la ruta y no piden sesión. La raíz (`/`) abre la tienda de `VITE_DEFAULT_BUSINESS_SLUG`.
@@ -338,6 +348,7 @@ ArchivumParfums-Web/
 │   │   ├── help/         "Ayuda y glosario"
 │   │   ├── session/      store de la sesión, guardias por rol, "Iniciar sesión" y menú
 │   │   ├── platform/     "Tiendas de la plataforma", para quien la administra (#347)
+│   │   ├── panel/        panel del dueño: pedidos, perfumes y botellas (#12)
 │   │   ├── registration/ "Crear cuenta" con el aviso de privacidad
 │   │   └── errors/       rutas de "Sin permiso" y "No encontrado"
 │   └── shared/           lo que usan varias funcionalidades: config.ts, money.ts,
@@ -373,3 +384,4 @@ El registro de asistencia y revisiones previo a la separación está en el READM
 | Umbral de `npm audit` en CI ([#125](https://github.com/JAguilar4k/ArchivumParfums-Hexagonal/issues/125), [#335](https://github.com/JAguilar4k/ArchivumParfums-Hexagonal/issues/335)) | Claude Code | El regreso del paso de auditoría a `--audit-level=high` y el texto de "Integración continua", como resultado de la autoauditoría del 1 de diciembre de 2026. | `npm audit --audit-level=high` termina con 0 (11 avisos moderados de herramientas de desarrollo) y `npm audit --omit=dev` no encuentra avisos. Revisión humana pendiente. |
 | Aviso crítico de `cross-spawn` ([#125](https://github.com/JAguilar4k/ArchivumParfums-Hexagonal/issues/125)) | Claude Code | La actualización de `cross-spawn` de 7.0.6 a 7.1.2 en `package-lock.json`, solo esa entrada, y el texto de "Integración continua". | `npm ci` instala el lockfile sin cambios, `npm audit --audit-level=high` termina con 0 (11 avisos moderados de herramientas de desarrollo), `npm audit --omit=dev` no encuentra avisos, y lint, Vitest y build pasan en local. Revisión humana pendiente. |
 | Rediseño Noir y menú de accesibilidad ([#15](https://github.com/JAguilar4k/ArchivumParfums-Web/issues/15)) | Claude Code | Sobre la rama de Basukazo (`feat/revamp-interfaz-actualizada`): colores, formas y títulos Noir con Bodoni Moda, el menú de accesibilidad, la franja de avisos con pausa, el inicio rediseñado, los frascos de estudio en SVG, el paso de los textos a tuteo y las pruebas nuevas, a partir de los mockups aprobados por Julián. | `npm run api:check`, `lint`, `type-check`, las 225 pruebas de Vitest, `build` y los 21 recorridos de Playwright pasan en local, con 0 hallazgos de axe (WCAG 2.2 AAA) en tema oscuro y claro a 1280 y 390 px, en el menú de accesibilidad y en la vitrina con letra AAA y contraste alto, y sin desborde a 320 px. Revisión humana pendiente. |
+| Panel de la tienda: pedidos, perfumes y botellas ([#12](https://github.com/JAguilar4k/ArchivumParfums-Web/issues/12)) | Claude Code | El marco del panel con sus rutas para el rol `dueno`, las vistas de pedidos, perfumes y botellas con sus acciones confirmadas, el destino al iniciar sesión, el enlace del menú, las pruebas de Vitest y las de Playwright con axe, a partir de los mockups Noir aprobados por Julián y de las reglas de la API. | `lint`, `type-check`, las 239 pruebas de Vitest, `build` y los 5 recorridos nuevos de Playwright pasan en local, con 0 hallazgos de axe (WCAG 2.2 AAA) en cada vista del panel en tema claro y oscuro a 1280 y 390 px y sin desborde a 320 px. Revisión humana pendiente. |

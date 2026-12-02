@@ -1,0 +1,217 @@
+import { afterEach, describe, expect, it } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
+
+import { fakeApi, json, problem } from '@/api/__tests__/fakeApi'
+import { orderOf, ORDER_ID } from '@/features/orders/__tests__/fixtures'
+import { cleanUp, open, page } from '@/features/storefront/__tests__/fixtures'
+import type { PanelBottle } from '../bottles/bottle'
+
+afterEach(cleanUp)
+
+const BOTTLE_ID = '0193b0d4-0000-7000-8000-0000000000c1'
+
+function bottleOf(changes: Partial<PanelBottle> = {}): PanelBottle {
+  return {
+    id: BOTTLE_ID,
+    presentacion_id: 'p-1-100',
+    perfume: { id: 'pf-1', marca: 'Maison Noctis', nombre: 'Oud Nocturno' },
+    presentacion: { id: 'p-1-100', ml: 100 },
+    ml_totales: 100,
+    ml_restantes: 80,
+    ml_reservados: 10,
+    ml_disponibles: 70,
+    estado: 'abierta',
+    abierta_en: '2026-11-01T12:00:00-06:00',
+    notas: null,
+    ...changes,
+  }
+}
+
+function buttonNamed(wrapper: Awaited<ReturnType<typeof open>>['wrapper'], name: string) {
+  const button = wrapper.findAll('button').find((item) => item.text() === name)
+
+  if (!button) throw new Error(`No button named ${name}`)
+
+  return button
+}
+
+describe('the panel of the store', () => {
+  it('opens on the orders of the store and filters them by state from the address', async () => {
+    const { requests } = fakeApi({ 'GET /panel/pedidos': () => json(200, page([orderOf({ estado: 'listo', pagado: 72000, saldo: 62500 })])) })
+    const { wrapper, router } = await open('/panel', 'dueno')
+
+    expect(router.currentRoute.value.name).toBe('panel-orders')
+    expect(wrapper.get('h1').text()).toBe('Pedidos')
+    expect(wrapper.get('nav[aria-label="Secciones del panel"] [aria-current="page"]').text()).toBe('Pedidos')
+    expect(wrapper.get('tbody tr').text()).toContain('Ana Cliente')
+    expect(wrapper.get('tbody tr').text()).toContain('Listo para entregar')
+
+    await router.push({ name: 'panel-orders', query: { estado: 'listo' } })
+    await flushPromises()
+
+    const last = new URL(requests[requests.length - 1]?.url ?? '')
+    expect(last.searchParams.get('estado')).toBe('listo')
+    expect(wrapper.get('.panel-tabs [aria-current="page"]').text()).toBe('Listos')
+    expect(wrapper.get('.results-summary[role="status"]').text()).toBe('Listos: 1 pedido, página 1 de 1.')
+    expect(document.activeElement).toBe(wrapper.get('h1').element)
+  })
+
+  it('shows "Sin permiso" to a collaborator who opens the panel by its address', async () => {
+    fakeApi({})
+    const { wrapper } = await open('/panel/pedidos', 'colaborador')
+
+    expect(wrapper.get('h1').text()).toBe('Sin permiso')
+  })
+
+  it('prepares the decants of an order after a confirmation and announces it', async () => {
+    const confirmed = orderOf({ estado: 'confirmado', por_cobrar_ahora: 0, pagado: 72000, saldo: 62500 })
+    const { requests } = fakeApi({
+      [`GET /panel/pedidos/${ORDER_ID}`]: () => json(200, { data: confirmed }),
+      [`POST /panel/pedidos/${ORDER_ID}/preparacion`]: () =>
+        json(200, { data: { ...confirmed, lineas: confirmed.lineas.map((line) => line.tipo === 'decant' ? { ...line, estado: 'preparada' } : line) } }),
+    })
+    const { wrapper } = await open(`/panel/pedidos/${ORDER_ID}`, 'dueno')
+
+    await buttonNamed(wrapper, 'Preparar los decants').trigger('click')
+    expect(document.activeElement?.textContent?.trim()).toBe('No, volver')
+    expect(requests.some((request) => request.method === 'POST')).toBe(false)
+
+    await buttonNamed(wrapper, 'Sí, preparar los decants').trigger('click')
+    await flushPromises()
+
+    expect(requests.filter((request) => request.method === 'POST')).toHaveLength(1)
+    expect(wrapper.get('.status-message[role="status"]').text()).toBe('Se prepararon los decants del pedido.')
+    expect(wrapper.text()).toContain('Preparada')
+    expect(wrapper.findAll('button').some((button) => button.text() === 'Preparar los decants')).toBe(false)
+  })
+
+  it('explains the 409 of an order that cannot be delivered yet', async () => {
+    const ready = orderOf({ estado: 'listo', pagado: 134500, saldo: 0 })
+    fakeApi({
+      [`GET /panel/pedidos/${ORDER_ID}`]: () => json(200, { data: ready }),
+      [`POST /panel/pedidos/${ORDER_ID}/entrega`]: () =>
+        problem(409, 'conflicto', 'El reembolso pendiente debe resolverse antes de entregar el pedido.'),
+    })
+    const { wrapper } = await open(`/panel/pedidos/${ORDER_ID}`, 'dueno')
+
+    await buttonNamed(wrapper, 'Entregar el pedido').trigger('click')
+    await buttonNamed(wrapper, 'Sí, entregar el pedido').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.get('.problem-notice[role="alert"]').text()).toBe('El reembolso pendiente debe resolverse antes de entregar el pedido.')
+    expect(document.activeElement?.textContent?.trim()).toBe('Entregar el pedido')
+  })
+
+  it('records the balance paid in the store with its method and reference after a confirmation', async () => {
+    let paid = false
+    const ready = orderOf({ estado: 'listo', pagado: 72000, saldo: 62500 })
+    const { requests } = fakeApi({
+      [`GET /panel/pedidos/${ORDER_ID}`]: () =>
+        json(200, { data: paid ? { ...ready, pagado: 134500, saldo: 0 } : ready }),
+      [`POST /panel/pedidos/${ORDER_ID}/pagos-manuales`]: () => {
+        paid = true
+
+        return json(201, {
+          data: {
+            id: 'pm-1', proposito: 'saldo', monto: 62500, pasarela: 'manual', estado: 'confirmado', metodo: 'efectivo',
+            referencia: 'Recibo 0042', registrado_por: { id: 'u-1', nombre: 'Dana Dueña' }, registrado_en: '2026-11-20T10:00:00-06:00',
+          },
+        })
+      },
+    })
+    const { wrapper } = await open(`/panel/pedidos/${ORDER_ID}`, 'dueno')
+
+    expect((wrapper.get('#pago-monto').element as HTMLInputElement).value).toBe('62500')
+    await wrapper.get('input[name="metodo"][value="efectivo"]').setValue(true)
+    await wrapper.get('#pago-referencia').setValue('Recibo 0042')
+    await wrapper.get('form[aria-labelledby="pago-manual-titulo"]').trigger('submit')
+    expect(wrapper.get('#pago-pregunta').text()).toContain('efectivo')
+
+    await buttonNamed(wrapper, 'Sí, registrar el pago').trigger('click')
+    await flushPromises()
+
+    const payment = requests.find((request) => request.method === 'POST')
+    expect(await payment?.json()).toEqual({ metodo: 'efectivo', monto: 62500, referencia: 'Recibo 0042' })
+    expect(wrapper.get('.status-message[role="status"]').text()).toMatch(/^Se registró un pago de ₡\s?62\s?500\.$/)
+    expect(wrapper.find('form[aria-labelledby="pago-manual-titulo"]').exists()).toBe(false)
+    expect(wrapper.findAll('button').some((button) => button.text() === 'Entregar el pedido')).toBe(true)
+  })
+
+  it('adjusts the ml of a bottle with its reason and shows the 409 of an adjustment below what is reserved', async () => {
+    let refuse = true
+    const { requests } = fakeApi({
+      [`GET /panel/botellas/${BOTTLE_ID}`]: () => json(200, { data: bottleOf() }),
+      [`GET /panel/botellas/${BOTTLE_ID}/movimientos`]: () => json(200, page([])),
+      [`POST /panel/botellas/${BOTTLE_ID}/ajustes`]: () =>
+        refuse
+          ? problem(409, 'conflicto', 'La botella no tiene suficientes ml disponibles para esa operación o está vacía.')
+          : json(201, {
+              data: {
+                movimiento: { id: 'm-1', tipo: 'ajuste', ml: -3, motivo: 'Derrame', fecha: '2026-11-20T10:00:00-06:00', hecho_por: 'Dana Dueña', linea_pedido_id: null, canjeado: false },
+                botella: bottleOf({ ml_restantes: 77, ml_disponibles: 67 }),
+              },
+            }),
+    })
+    const { wrapper } = await open(`/panel/botellas/${BOTTLE_ID}`, 'dueno')
+
+    expect(wrapper.get('h1').text()).toBe('Oud Nocturno, 100 ml')
+    await wrapper.get('#ajuste-ml').setValue('90')
+    await wrapper.get('#ajuste-motivo').setValue('Conteo')
+    await wrapper.get('form[aria-labelledby="ajuste-titulo"]').trigger('submit')
+    await buttonNamed(wrapper, 'Sí, ajustar').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.get('form[aria-labelledby="ajuste-titulo"] .problem-notice').text())
+      .toBe('La botella no tiene suficientes ml disponibles para esa operación o está vacía.')
+
+    refuse = false
+    await wrapper.get('#ajuste-ml').setValue('3')
+    await wrapper.get('#ajuste-motivo').setValue('Derrame')
+    await wrapper.get('form[aria-labelledby="ajuste-titulo"]').trigger('submit')
+    await buttonNamed(wrapper, 'Sí, ajustar').trigger('click')
+    await flushPromises()
+
+    const adjustments = requests.filter((request) => request.method === 'POST')
+    expect(await adjustments[adjustments.length - 1]?.json()).toEqual({ ml: -3, motivo: 'Derrame' })
+    expect(wrapper.get('.status-message[role="status"]').text()).toBe('Se restaron 3 ml. Quedan 67 ml disponibles.')
+    expect(document.activeElement).toBe(wrapper.get('h1').element)
+  })
+})
+
+describe('the perfumes of the panel', () => {
+  it('creates a perfume with its notes by layer and its labels, then opens it to add presentations', async () => {
+    const created = {
+      id: '0193b0d4-0000-7000-8000-0000000000d1', marca: 'Maison Noctis', nombre: 'Sal Marina', concentracion: null, genero: null,
+      familia: 'Acuática', descripcion: null, notas: { salida: ['Sal', 'Limón'], corazon: [], fondo: ['Ámbar'] },
+      etiquetas: { momento: ['dia'], clima: ['calido'], ocasion: ['Playa'] }, activo: true, presentaciones: [],
+    }
+    const { requests } = fakeApi({
+      'POST /panel/perfumes': () => json(201, { data: created }),
+      [`GET /panel/perfumes/${created.id}`]: () => json(200, { data: created }),
+      [`GET /panel/perfumes/${created.id}/presentaciones`]: () => json(200, { data: [] }),
+    })
+    const { wrapper, router } = await open('/panel/perfumes/nuevo', 'dueno')
+
+    expect(wrapper.get('h1').text()).toBe('Agregar un perfume')
+    await wrapper.get('#perfume-marca').setValue('Maison Noctis')
+    await wrapper.get('#perfume-nombre').setValue('Sal Marina')
+    await wrapper.get('#perfume-familia').setValue('Acuática')
+    await wrapper.get('#perfume-salida').setValue('Sal, Limón')
+    await wrapper.get('#perfume-fondo').setValue('Ámbar')
+    await wrapper.get('input[name="etiquetas.momento"][value="dia"]').setValue(true)
+    await wrapper.get('input[name="etiquetas.clima"][value="calido"]').setValue(true)
+    await wrapper.get('#perfume-ocasion').setValue('Playa')
+    await wrapper.get('form[aria-labelledby="perfume-datos-titulo"]').trigger('submit')
+    await flushPromises()
+
+    expect(await requests.find((request) => request.method === 'POST')?.json()).toEqual({
+      marca: 'Maison Noctis', nombre: 'Sal Marina', concentracion: null, genero: null, familia: 'Acuática', descripcion: null,
+      notas: { salida: ['Sal', 'Limón'], corazon: [], fondo: ['Ámbar'] },
+      etiquetas: { momento: ['dia'], clima: ['calido'], ocasion: ['Playa'] },
+    })
+    expect(router.currentRoute.value.name).toBe('panel-perfume')
+    expect(wrapper.get('h1').text()).toBe('Sal Marina')
+    expect(wrapper.get('.status-message[role="status"]').text()).toBe('Se agregó Sal Marina. Ahora agrega sus presentaciones y su foto.')
+    expect(wrapper.text()).toContain('Sal Marina todavía no tiene presentaciones.')
+  })
+})
