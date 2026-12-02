@@ -1,6 +1,7 @@
 <script setup lang="ts">
 withDefaults(defineProps<{
-  name: 'menu' | 'search' | 'moon' | 'sun' | 'account' | 'bag' | 'chat' | 'close' | 'minus' | 'plus'
+  name: 'menu' | 'search' | 'moon' | 'sun' | 'account' | 'bag' | 'chat' | 'close' | 'minus' | 'plus' | 'access' | 'pause'
+    | 'play'
   size?: number
 }>(), { size: 22 })
 </script>
@@ -30,6 +31,13 @@ withDefaults(defineProps<{
     <path v-else-if="name === 'chat'" d="m4 20 1.3-3.9A8 8 0 1 1 8 19Z" />
     <path v-else-if="name === 'close'" d="m6 6 12 12M18 6 6 18" />
     <path v-else-if="name === 'minus'" d="M6 12h12" />
+    <g v-else-if="name === 'access'">
+      <circle cx="12" cy="12" r="10" />
+      <circle cx="12" cy="6.6" r="1.4" />
+      <path d="M6.5 9.3 12 10.5l5.5-1.2M12 10.5v3.6l-2.6 4.6M12 14.1l2.6 4.6" />
+    </g>
+    <path v-else-if="name === 'pause'" d="M9 6v12M15 6v12" />
+    <path v-else-if="name === 'play'" d="M8 5.5v13l10-6.5Z" />
     <path v-else d="M6 12h12m-6-6v12" />
   </svg>
 </template>

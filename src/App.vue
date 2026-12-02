@@ -2,6 +2,8 @@
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 
+import AccessibilityMenu from '@/features/accessibility/AccessibilityMenu.vue'
+import NoticeBar from '@/features/accessibility/NoticeBar.vue'
 import CartDrawer from '@/features/cart/CartDrawer.vue'
 import { openCartDrawer } from '@/features/cart/drawer'
 import { useCartStore } from '@/features/cart/store'
@@ -20,15 +22,21 @@ const router = useRouter()
 const cart = useCartStore()
 const { tienda, profile, families } = provideStoreFrame()
 const { dark, toggleTheme } = useTheme()
+
+function setDark(value: boolean): void {
+  if (dark.value !== value) toggleTheme()
+}
 const store = computed(() => profile.data.value?.data)
 const count = computed(() => cart.count(tienda.value))
 const cartLabel = computed(() => (count.value === 1 ? 'Carrito, 1 producto' : `Carrito, ${count.value} productos`))
 const shopLink = computed(() => ({ name: 'storefront', params: { tienda: tienda.value } }))
 const phone = storeWhatsApp()
 const whatsapp = phone ? `https://wa.me/${encodeURIComponent(phone)}` : ''
-const notice = computed(
-  () => `Decants para probar antes de comprar${store.value?.lugar_cita ? ` · Citas de prueba en ${store.value.lugar_cita}` : ''}`,
-)
+const notices = computed(() => [
+  'Decants para probar antes de comprar la botella',
+  store.value?.lugar_cita ? `Citas de prueba en ${store.value.lugar_cita}` : 'Citas de prueba en la tienda',
+  'Paga tu pedido con ONVO o PayPal',
+])
 
 const menuOpen = ref(false)
 const searchOpen = ref(false)
@@ -68,18 +76,7 @@ function skipToContent(event: MouseEvent): void {
 
 <template>
   <a class="skip-link" :href="`#${MAIN_CONTENT_ID}`" @click="skipToContent">Saltar al contenido</a>
-  <!-- The banner scrolls as a marquee: the first copy is the one a screen reader announces and the others repeat
-       it only for the loop, so the same notice is never read twice. -->
-  <aside class="app-marquee" aria-label="Aviso de la tienda">
-    <div class="app-marquee__track">
-      <p
-        v-for="copy in 4"
-        :key="copy"
-        class="app-marquee__item"
-        :aria-hidden="copy === 1 ? undefined : 'true'"
-      >{{ notice }}</p>
-    </div>
-  </aside>
+  <NoticeBar :notices="notices" />
   <header class="app-header">
     <div class="frame-inner app-header__row">
       <div class="app-header__actions">
@@ -109,6 +106,7 @@ function skipToContent(event: MouseEvent): void {
           :aria-pressed="dark"
           @click="toggleTheme"
         ><StoreIcon :name="dark ? 'sun' : 'moon'" :size="20" /></button>
+        <AccessibilityMenu :dark="dark" @update:dark="setDark" />
         <SessionMenu />
         <button
           type="button"
