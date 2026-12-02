@@ -1,0 +1,60 @@
+import type { RouteRecordRaw } from 'vue-router'
+
+/**
+ * The panel of the store (#12), for its owner. Every view asks for a session with the role `dueno`, which the children
+ * inherit; a collaborator who opens one by its address sees "Sin permiso", and the API answers 403 all the same
+ * (abilities `orders:manage`, `payments:record` and `catalog:manage`).
+ */
+export const panelRoutes: RouteRecordRaw[] = [
+  {
+    path: '/panel',
+    component: () => import('./PanelLayout.vue'),
+    meta: { roles: ['dueno'] },
+    children: [
+      { path: '', name: 'panel', redirect: { name: 'panel-orders' } },
+      {
+        path: 'pedidos',
+        name: 'panel-orders',
+        component: () => import('./orders/PanelOrdersView.vue'),
+        meta: { title: 'Pedidos de la tienda' },
+      },
+      {
+        path: 'pedidos/:pedido',
+        name: 'panel-order',
+        component: () => import('./orders/PanelOrderView.vue'),
+        // The view replaces it with the date of the order once it arrives.
+        meta: { title: 'Pedido de la tienda' },
+      },
+      {
+        path: 'perfumes',
+        name: 'panel-perfumes',
+        component: () => import('./catalog/PanelPerfumesView.vue'),
+        meta: { title: 'Perfumes de la tienda' },
+      },
+      {
+        path: 'perfumes/nuevo',
+        name: 'panel-perfume-new',
+        component: () => import('./catalog/PanelPerfumeView.vue'),
+        meta: { title: 'Agregar un perfume' },
+      },
+      {
+        path: 'perfumes/:perfume',
+        name: 'panel-perfume',
+        component: () => import('./catalog/PanelPerfumeView.vue'),
+        meta: { title: 'Perfume de la tienda' },
+      },
+      {
+        path: 'botellas',
+        name: 'panel-bottles',
+        component: () => import('./bottles/PanelBottlesView.vue'),
+        meta: { title: 'Botellas para decants' },
+      },
+      {
+        path: 'botellas/:botella',
+        name: 'panel-bottle',
+        component: () => import('./bottles/PanelBottleView.vue'),
+        meta: { title: 'Botella para decants' },
+      },
+    ],
+  },
+]

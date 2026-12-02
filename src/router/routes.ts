@@ -4,6 +4,7 @@ import { appointmentRoutes } from '@/features/appointments/routes'
 import { errorRoutes } from '@/features/errors/routes'
 import { helpRoutes } from '@/features/help/routes'
 import { orderRoutes } from '@/features/orders/routes'
+import { panelRoutes } from '@/features/panel/routes'
 import { platformRoutes } from '@/features/platform/routes'
 import { registrationRoutes } from '@/features/registration/routes'
 import { sessionRoutes } from '@/features/session/routes'
@@ -19,5 +20,6 @@ export const routes: RouteRecordRaw[] = [
   ...helpRoutes,
   ...registrationRoutes,
   ...platformRoutes,
+  ...panelRoutes,
   ...errorRoutes,
 ]
