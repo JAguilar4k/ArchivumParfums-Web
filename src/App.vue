@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useTemplateRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 
 import AccessibilityMenu from '@/features/accessibility/AccessibilityMenu.vue'
@@ -43,6 +43,20 @@ const searchOpen = ref(false)
 const search = ref('')
 const menuTrigger = useTemplateRef<HTMLButtonElement>('menuTrigger')
 const searchTrigger = useTemplateRef<HTMLButtonElement>('searchTrigger')
+const header = useTemplateRef<HTMLElement>('header')
+let headerSize: ResizeObserver | undefined
+
+// The sticky header grows with the text size of the accessibility menu, so its height goes to --header-block-size,
+// which scroll-padding uses: a part of a page that a link or the keyboard brings into view is not hidden under it.
+onMounted(() => {
+  if (!header.value || typeof ResizeObserver === 'undefined') return
+  headerSize = new ResizeObserver(([entry]) => {
+    const height = entry ? Math.ceil(entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height) : 0
+    document.documentElement.style.setProperty('--header-block-size', `${height}px`)
+  })
+  headerSize.observe(header.value)
+})
+onBeforeUnmount(() => headerSize?.disconnect())
 
 watch(() => route.fullPath, () => {
   menuOpen.value = false
@@ -77,7 +91,7 @@ function skipToContent(event: MouseEvent): void {
 <template>
   <a class="skip-link" :href="`#${MAIN_CONTENT_ID}`" @click="skipToContent">Saltar al contenido</a>
   <NoticeBar :notices="notices" />
-  <header class="app-header">
+  <header ref="header" class="app-header">
     <div class="frame-inner app-header__row">
       <div class="app-header__actions">
         <button ref="menuTrigger" type="button" class="icon-button app-header__menu" aria-label="Abrir el menú" aria-haspopup="dialog" @click="menuOpen = true">
@@ -87,16 +101,11 @@ function skipToContent(event: MouseEvent): void {
           <StoreIcon name="search" />
         </button>
       </div>
-      <RouterLink
-        :to="shopLink"
-        class="app-header__brand"
-        @pointerenter="preloadShowcase"
-        @focusin="preloadShowcase"
-      >
+      <RouterLink :to="{ name: 'store-home', params: { tienda } }" class="app-header__brand">
         <img v-if="store?.logo_url" :src="store.logo_url" alt="" width="40" height="40" decoding="async" class="app-header__logo" />
         <span v-else class="app-header__monogram" aria-hidden="true">AP</span>
         <span class="app-header__name">{{ store?.nombre }}</span>
-        <span v-if="!store?.nombre" class="visually-hidden">Vitrina</span>
+        <span v-if="!store?.nombre" class="visually-hidden">Inicio</span>
       </RouterLink>
       <div class="app-header__actions app-header__actions--right">
         <button

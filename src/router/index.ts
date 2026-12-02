@@ -2,6 +2,16 @@ import { createRouter, createWebHistory } from 'vue-router'
 
 import { routes } from './routes'
 
+/**
+ * Room the sticky header of the store takes at the top, plus a small gap, so a part of a page that a link opens
+ * (/ayuda#decant) is not hidden under it (WCAG 2.4.11).
+ */
+export function stickyHeaderOffset(): number {
+  const header = document.querySelector('.app-header')
+
+  return header ? Math.ceil(header.getBoundingClientRect().height) + 16 : 0
+}
+
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes,
@@ -14,7 +24,7 @@ const router = createRouter({
     }
 
     if (to.hash) {
-      return { el: to.hash }
+      return { el: to.hash, top: stickyHeaderOffset() }
     }
 
     return to.path === from.path ? false : { top: 0 }

@@ -35,7 +35,7 @@ function preload(family?: string): void {
           >{{ link.title }}</a>
         </RouterLink>
       </li>
-      <li><RouterLink :to="{ name: 'help', hash: '#decant' }" @click="emit('navigate')">Decants</RouterLink></li>
+      <li><RouterLink :to="{ name: 'help' }" @click="emit('navigate')">Ayuda</RouterLink></li>
       <li>
         <RouterLink :to="{ name: 'book-appointment', params: { tienda } }" @click="emit('navigate')">Cita de prueba</RouterLink>
       </li>
