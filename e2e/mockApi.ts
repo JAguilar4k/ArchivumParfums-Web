@@ -7,6 +7,11 @@ import {
   demoOrder,
   featuredPerfume,
   owner,
+  panelBottle,
+  panelMovements,
+  panelOrders,
+  panelPerfume,
+  panelVariants,
   perfumes,
   platformAdmin,
   platformBusinesses,
@@ -150,6 +155,56 @@ export async function mockApi(page: Page, options: Options = {}) {
       }
 
       return json(route, { data: platformBusinesses })
+    }
+
+    if (parts[0] === 'panel') {
+      if (!request.headers().authorization?.endsWith('demo-owner')) {
+        return problem(route, 403, 'prohibido', 'No tiene permiso para esta acción.')
+      }
+
+      if (path === '/panel/pedidos') {
+        const estado = url.searchParams.get('estado')
+        return json(route, paginated(panelOrders.filter((item) => !estado || item.estado === estado), 20, 1))
+      }
+
+      const panelOrder = panelOrders.find((item) => item.id === parts[2])
+      if (parts[1] === 'pedidos' && panelOrder && parts.length === 3) {
+        return json(route, { data: panelOrder })
+      }
+
+      if (parts[1] === 'pedidos' && panelOrder && parts[3] === 'entrega') {
+        return problem(route, 409, 'conflicto', 'El pedido todavía tiene saldo por cobrar.')
+      }
+
+      if (path === '/panel/perfumes') {
+        return json(route, paginated([panelPerfume], 20, 1))
+      }
+
+      if (path === `/panel/perfumes/${panelPerfume.id}`) {
+        return json(route, { data: panelPerfume })
+      }
+
+      if (path === `/panel/perfumes/${panelPerfume.id}/presentaciones`) {
+        return json(route, { data: panelVariants })
+      }
+
+      if (path === '/panel/botellas') {
+        return json(route, paginated([panelBottle], 20, 1))
+      }
+
+      if (path === `/panel/botellas/${panelBottle.id}`) {
+        return json(route, { data: panelBottle })
+      }
+
+      if (path === `/panel/botellas/${panelBottle.id}/movimientos`) {
+        return json(route, paginated(panelMovements, 20, 1))
+      }
+
+      if (path === `/panel/botellas/${panelBottle.id}/ajustes`) {
+        return problem(route, 409, 'conflicto', 'La botella no tiene suficientes ml disponibles para esa operación o está vacía.')
+      }
+
+      return notFound(route)
     }
 
     if (parts[0] === 'cuenta') {
