@@ -1490,6 +1490,28 @@ button.button--secondary:hover,
   object-fit: contain;
 }
 
+/* Cards of orders and appointments: a smaller serif title, a quiet border and more room (Noir). */
+.card-list {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  gap: 1.5rem;
+}
+
+.card {
+  padding: 1.5rem;
+  border-color: var(--color-divider);
+}
+
+.card > h2 {
+  font-size: clamp(1.25rem, 2vw, 1.5rem);
+  font-weight: 400;
+  line-height: 1.2;
+}
+
+.card > h2 a {
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+}
+
 /* Accessibility menu (#15). */
 .accessibility-menu {
   display: grid;
