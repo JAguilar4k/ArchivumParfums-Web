@@ -1,6 +1,6 @@
-# archivum-web
+# ArchivumParfums Web
 
-Cliente web de ArchivumParfums: una SPA en Vue 3 con TypeScript que consume solo la API de [`archivum-api-hexagonal`](../archivum-api-hexagonal/). No tiene acceso a la base de datos ni reglas de negocio propias: precios, montos y disponibilidad siempre vienen de la API.
+Cliente web de ArchivumParfums. La SPA en Vue 3 y TypeScript consume la API del [backend](https://github.com/JAguilar4k/ArchivumParfums-Hexagonal), que calcula los precios, los montos y la disponibilidad.
 
 ## Requisitos
 
@@ -8,18 +8,21 @@ Cliente web de ArchivumParfums: una SPA en Vue 3 con TypeScript que consume solo
 |---|---|
 | Node.js | 26 LTS (26.11 o superior dentro de la 26, fijada en `engines` de `package.json`) |
 | npm | 11, el que trae Node.js 26 |
-| API | `archivum-api-hexagonal` en ejecución, según [su README](../archivum-api-hexagonal/README.md) |
+| API | Backend en ejecución para desarrollo. [Guía de instalación](https://github.com/JAguilar4k/ArchivumParfums-Hexagonal/tree/main/archivum-api-hexagonal#readme) |
 
 `node -v` y `npm -v` muestran lo instalado. Con otra versión de Node.js, `npm install` avisa con `EBADENGINE`.
 
 ## Instalación
 
+En Windows, [`instalar.bat`](https://github.com/JAguilar4k/ArchivumParfums-Hexagonal/blob/main/instalar.bat) del backend clona este repositorio junto a `ArchivumParfums-Hexagonal`, instala sus dependencias y prepara la API y la base de datos; se puede repetir sin duplicar datos. Lo que sigue es la instalación a mano.
+
 Los comandos sirven en PowerShell, en Git Bash y en una terminal de Linux o macOS.
 
-1. Entrar a la carpeta del cliente, desde la raíz del repositorio:
+1. Clonar el repositorio y entrar en su raíz.
 
    ```bash
-   cd archivum-web
+   git clone https://github.com/JAguilar4k/ArchivumParfums-Web.git
+   cd ArchivumParfums-Web
    ```
 
 2. Instalar las dependencias exactas de `package-lock.json`:
@@ -28,14 +31,14 @@ Los comandos sirven en PowerShell, en Git Bash y en una terminal de Linux o macO
    npm ci
    ```
 
-3. Copiar el ejemplo de variables de entorno:
+3. Revisar la configuración. Con el backend clonado al lado, en `../ArchivumParfums-Hexagonal`, el cliente lee sus variables `VITE_` del único `.env` del proyecto, `../ArchivumParfums-Hexagonal/archivum-api-hexagonal/.env`, y no hace falta otro archivo. Sin el backend al lado, se copia el ejemplo:
 
    ```bash
    cp .env.example .env              # Git Bash, Linux o macOS
    Copy-Item .env.example .env       # PowerShell
    ```
 
-   Si la API corre en otra dirección o puerto, se cambia `VITE_API_URL` en `.env`.
+   Si la API corre en otra dirección o puerto, se cambia `VITE_API_URL` en el `.env` que corresponda.
 
 4. Levantar el servidor de desarrollo, con la API ya en ejecución:
 
@@ -49,13 +52,17 @@ Los comandos sirven en PowerShell, en Git Bash y en una terminal de Linux o macO
 
 Vite solo expone al navegador las variables que empiezan con `VITE_`. Todas se declaran en `.env.example`, con su tipo en `env.d.ts`, y se leen desde `src/shared/config.ts`; ningún archivo del código tiene una dirección escrita. `.env` nunca se versiona.
 
+`vite.config.ts` toma las variables de `../ArchivumParfums-Hexagonal/archivum-api-hexagonal/.env` cuando ese archivo existe, para que el proyecto tenga un solo `.env`; en ese caso se ignora el `.env` de esta carpeta. Ese archivo también guarda los secretos de la API, pero el navegador solo recibe las variables `VITE_`. Sin el backend al lado, como en CI, se usa el `.env` de esta carpeta.
+
 | Variable | Ejemplo | Para qué sirve |
 |---|---|---|
 | `VITE_API_URL` | `http://localhost:8000/api/v1` | Dirección base de la API, con el prefijo `/api/v1`. |
 | `VITE_DEFAULT_BUSINESS_SLUG` | `archivumparfums` | Tienda que abre la raíz del cliente (`/`); `archivumparfums` es la tienda piloto de los seeders. |
-| `VITE_STORE_WHATSAPP` | `50600000000` | Número de demostración en formato internacional, sin `+`. El enlace a WhatsApp se oculta si la variable está vacía. |
+| `VITE_STORE_WHATSAPP` | Vacío | Número público de WhatsApp de la tienda, incluido el código del país. Se admite un `+` inicial. El enlace se oculta si la variable está vacía o el formato es inválido. |
 
 Las variables se leen al compilar: después de cambiar `.env`, se reinicia `npm run dev` o se vuelve a ejecutar `npm run build`.
+
+En el despliegue, definí las variables `VITE_*` antes de compilar y publicá `dist/`. Configurá el alojamiento para entregar `index.html` al abrir directamente una ruta de Vue Router. En el backend, `ARCHIVUM_WEB_ORIGIN` lleva el origen público de la SPA y `PAYMENTS_RETURN_URL` y `PAYMENTS_CANCEL_URL` llevan las rutas de retorno de ese mismo sitio.
 
 ## Comandos
 
@@ -70,31 +77,32 @@ Las variables se leen al compilar: después de cambiar `.env`, se reinicia `npm 
 | `npm run test` | Ejecuta las pruebas unitarias con Vitest una vez. |
 | `npm run test:watch` | Ejecuta las pruebas cada vez que cambia un archivo. |
 | `npm run test:e2e` | Ejecuta las pruebas de flujos, accesibilidad y tiempos de navegación con Playwright y respuestas simuladas. |
-| `npm run api:types` | Regenera `src/api/schema.ts` desde `../archivum-api-hexagonal/openapi/v1.json`. |
+| `npm run api:types` | Regenera `src/api/schema.ts` desde `openapi/v1.json`. |
 | `npm run api:check` | Falla si `src/api/schema.ts` no coincide con `openapi/v1.json`. |
 
 Antes de abrir un pull request pasan `npm run lint`, `npm run type-check`, `npm run test`, `npm run build`, `npm run api:check` y `npm run test:e2e`. Ejecute `npx playwright install chromium` antes de la primera corrida de Playwright. El servidor de pruebas de Playwright usa respuestas simuladas y arranca sin una API local.
 
 ## Integración continua
 
-El job `Web` de [`ci.yml`](../.github/workflows/ci.yml) valida el cliente en cada pull request y en cada push a `main`, junto al job `Quality` de la API. Con la versión de Node.js de `engines` y la caché de npm, ejecuta `npm ci`, `npm run api:check`, `npm run lint`, `npm run type-check`, `npm run test`, `npm run build`, `npm run test:e2e` con Chromium y `npm audit --audit-level=critical`: falla si los tipos no coinciden con `openapi/v1.json`, si un flujo, la auditoría de accesibilidad o una medición de navegación de Playwright falla, o si hay una vulnerabilidad crítica. Las capturas y las trazas de Playwright quedan 14 días como artefacto `playwright` de la corrida; no se guardan en el repositorio. Corre en todo pull request, aunque no toque `archivum-web/`, para que el check siempre se informe.
+El job `Web` valida el cliente en cada pull request y en cada push a `main`. Usa la versión de Node.js de `engines` y ejecuta `npm ci`, `npm run api:check`, `npm run lint`, `npm run type-check`, `npm run test`, `npm run build`, `npm run test:e2e` con Chromium y `npm audit --audit-level=high`. Las capturas y las trazas de Playwright quedan 14 días como artefacto `playwright` de la corrida. [Configuración de CI](.github/workflows/ci.yml).
 
-El nivel crítico de la auditoría es temporal (#335). picomatch 4.0.7 y anteriores tienen un aviso de severidad alta ([GHSA-fc5q-39xc-vjpf](https://github.com/advisories/GHSA-fc5q-39xc-vjpf)) que todavía no tiene versión corregida, y Vite, Vitest, vue-tsc, los complementos de ESLint y Vue Router dependen de ella. Cuando `package-lock.json` tenga una picomatch corregida, el paso vuelve a `--audit-level=high` y falla otra vez con cualquier vulnerabilidad alta.
+La auditoría falla con avisos de severidad alta o crítica, el umbral de [#125](https://github.com/JAguilar4k/ArchivumParfums-Hexagonal/issues/125). El umbral `critical` que se adoptó mientras picomatch no publicaba su arreglo ([#335](https://github.com/JAguilar4k/ArchivumParfums-Hexagonal/issues/335)) se retiró el 1 de diciembre de 2026, cuando `npm audit` ya no mostraba avisos altos: quedan 11 moderados de herramientas de desarrollo (`minimatch` en `typescript-eslint` y `@vue/test-utils`) y ninguno en las dependencias de producción. El mismo día apareció un aviso crítico de `cross-spawn` ([GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m), una herramienta de desarrollo que llega por ESLint), que dejó el job en rojo en `main`; el `package-lock.json` fija la versión 7.1.2, que lo corrige.
 
-Dependabot revisa las dependencias de npm cada lunes, con el mismo prefijo `build` y el mismo grupo de versiones menores y parches que Composer ([`dependabot.yml`](../.github/dependabot.yml)).
+Dependabot revisa npm y GitHub Actions cada lunes. Las actualizaciones menores y de parche de npm se agrupan con el prefijo `build`. [Configuración de Dependabot](.github/dependabot.yml).
 
 ## Tipos de la API
 
-Ningún tipo de la API se escribe a mano. `openapi-typescript` genera `src/api/schema.ts` desde el contrato `openapi/v1.json` de la API, que genera Scramble, y `openapi-fetch` da el cliente tipado de `src/api/client.ts`. Una llamada que el contrato no permite (una ruta que no existe, un cuerpo sin un campo obligatorio o un atributo que la respuesta no tiene) hace fallar `npm run type-check`; las pruebas de `src/api/__tests__/contract.spec.ts` lo comprueban.
+Scramble genera el contrato de la API en el backend. Este repositorio versiona una copia exacta en `openapi/v1.json` y anota su commit de origen en `openapi/source.txt`. `openapi-typescript` genera `src/api/schema.ts` desde esa copia y `openapi-fetch` da el cliente tipado de `src/api/client.ts`. Una llamada fuera del contrato hace fallar `npm run type-check`.
 
-`src/api/schema.ts` se versiona y no se edita. El pull request que cambia un endpoint regenera los dos archivos y los incluye:
+Si cambia un endpoint, el PR del backend regenera el contrato con `composer openapi`. En el PR de Web, sustituí `SHA_DEL_BACKEND` por el SHA completo de un commit del backend que contenga el contrato y ejecutá desde la raíz de Web los siguientes comandos. En PowerShell usá `curl.exe`.
 
 ```bash
-cd archivum-api-hexagonal && composer openapi      # openapi/v1.json
-cd ../archivum-web && npm run api:types            # src/api/schema.ts
+curl -fsSL "https://raw.githubusercontent.com/JAguilar4k/ArchivumParfums-Hexagonal/SHA_DEL_BACKEND/archivum-api-hexagonal/openapi/v1.json" -o openapi/v1.json
+npm run api:types
+npm run api:check
 ```
 
-`npm run api:check` regenera los tipos en memoria y falla si difieren de los versionados.
+Escribí ese SHA en `openapi/source.txt` e incluí los tres archivos en el PR. `npm run api:check` compara los tipos versionados con los generados en memoria, usando la copia del contrato. El desarrollo y la CI de Web usan este archivo local.
 
 El cliente `api` toma la dirección de `VITE_API_URL`, envía `Accept: application/json` y, cuando hay sesión, su token como `Authorization: Bearer`. Cada llamada devuelve `data` si la respuesta fue exitosa o `error` con el problema RFC 9457 que documenta el contrato (`Problem` o, en una validación fallida, `ValidationProblem` con `errores` por campo):
 
@@ -132,11 +140,19 @@ Una ruta sin `meta.roles` es pública. El visitante que abre una ruta con roles 
 
 La vista "Crear cuenta" (`/crear-cuenta`, `src/features/registration`, [#194](https://github.com/JAguilar4k/ArchivumParfums-Hexagonal/issues/194)) registra una cuenta de cliente con `POST /cuentas`: envía `nombre`, `correo`, `contrasena` y `acepta_privacidad`, nunca un rol ni una tienda.
 
-- **Aviso de privacidad.** `PrivacyNotice.vue` dice qué datos guarda la cuenta, para qué y quién los ve, como los lista `docs/privacy.md` (#110). La casilla de aceptación empieza sin marcar y, sin marcarla, el formulario no se envía. La API registra la fecha y la versión aceptada (`ARCHIVUM_PRIVACY_NOTICE_VERSION`): si el texto cambia, esa versión también.
+- **Aviso de privacidad.** `PrivacyNotice.vue` dice qué datos guarda la cuenta, para qué y quién los ve. La casilla de aceptación empieza sin marcar. Al aceptar, la API guarda la fecha y la versión (`ARCHIVUM_PRIVACY_NOTICE_VERSION`), que se actualiza cuando cambia el aviso. [Política de privacidad del proyecto](https://github.com/JAguilar4k/ArchivumParfums-Hexagonal/blob/main/docs/privacy.md).
 - **Errores.** La política de contraseñas la decide la API: un 422 marca cada campo con su mensaje, conserva lo escrito salvo la contraseña y lleva el foco al primer campo con error. Mientras la solicitud está en curso el botón lleva `aria-disabled`: conserva el foco y un segundo clic no manda otro registro.
 - **Después del 201** se inicia sesión como en "Iniciar sesión" y se regresa a la ruta que el visitante quería abrir (`?redirect=`), o a la vitrina. Si la cuenta se creó pero el inicio de sesión falla, se abre "Iniciar sesión" con el correo ya escrito y el aviso "Se creó su cuenta": el correo pasa en memoria, nunca por la URL ni por el almacenamiento.
 - **Accesibilidad (AAA).** Cada campo tiene una pista antes del control, ligada con `aria-describedby`: para qué sirven el nombre y el correo, y un consejo para la contraseña que no repite la política de la API (#194): si la contraseña no la cumple, el 422 dice junto al campo qué le falta. "Mostrar la contraseña" deja revisarla. Si se envía sin marcar la casilla, el foco va a la casilla, que lee su mensaje, y el mensaje se va al marcarla. El aviso de privacidad va enmarcado dentro del formulario, y "Ayuda y glosario" explica la cuenta en "Su cuenta".
 - La contraseña solo vive en el formulario y en las dos solicitudes. "Iniciar sesión" enlaza a "Crear cuenta" con la misma ruta de regreso, y una cuenta con sesión que abre cualquiera de las dos vuelve al inicio.
+
+### Tiendas de la plataforma
+
+La vista "Tiendas de la plataforma" (`/plataforma/tiendas`, `src/features/platform`, [#347](https://github.com/JAguilar4k/ArchivumParfums-Hexagonal/issues/347)) es solo del rol `administrador_plataforma`, que llega ahí al iniciar sesión sin otra ruta de regreso y la encuentra en el menú de la sesión. Lista las tiendas de `GET /plataforma/tiendas`, cada una con el enlace a su vitrina, y registra una nueva con su dueño en `POST /plataforma/tiendas`.
+
+- **Errores.** Un slug o un correo ya usados, o un dato inválido, llegan como 422: cada campo muestra su mensaje, conserva lo escrito salvo la contraseña y el foco va al primer campo con error.
+- **Después del 201** una línea con `role="status"` dice qué tienda se registró y con qué correo inicia sesión su dueño, el formulario se vacía y la lista se vuelve a cargar.
+- **Accesibilidad (AAA).** Cada campo tiene su pista antes del control, ligada con `aria-describedby`; el botón lleva `aria-disabled` mientras la solicitud está en curso, y cada enlace a una vitrina nombra su tienda.
 
 ## Vitrina y recomendaciones
 
@@ -298,10 +314,11 @@ En un formulario, cada control lleva `name` igual a su campo de la API y `v-bind
 ## Estructura
 
 ```
-archivum-web/
+ArchivumParfums-Web/
 ├── .env.example          variables de entorno del cliente
 ├── env.d.ts              tipos de las variables de entorno
 ├── index.html
+├── openapi/              contrato v1 y commit de origen
 ├── src/
 │   ├── main.ts           crea la aplicación con Pinia, la sesión, los estilos y Vue Router
 │   ├── App.vue           marco de la página: "Saltar al contenido", cabecera, main, pie y anunciador
@@ -317,6 +334,7 @@ archivum-web/
 │   │   ├── appointments/ citas de prueba: reservar, "Mis citas", cambiar la hora y cancelar
 │   │   ├── help/         "Ayuda y glosario"
 │   │   ├── session/      store de la sesión, guardias por rol, "Iniciar sesión" y menú
+│   │   ├── platform/     "Tiendas de la plataforma", para quien la administra (#347)
 │   │   ├── registration/ "Crear cuenta" con el aviso de privacidad
 │   │   └── errors/       rutas de "Sin permiso" y "No encontrado"
 │   └── shared/           lo que usan varias funcionalidades: config.ts, money.ts,
@@ -336,4 +354,18 @@ El código se organiza por funcionalidad. Cada una vive en `src/features/<funcio
 
 ## Idioma
 
-El código, los nombres y los comentarios van en inglés; los textos de la interfaz, en español. Es la misma regla de la API ([CLAUDE.md](../CLAUDE.md), Idioma).
+El código, los nombres y los comentarios van en inglés. Los textos de la interfaz están en español. [Convenciones del proyecto](AGENTS.md).
+
+## Uso de IA
+
+El registro de asistencia y revisiones previo a la separación está en el README del proyecto original. [Registro de Uso de IA](https://github.com/JAguilar4k/ArchivumParfums-Hexagonal/blob/aa5d6f596f3694ba0c3cbffa957bc81eb391de1c/README.md#uso-de-ia).
+
+| Parte | Asistente | Qué generó la IA | Qué verificó el equipo |
+|---|---|---|---|
+| Un solo `.env` con el backend ([#349](https://github.com/JAguilar4k/ArchivumParfums-Hexagonal/issues/349)) | Claude Code | `envDir` en `vite.config.ts` hacia `../ArchivumParfums-Hexagonal/archivum-api-hexagonal` cuando ese `.env` existe, y la documentación. | Se compiló con el `.env` del backend al lado y sin él: en el primer caso el bundle toma `VITE_API_URL` de ese archivo y no contiene su `APP_KEY` ni nombres de la base; en el segundo usa el `.env` propio. Lint, tipos y Vitest (215 pruebas) pasan. Revisión humana pendiente. |
+| Separación del cliente web | Codex | Extracción del historial, configuración de CI y Dependabot, copia versionada del contrato y actualización de las instrucciones de instalación. | Codex verificó el contrato, lint, tipos, compilación, las 210 pruebas de Vitest, los 16 recorridos de Playwright y la auditoría con el umbral de CI. Revisión humana pendiente. |
+| Enlace de WhatsApp de la tienda ([#166](https://github.com/JAguilar4k/ArchivumParfums-Hexagonal/issues/166)) | Codex y Claude Code | Codex escribió la validación de `VITE_STORE_WHATSAPP` (código de país, `+` inicial opcional, hasta 15 dígitos) y sus pruebas. Claude Code la trasladó desde el backend. | Lint, tipos y las 215 pruebas de Vitest pasaron en una copia limpia. Revisión humana pendiente. |
+| Fotos de perfumes desde Cloudflare R2 ([#340](https://github.com/JAguilar4k/ArchivumParfums-Hexagonal/issues/340)) | Codex y Claude Code | Codex escribió `srcset`, `sizes` y el respaldo a la foto original en `PerfumeArt`, la tarjeta y el detalle, con sus pruebas. Claude Code los trasladó desde el backend con el contrato de #341. | `api:check`, lint, tipos, las 216 pruebas de Vitest y los 5 recorridos de `e2e/catalog.spec.ts` pasaron. Revisión humana pendiente. |
+| Tiendas de la plataforma ([#347](https://github.com/JAguilar4k/ArchivumParfums-Hexagonal/issues/347)) | Claude Code | La vista "Tiendas de la plataforma" con su ruta para el rol `administrador_plataforma`, el enlace del menú, el destino al iniciar sesión, los tipos regenerados con el contrato del backend, las pruebas de Vitest y las de Playwright con axe. | `npm run api:check`, `lint`, `type-check`, las 216 pruebas de Vitest, `build` y los 17 recorridos de Playwright pasan en local, con 0 hallazgos de axe en la vista en tema claro y oscuro a 1280 y 390 px y sin desborde a 320 px. Revisión humana pendiente. |
+| Umbral de `npm audit` en CI ([#125](https://github.com/JAguilar4k/ArchivumParfums-Hexagonal/issues/125), [#335](https://github.com/JAguilar4k/ArchivumParfums-Hexagonal/issues/335)) | Claude Code | El regreso del paso de auditoría a `--audit-level=high` y el texto de "Integración continua", como resultado de la autoauditoría del 1 de diciembre de 2026. | `npm audit --audit-level=high` termina con 0 (11 avisos moderados de herramientas de desarrollo) y `npm audit --omit=dev` no encuentra avisos. Revisión humana pendiente. |
+| Aviso crítico de `cross-spawn` ([#125](https://github.com/JAguilar4k/ArchivumParfums-Hexagonal/issues/125)) | Claude Code | La actualización de `cross-spawn` de 7.0.6 a 7.1.2 en `package-lock.json`, solo esa entrada, y el texto de "Integración continua". | `npm ci` instala el lockfile sin cambios, `npm audit --audit-level=high` termina con 0 (11 avisos moderados de herramientas de desarrollo), `npm audit --omit=dev` no encuentra avisos, y lint, Vitest y build pasan en local. Revisión humana pendiente. |
