@@ -45,6 +45,8 @@ export const followingPerfume = perfume(201, 'Casa Sotobosque', 'Vetiver de Mont
 const alba = perfume(103, 'Casa Aurora', 'Alba de Azahar', 'Floral', 98_000)
 alba.etiquetas = { momento: ['dia'], clima: ['calido'], ocasion: ['Boda'] }
 alba.notas.corazon = ['Azahar']
+// Without an open bottle, so the filter of decants leaves it out.
+alba.decants = []
 
 export const perfumes = [
   perfume(102, 'Atelier Brisa', 'Sal Marina', 'Acuática', 120_000),

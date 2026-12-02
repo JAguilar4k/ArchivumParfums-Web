@@ -22,6 +22,8 @@ export interface FilterForm {
   clima: string
   ocasion: string
   precio_maximo: string | number
+  /** '1' keeps only the perfumes that offer decants now; empty shows every perfume. */
+  con_decants: string
 }
 
 const TEXT_FILTERS = ['texto', 'familia', 'nota', 'ocasion'] as const
@@ -36,6 +38,7 @@ export function formFromQuery(query: LocationQuery): FilterForm {
     clima: textOf(query.clima),
     ocasion: textOf(query.ocasion),
     precio_maximo: textOf(query.precio_maximo),
+    con_decants: textOf(query.con_decants) === '1' ? '1' : '',
   }
 }
 
@@ -85,6 +88,10 @@ export function showcaseQuery(query: LocationQuery): ShowcaseQuery {
 
   if (precio) {
     result.precio_maximo = precio as unknown as number
+  }
+
+  if (textOf(query.con_decants) === '1') {
+    result.con_decants = true
   }
 
   if (Number.isInteger(pagina) && pagina > 1) {

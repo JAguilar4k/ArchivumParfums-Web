@@ -98,6 +98,7 @@ function filteredPerfumes(catalog: Perfume[], query: URLSearchParams): Perfume[]
       && (!query.has('momento') || momento.includes(query.get('momento')))
       && (!query.has('clima') || clima.includes(query.get('clima')))
       && (!price || perfume.presentaciones.some((bottle) => bottle.precio_venta <= price))
+      && (!['1', 'true'].includes(query.get('con_decants') ?? '') || perfume.decants.length > 0)
   })
 }
 
