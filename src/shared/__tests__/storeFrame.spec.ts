@@ -22,8 +22,8 @@ afterEach(() => {
 })
 
 describe('store frame', () => {
-  it('starts with the system theme and stores a choice for the next page load', async () => {
-    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+  it('starts in the Noir dark theme even when the system prefers light, and stores a choice', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
     const { wrapper } = await openFrame()
     const theme = wrapper.get('button[aria-label="Activar el tema claro"]')
     expect(theme.attributes('aria-pressed')).toBe('true')

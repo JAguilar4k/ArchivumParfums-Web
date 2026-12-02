@@ -9,67 +9,75 @@
  */
 
 :root {
-  --color-text: #17120f;
-  --color-text-muted: #453a34;
-  --color-background: #f6f1e9;
-  --color-surface: #fffcf7;
-  --color-surface-alt: #efe5d8;
-  --color-link: #581331;
-  --color-accent: #581331;
-  --color-accent-strong: #3f0c23;
+  /* Noir, light variant ("Claro"): ivory page, dark text and a deep champagne for links and actions. */
+  --color-text: #1a1210;
+  --color-text-muted: #4a3f37;
+  --color-background: #f7f2ea;
+  --color-surface: #fffdf8;
+  --color-surface-alt: #efe7db;
+  --color-link: #5c4110;
+  --color-accent: #5c4110;
+  --color-accent-strong: #4d360a;
   --color-on-accent: #ffffff;
-  --color-selected: #f3e6ec;
-  --color-gold: #704500;
-  --color-sand: #f3dcb2;
-  --color-hero: #1f0a14;
-  --color-hero-circle: #3a1424;
-  --color-dark: #17120f;
-  --color-light: #f6f1e9;
-  --color-wine: #581331;
+  --color-selected: #efe2c8;
+  --color-gold: #5c4110;
+  --color-sand: #f5e2b8;
+  --color-hero: #0e0a09;
+  --color-hero-circle: #2a1d18;
+  --color-dark: #0e0a09;
+  --color-light: #f4ece1;
+  --color-wine: #4a0f28;
   --color-whatsapp: #0b5d33;
-  --color-error: #8c1d18;
+  --color-error: #8f1d0c;
   --color-error-background: #fbeeee;
-  --color-success: #1d5b32;
+  --color-success: #1d5a2c;
   --color-success-background: #edf5ef;
-  --color-info-background: #efe5d8;
-  --color-focus: #0057b8;
+  --color-info-background: #efe7db;
+  --color-focus: #0b4f9c;
   --color-focus-on-dark: #a5cdff;
-  --color-border: #65564e;
-  --color-divider: #d8cbbd;
-  --color-option-border: #a99a8f;
-  --font-display: 'Playfair Display', Georgia, serif;
+  --color-border: #6f6055;
+  --color-divider: #d6c9b8;
+  --color-option-border: #8a7a6c;
+  --color-header: rgb(247 242 234 / 97%);
+  --color-footer: #efe7db;
+  --font-display: 'Bodoni Moda', Didot, Georgia, serif;
   --target-size: 2.75rem;
-  --radius: 1rem;
-  --button-radius: 999px;
-  --field-radius: 0.5rem;
-  --page-width: 80rem;
-  --page-gutter: clamp(1rem, 3vw, 2rem);
+  --radius: 0;
+  --button-radius: 0;
+  --field-radius: 0;
+  --page-width: 86rem;
+  --page-gutter: clamp(1rem, 4vw, 3.5rem);
   --text-width: 70ch;
 
   color-scheme: light;
+  font-variant-numeric: lining-nums;
 }
 
+/* Noir: the default look of the store, a warm black with champagne for links and actions. */
 :root[data-theme='dark'] {
-  --color-background: #14100e;
-  --color-surface: #1f1814;
-  --color-surface-alt: #2b211c;
-  --color-text: #f6f1e9;
-  --color-text-muted: #d8cdc3;
-  --color-link: #f3dcb2;
-  --color-accent: #f3dcb2;
-  --color-accent-strong: #ffe8bf;
-  --color-on-accent: #1f0a14;
-  --color-selected: #39232e;
-  --color-gold: #f3dcb2;
-  --color-divider: #514339;
-  --color-border: #b4a394;
-  --color-option-border: #a99a8f;
-  --color-error: #ffd3cb;
-  --color-error-background: #3f1915;
-  --color-success: #c9f3cf;
-  --color-success-background: #173023;
-  --color-info-background: #29221c;
+  --color-background: #0e0a09;
+  --color-surface: #18110e;
+  --color-surface-alt: #221915;
+  --color-text: #f4ece1;
+  --color-text-muted: #b8ab9c;
+  --color-link: #e8cf9c;
+  --color-accent: #e8cf9c;
+  --color-accent-strong: #f5e2b8;
+  --color-on-accent: #1a1210;
+  --color-selected: #2c211b;
+  --color-gold: #e8cf9c;
+  --color-sand: #e8cf9c;
+  --color-divider: #3a2e28;
+  --color-border: #8a7a6c;
+  --color-option-border: #8a7a6c;
+  --color-error: #ffc9bf;
+  --color-error-background: #3a1712;
+  --color-success: #b9e6c3;
+  --color-success-background: #142a1b;
+  --color-info-background: #221915;
   --color-focus: #a5cdff;
+  --color-header: rgb(14 10 9 / 96%);
+  --color-footer: #0a0706;
 
   color-scheme: dark;
 }
@@ -119,7 +127,8 @@ h2 {
 h1,
 h2 {
   font-family: var(--font-display);
-  font-weight: 600;
+  font-weight: 500;
+  letter-spacing: -0.01em;
 }
 
 h3 {
@@ -1130,206 +1139,543 @@ label {
 }
 
 /* =====================================================================
-   Revamp, fase 2: identidad compartida de cabecera, navegación y pie.
-   Solo presentación; los componentes, los datos y las rutas no cambian.
+   Noir (#15): the look of the store, over the structure of the revamp by Basukazo.
+   Square shapes, Bodoni Moda titles, Inter text and champagne actions on a warm black.
    ===================================================================== */
-
-::selection {
-  background: var(--color-sand);
-  color: var(--color-wine);
-}
-
-/* Banner de anuncio: marquesina continua, una sola línea y sin scroll horizontal. */
-.app-marquee {
-  --marquee-height: 2.5rem;
-  display: flex;
-  align-items: center;
-  height: var(--marquee-height);
-  overflow: hidden;
-  border-block-end: 1px solid var(--color-divider);
-  background: var(--color-dark);
-  color: var(--color-sand);
-}
-
-.app-marquee__track {
-  display: flex;
-  flex: none;
-  width: max-content;
-  animation: app-marquee 34s linear infinite;
-}
-
-/* A visitor can stop the movement by pointing at it or reaching it with the keyboard. */
-.app-marquee__track:hover,
-.app-marquee__track:focus-within {
-  animation-play-state: paused;
-}
-
-.app-marquee__item {
-  flex: none;
-  max-width: none;
-  margin: 0;
-  padding-inline-end: clamp(2rem, 6vw, 5rem);
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  line-height: var(--marquee-height);
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-/* Four identical copies: moving exactly one of them leaves the next in its place, with no gap at the seam. */
-@keyframes app-marquee {
-  from {
-    transform: translateX(0);
-  }
-
-  to {
-    transform: translateX(-25%);
-  }
-}
-
-/* Without motion the banner shows the first copy, still in one line and with the same height. */
-@media (prefers-reduced-motion: reduce) {
-  .app-marquee__track {
-    animation: none;
-  }
-}
-
-.app-header {
-  box-shadow: 0 1px 0 rgb(23 18 15 / 4%), 0 14px 28px -28px rgb(23 18 15 / 55%);
-}
-
-.app-header__monogram,
-.app-header__logo {
-  box-shadow: 0 0 0 2px var(--color-sand);
-}
-
-.app-header__name {
-  letter-spacing: 0.18em;
-}
-
-.app-header__categories {
-  position: relative;
-  isolation: isolate;
-  border-block-start: 0;
-  background: transparent;
-}
-
-.app-header__categories ul {
-  letter-spacing: 0.14em;
-}
-
-.store-categories a {
-  text-decoration-thickness: 2px;
-  text-underline-offset: 0.45em;
-}
-
-.store-categories a:hover {
-  text-decoration-color: var(--color-sand);
-}
-
-.store-categories a[aria-current='page'] {
-  color: var(--color-accent);
-  text-decoration-color: var(--color-accent);
-}
-
-.app-footer {
-  border-block-start: 2px solid var(--color-sand);
-}
-
-.app-footer__label {
-  color: var(--color-sand);
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-}
-
-.button {
-  letter-spacing: 0.03em;
-}
-
-.icon-button:hover,
-.icon-button:focus-visible {
-  background: var(--color-surface-alt);
-  border-radius: 999px;
-}
-
-/* --- Revamp, fase 2: ficha del perfume y carrito con la misma identidad --- */
-
-.detail-offer {
-  border-radius: 999px;
-}
-
-.detail-price,
-.cart-drawer__subtotal {
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.005em;
-}
-
-.detail-buy__add,
-.cart-drawer__checkout {
-  border-radius: 999px;
-  letter-spacing: 0.04em;
-}
-
-/* --- Revamp, fase 3: ancho real, tipografía sans y navegación única --- */
 
 html {
   overflow-x: clip;
 }
 
-body {
-  --page-width: 84rem;
-  --page-gutter: clamp(1rem, 4vw, 3rem);
+::selection {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
 }
 
-/* Las franjas del inicio ocupan la pantalla completa, con el contenido en su contenedor fluido. */
-.home-hero {
-  width: 100vw;
-  margin-inline: calc(50% - 50vw);
-}
-
-.home-benefits {
-  width: 100%;
-  margin-inline: 0;
-}
-
-.home-benefits__inner {
-  width: 100%;
-  max-width: var(--page-width);
-  margin-inline: auto;
-  padding-inline: var(--page-gutter);
-}
-
-/* Titulares y precios en Inter: la serif queda para la marca y los acentos. */
-h1,
-h2,
-h3,
-h4 {
-  font-family: Inter, system-ui, sans-serif;
+/* Buttons: champagne blocks with spaced capitals; the secondary one is outlined. */
+button,
+.button {
+  border-width: 1px;
+  font-size: 0.875rem;
   font-weight: 600;
-  letter-spacing: -0.018em;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
 }
 
-h1 {
-  letter-spacing: -0.024em;
+button:not(.icon-button, .header-tool, .notice-bar__pause, .button--secondary):hover,
+.button:not(.button--secondary):hover {
+  background: var(--color-accent-strong);
+  border-color: var(--color-accent-strong);
+  color: var(--color-on-accent);
 }
 
-/* El menú lateral repite la franja de categorías: en escritorio se oculta y la franja es la navegación. */
+button.button--secondary,
+.button.button--secondary {
+  border-color: var(--color-border);
+}
+
+button.button--secondary:hover,
+.button.button--secondary:hover {
+  border-color: var(--color-accent);
+  background: transparent;
+  color: var(--color-link);
+}
+
+.icon-button {
+  border-radius: 0;
+}
+
+.icon-button:hover,
+.icon-button:focus-visible,
+.icon-button[aria-current='page'] {
+  background: transparent;
+  color: var(--color-link);
+}
+
+/* Notice bar: slow loop with a pause button (2.2.2); still when the animations are off. */
+.notice-bar {
+  --color-focus: var(--color-focus-on-dark);
+  display: flex;
+  align-items: stretch;
+  min-height: 2rem;
+  background: var(--color-wine);
+  color: #f4ece1;
+  border-block-end: 1px solid rgb(232 207 156 / 25%);
+}
+
+.notice-bar__view {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.notice-bar__track {
+  display: flex;
+  width: max-content;
+  animation: notice-loop 48s linear infinite;
+}
+
+.notice-bar--paused .notice-bar__track {
+  animation-play-state: paused;
+}
+
+.notice-bar__group {
+  display: flex;
+  flex: none;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notice-bar__group li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: none;
+  min-height: 2rem;
+  padding-inline: 2.5rem 1rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.notice-bar__group li::before {
+  content: '';
+  width: 0.3rem;
+  height: 0.3rem;
+  border-radius: 50%;
+  background: #e8cf9c;
+}
+
+.notice-bar__pause {
+  flex: none;
+  min-width: var(--target-size);
+  min-height: 2rem;
+  padding: 0;
+  border: 0;
+  border-inline-start: 1px solid rgb(232 207 156 / 25%);
+  background: rgb(0 0 0 / 25%);
+  color: #f4ece1;
+}
+
+.notice-bar__pause:hover {
+  background: rgb(0 0 0 / 45%);
+}
+
+/* Without motion the notices wrap in place, centered, with no loop. */
+.notice-bar--still .notice-bar__track {
+  width: 100%;
+  animation: none;
+}
+
+.notice-bar--still .notice-bar__group {
+  flex-wrap: wrap;
+  justify-content: center;
+  width: 100%;
+}
+
+.notice-bar--still .notice-bar__group li {
+  padding-inline: 1rem;
+  white-space: normal;
+}
+
+@keyframes notice-loop {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+/* Header: logo in the middle, tools on the right and the categories in a quiet row below. */
+.app-header {
+  border-block-end: 1px solid var(--color-divider);
+  background: var(--color-header);
+  backdrop-filter: blur(8px);
+}
+
+.app-header__row {
+  min-height: 4.75rem;
+  padding-block: 0.25rem;
+}
+
+.app-header__brand {
+  flex-direction: column;
+  gap: 0.35rem;
+  color: var(--color-text);
+  font-size: 0.9375rem;
+  font-weight: 400;
+  letter-spacing: 0.42em;
+  line-height: 1;
+  padding-inline-start: 0.42em;
+}
+
+.app-header__brand:hover {
+  color: var(--color-link);
+  text-decoration: none;
+}
+
+.app-header__monogram,
+.app-header__logo {
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 1px solid var(--color-accent);
+}
+
+.app-header__monogram {
+  background: transparent;
+  color: var(--color-link);
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.app-header__count {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  border-radius: 0;
+}
+
+.header-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: var(--target-size);
+  padding: 0 0.6rem;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.header-tool:hover {
+  background: transparent;
+  color: var(--color-link);
+}
+
+.app-header__categories {
+  border-block-start: 1px solid var(--color-divider);
+}
+
+.app-header__categories ul {
+  gap: 0 clamp(0.5rem, 2vw, 1.75rem);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+}
+
+.store-categories a {
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.store-categories a:hover,
+.store-categories a[aria-current='page'] {
+  color: var(--color-link);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.5em;
+}
+
+@media (max-width: 80rem) {
+  .accessibility-trigger__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+
 @media (min-width: 64rem) {
-  .app-header__menu {
-    display: none;
-  }
+  .app-header__menu { display: none; }
 }
 
-/* Fotografías de producto: sin recortar la botella y con aire alrededor. */
+/* Footer: four columns over the darkest band. */
+.app-footer {
+  --color-focus: var(--color-focus-on-dark);
+  margin-block-start: clamp(3rem, 8vw, 6rem);
+  border-block-start: 1px solid var(--color-divider);
+  background: var(--color-footer);
+  color: var(--color-text);
+}
+
+:root:not([data-theme='dark']) .app-footer {
+  --color-focus: var(--color-focus);
+}
+
+.app-footer__columns {
+  grid-template-columns: 2fr repeat(3, minmax(0, 1fr));
+  gap: 2rem 3rem;
+  padding-block: 4rem 2.5rem;
+}
+
+.app-footer__name {
+  font-weight: 400;
+  font-size: 1.125rem;
+  letter-spacing: 0.42em;
+}
+
+.app-footer__label {
+  color: var(--color-link);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+}
+
+.app-footer__place,
+.app-footer__end {
+  color: var(--color-text-muted);
+}
+
+.app-footer__end {
+  border-block-start: 1px solid var(--color-divider);
+  font-size: 0.8125rem;
+}
+
+.app-footer__payments li {
+  border-color: var(--color-divider);
+  border-radius: 0;
+  color: var(--color-text);
+}
+
+.app-footer a {
+  text-decoration: none;
+}
+
+.app-footer a:hover {
+  text-decoration: underline;
+}
+
+/* Tablet and phone: two footer columns, and on a phone the monogram stands for the name of the store. */
+@media (max-width: 64rem) {
+  .app-footer__columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .app-footer__columns > :first-child { grid-column: 1 / -1; }
+}
+
+@media (max-width: 42rem) {
+  .app-header__row { min-height: 4rem; }
+  .app-header__brand:has(.app-header__name:not(:empty)) :is(.app-header__monogram, .app-header__logo) { display: grid; }
+  .app-header__brand .app-header__name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .notice-bar__group li { padding-inline: 1.5rem 0.5rem; }
+}
+
+/* Product photos: never cropped, with air around the bottle over a studio light. */
 .catalog-grid .perfume-card .perfume-art img,
 .perfume-detail .detail-figure .perfume-art img {
   padding: clamp(0.5rem, 2.4vw, 1.25rem);
-  background: var(--color-surface-alt);
+  background: radial-gradient(70% 55% at 50% 45%, #3a2b24, #1b1310 70%, #140e0c);
   object-fit: contain;
+}
+
+/* Accessibility menu (#15). */
+.accessibility-menu {
+  display: grid;
+  gap: 1.5rem;
+  padding: 1.25rem 1.5rem 1.5rem;
+}
+
+.accessibility-menu__intro,
+.accessibility-menu__hint {
+  color: var(--color-text-muted);
+  font-size: 0.9375rem;
+}
+
+.accessibility-menu__group {
+  display: grid;
+  gap: 0.6rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.accessibility-menu__group legend {
+  margin-block-end: 0.4rem;
+  padding: 0;
+  font-weight: 600;
+}
+
+.accessibility-menu__choices {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  border: 1px solid var(--color-border);
+}
+
+.accessibility-menu__choices label {
+  position: relative;
+  display: grid;
+  font-weight: 500;
+}
+
+.accessibility-menu__choices label + label {
+  border-inline-start: 1px solid var(--color-border);
+}
+
+.accessibility-menu__choices input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.accessibility-menu__choices span {
+  display: grid;
+  place-items: center;
+  gap: 0.15rem;
+  min-height: 3rem;
+  padding: 0.4rem 0.5rem;
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.accessibility-menu__choices input:checked + span {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-weight: 700;
+}
+
+.accessibility-menu__choices input:focus-visible + span {
+  outline: 3px solid var(--color-focus);
+  outline-offset: -3px;
+}
+
+.accessibility-menu__sample {
+  font-family: var(--font-display);
+  font-style: normal;
+  line-height: 1;
+}
+
+.accessibility-menu__sample--a { font-size: 1rem; }
+.accessibility-menu__sample--aa { font-size: 1.25rem; }
+.accessibility-menu__sample--aaa { font-size: 1.5rem; }
+
+.accessibility-menu__switch {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  min-height: var(--target-size);
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.accessibility-menu__switch input {
+  position: absolute;
+  z-index: 1;
+  width: 2.9rem;
+  height: 1.6rem;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.accessibility-menu__track {
+  position: relative;
+  flex: none;
+  width: 2.9rem;
+  height: 1.6rem;
+  border: 1px solid var(--color-border);
+  border-radius: 1rem;
+}
+
+.accessibility-menu__track::after {
+  content: '';
+  position: absolute;
+  inset-block-start: 0.2rem;
+  inset-inline-start: 0.2rem;
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 50%;
+  background: var(--color-text-muted);
+  transition: transform 0.2s;
+}
+
+.accessibility-menu__switch input:checked + .accessibility-menu__track {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+}
+
+.accessibility-menu__switch input:checked + .accessibility-menu__track::after {
+  background: var(--color-on-accent);
+  transform: translateX(1.3rem);
+}
+
+.accessibility-menu__switch input:focus-visible + .accessibility-menu__track {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.accessibility-menu__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+/* The options of the menu, as attributes of <html>. */
+:root[data-letra='aa'] { font-size: 125%; }
+:root[data-letra='aaa'] { font-size: 150%; }
+
+:root[data-letra='aaa'] .app-header__categories { display: none; }
+:root[data-letra='aaa'] .app-header__menu { display: inline-grid; }
+
+:root[data-movimiento='off'] *,
+:root[data-movimiento='off'] *::before,
+:root[data-movimiento='off'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+:root[data-theme='dark'][data-contraste='alto'] {
+  --color-text: #ffffff;
+  --color-text-muted: #e6dccf;
+  --color-divider: #8a7a6c;
+  --color-border: #d6c9b8;
+  --color-link: #f5e2b8;
+}
+
+:root:not([data-theme='dark'])[data-contraste='alto'] {
+  --color-text: #000000;
+  --color-text-muted: #2e2620;
+  --color-divider: #8f8172;
+  --color-border: #3d332b;
+  --color-link: #3d2a06;
+  --color-accent: #4d360a;
+  --color-accent-strong: #3d2a06;
+}
+
+:root[data-espaciado='si'] body,
+:root[data-espaciado='si'] :is(p, li, dd, dt, label, a, button, input, span) {
+  line-height: 1.8 !important;
+  letter-spacing: 0.12em !important;
+  word-spacing: 0.16em !important;
+}
+
+:root[data-espaciado='si'] p { margin-block-end: 2em; }
+
+:root[data-enlaces='si'] a {
+  text-decoration: underline !important;
+  text-decoration-thickness: 1px !important;
+  text-underline-offset: 0.2em !important;
+}
+
+:root[data-titulos='sencillos'] :is(h1, h2, h3, h4, .app-header__brand, .app-footer__name) {
+  font-family: Inter, system-ui, sans-serif !important;
+  font-style: normal !important;
+  font-weight: 600 !important;
+  letter-spacing: 0 !important;
 }
 
 /* No motion when the system asks for less (2.3.3). */
@@ -1354,33 +1700,4 @@ h1 {
   .button {
     border-color: ButtonText;
   }
-}
-
-/* Encabezado más compacto verticalmente */
-
-/* Banner superior */
-.app-marquee {
-  --marquee-height: 1.875rem;
-}
-
-.app-marquee__item {
-  font-size: 0.6875rem;
-  letter-spacing: 0.08em;
-}
-
-/* Fila del logo y los botones */
-.app-header__row {
-  padding-block: 0.125rem;
-}
-
-/* Logo un poco más pequeño */
-.app-header__monogram,
-.app-header__logo {
-  width: 2.125rem;
-  height: 2.125rem;
-}
-
-/* Menú de categorías más compacto */
-.app-header__categories ul {
-  line-height: 1.2;
 }
