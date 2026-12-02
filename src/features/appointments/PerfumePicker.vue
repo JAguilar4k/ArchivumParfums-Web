@@ -75,7 +75,7 @@ function resultsSummary(shown: number, found: number, texto: string): string {
   }
 
   if (shown < found) {
-    return `Se muestran ${shown} de ${found} perfumes. Busque por marca o nombre para encontrar otro.`
+    return `Se muestran ${shown} de ${found} perfumes. Busca por marca o nombre para encontrar otro.`
   }
 
   return found === 1 ? 'Se encontró un perfume.' : `Se encontraron ${found} perfumes.`
@@ -126,9 +126,9 @@ onMounted(search)
 
 <template>
   <fieldset class="choice-group perfume-picker" v-bind="groupAttributes(problem, 'perfumes', 'pista-perfumes')">
-    <legend>Perfumes que quiere probar</legend>
+    <legend>Perfumes que quieres probar</legend>
     <p id="pista-perfumes" class="field-hint">
-      Puede elegir hasta {{ max }}, para que la tienda los tenga listos. Si no elige ninguno, le ayudan a escoger en la
+      Puedes elegir hasta {{ max }}, para que la tienda los tenga listos. Si no eliges ninguno, te ayudan a escoger en la
       cita.
     </p>
 

@@ -32,9 +32,9 @@ export interface ApiProblem {
   retryAfterSeconds: number | null
 }
 
-export const INTERNAL_MESSAGE = 'Ocurrió un error inesperado. Intente de nuevo más tarde.'
-export const NETWORK_MESSAGE = 'No se pudo conectar con el servidor. Revise su conexión e intente de nuevo.'
-export const RATE_LIMITED_MESSAGE = 'Hizo demasiadas solicitudes. Intente de nuevo más tarde.'
+export const INTERNAL_MESSAGE = 'Ocurrió un error inesperado. Intenta de nuevo más tarde.'
+export const NETWORK_MESSAGE = 'No se pudo conectar con el servidor. Revisa tu conexión e intenta de nuevo.'
+export const RATE_LIMITED_MESSAGE = 'Hiciste demasiadas solicitudes. Intenta de nuevo más tarde.'
 
 /** Error that the client throws when a request gets no response (#127). */
 export class NetworkError extends Error {
@@ -195,7 +195,7 @@ export function focusFirstInvalidField(form: HTMLFormElement, problem: ApiProble
 
 /** Text of a 429: how long to wait, in Spanish. */
 export function retryMessage(seconds: number): string {
-  return `Hizo demasiadas solicitudes. Intente de nuevo en ${waitText(seconds)}.`
+  return `Hiciste demasiadas solicitudes. Intenta de nuevo en ${waitText(seconds)}.`
 }
 
 /** Seconds of `Retry-After`, which is either a number of seconds or an HTTP date. */

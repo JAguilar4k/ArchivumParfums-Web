@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, shallowRef, useTemplateRef } from 'vue'
+import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 
 import { api } from '@/api/client'
@@ -21,10 +21,11 @@ type Recommendation = components['schemas']['RecommendationResource']
 const route = useRoute()
 const tienda = computed(() => String(route.params.tienda))
 
-const EMPTY_TEXT = 'Escriba qué le gusta para recomendarle perfumes.'
+const EMPTY_TEXT = 'Escribe qué te gusta para recomendarte perfumes.'
 
 const form = useTemplateRef<HTMLFormElement>('form')
-const texto = ref('')
+// The home page sends what the visitor wrote as ?texto=, and the search starts right away.
+const texto = ref(typeof route.query.texto === 'string' ? route.query.texto : '')
 const sending = ref(false)
 const problem = ref<ApiProblem | null>(null)
 const recommendation = shallowRef<Recommendation | null>(null)
@@ -37,7 +38,7 @@ const originLabel = computed(() =>
 
 const status = computed(() => {
   if (sending.value) {
-    return 'Buscando perfumes para usted. Puede tardar unos segundos…'
+    return 'Buscando perfumes para ti. Puede tardar unos segundos…'
   }
 
   if (!recommendation.value) {
@@ -47,10 +48,14 @@ const status = computed(() => {
   const count = recommendation.value.perfumes.length
 
   if (count === 0) {
-    return 'No encontramos perfumes para esa descripción. Pruebe con otras palabras.'
+    return 'No encontramos perfumes para esa descripción. Prueba con otras palabras.'
   }
 
-  return count === 1 ? 'Le recomendamos 1 perfume.' : `Le recomendamos ${count} perfumes.`
+  return count === 1 ? 'Te recomendamos 1 perfume.' : `Te recomendamos ${count} perfumes.`
+})
+
+onMounted(() => {
+  if (texto.value.trim()) void recommend()
 })
 
 async function recommend(): Promise<void> {
@@ -111,15 +116,15 @@ function localProblem(message: string): ApiProblem {
   <div class="page recommender">
     <h1>Pedir una recomendación</h1>
     <p class="form-intro">
-      Describa con sus palabras el perfume que busca. Le sugerimos hasta cinco perfumes de esta tienda y le decimos por
+      Cuéntanos con tus palabras el perfume que buscas. Te sugerimos hasta cinco perfumes de esta tienda y te decimos por
       qué.
     </p>
 
     <form ref="form" class="form" novalidate @submit.prevent="recommend">
       <div class="form-field">
-        <label for="texto-recomendacion">Describa lo que le gusta</label>
+        <label for="texto-recomendacion">Cuéntanos qué te gusta</label>
         <p id="pista-recomendacion" class="field-hint">
-          Puede hablar de notas, momento del día, clima, ocasión y cuánto quiere gastar, en hasta 1000 caracteres. Por
+          Puedes hablar de notas, momento del día, clima, ocasión y cuánto quieres gastar, en hasta 1000 caracteres. Por
           ejemplo: algo fresco y cítrico para el día, que no cueste más de ₡60 000.
         </p>
         <textarea
@@ -131,7 +136,7 @@ function localProblem(message: string): ApiProblem {
         ></textarea>
         <FieldError :problem="problem" field="texto" />
         <p id="aviso-ia" class="field-hint recommender__notice">
-          Lo que escriba se envía a un proveedor externo de inteligencia artificial. No incluya datos personales como su
+          Lo que escribas se envía a un proveedor externo de inteligencia artificial. No incluyas datos personales como tu
           nombre, correo o teléfono.
         </p>
       </div>
@@ -154,7 +159,7 @@ function localProblem(message: string): ApiProblem {
       class="page-section"
       aria-labelledby="results-title"
     >
-      <h2 id="results-title">Le recomendamos</h2>
+      <h2 id="results-title">Te recomendamos</h2>
       <p class="recommender__origin">{{ originLabel }}</p>
       <ul class="card-list recommendations">
         <li v-for="perfume in recommendation.perfumes" :key="perfume.id" class="card">

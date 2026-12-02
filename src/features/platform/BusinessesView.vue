@@ -85,7 +85,7 @@ async function submit(): Promise<void> {
   <div class="page account-page platform-businesses">
     <div class="account-page__header">
       <h1 id="platform-heading">Tiendas de la plataforma</h1>
-      <p class="form-intro">Registre una perfumería nueva con su dueño. Usted no ve los datos de ninguna tienda.</p>
+      <p class="form-intro">Registra una perfumería nueva con su dueño. Tú no ves los datos de ninguna tienda.</p>
     </div>
 
     <!-- Always in the page, so screen readers announce the new business. -->
@@ -163,7 +163,7 @@ async function submit(): Promise<void> {
         <div class="form-field">
           <label for="contrasena_dueno">Contraseña inicial del dueño</label>
           <p id="pista-contrasena_dueno" class="field-hint">
-            Entréguesela al dueño por un medio privado; podrá cambiarla en su cuenta. Si hay un error, se indica aquí qué
+            Entrégasela al dueño por un medio privado; podrá cambiarla en su cuenta. Si hay un error, se indica aquí qué
             le falta.
           </p>
           <input

@@ -326,7 +326,7 @@ function preloadShowcase(): void {
 
       <section v-if="relatedPerfumes.length" class="detail-related" aria-labelledby="related-title">
         <div class="catalog-heading-row">
-          <h2 id="related-title">Complete su selección</h2>
+          <h2 id="related-title">Completa tu selección</h2>
           <RouterLink
             class="action-link"
             :to="{ name: 'storefront', params: { tienda: slug }, query: { familia: family } }"
@@ -435,7 +435,7 @@ function preloadShowcase(): void {
   height: 100%;
   padding: .625rem clamp(.5rem, 1.25vw, 1rem);
   border: 2px solid var(--color-option-border);
-  border-radius: .75rem;
+  border-radius: 0;
   background: var(--color-surface);
 }
 
@@ -455,7 +455,7 @@ function preloadShowcase(): void {
   align-items: center;
   justify-content: center;
   border: 1px solid var(--color-border);
-  border-radius: 999px;
+  border-radius: 0;
   background: var(--color-surface);
   font-weight: 700;
 }
@@ -507,7 +507,7 @@ function preloadShowcase(): void {
 .detail-notes > div {
   padding: .875rem;
   border: 1px solid var(--color-divider);
-  border-radius: .75rem;
+  border-radius: 0;
   background: var(--color-surface);
 }
 

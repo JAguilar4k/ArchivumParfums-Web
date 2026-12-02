@@ -51,7 +51,7 @@ const options = computed(() => [...new Set([perPage.value, ...SHOWCASE_PAGE_SIZE
 const summary = computed(() => {
   const page = meta.value
   if (!page) return ''
-  if (page.total === 0) return 'No hay perfumes que coincidan con la búsqueda. Pruebe con menos filtros.'
+  if (page.total === 0) return 'No hay perfumes que coincidan con la búsqueda. Prueba con menos filtros.'
   return `Mostrando ${page.from ?? 0}–${page.to ?? 0} de ${page.total} perfumes`
 })
 const pageNumbers = computed(() => {
@@ -206,7 +206,10 @@ function viewResults(): void {
       </ol>
     </nav>
 
-    <h1 ref="title" class="showcase__title" tabindex="-1">Vitrina</h1>
+    <header class="showcase__masthead">
+      <p class="showcase__eyebrow">Colección</p>
+      <h1 ref="title" class="showcase__title" tabindex="-1">Vitrina</h1>
+    </header>
 
     <div class="showcase__tools">
       <button
@@ -314,7 +317,7 @@ function viewResults(): void {
       <form ref="filterForm" class="showcase-filter" aria-labelledby="showcase-filter-title" novalidate @submit.prevent="applyFilters">
         <div class="form-field">
           <label for="texto">Marca, nombre o nota</label>
-          <p id="pista-texto" class="field-hint">Por ejemplo: Maison Noctis. Para filtrar una nota, use el campo «Nota».</p>
+          <p id="pista-texto" class="field-hint">Por ejemplo: Maison Noctis. Para filtrar una nota, usa el campo «Nota».</p>
           <input
             id="texto"
             name="texto"
@@ -399,8 +402,8 @@ function viewResults(): void {
 
 .showcase__title {
   margin-block: .25rem .5rem;
-  text-align: center;
-  font-size: clamp(2rem, 4.25vw, 2.875rem);
+  font-size: clamp(2.25rem, 4.4vw, 3.75rem);
+  font-weight: 400;
 }
 
 .showcase__tools {
@@ -471,7 +474,7 @@ function viewResults(): void {
   min-width: var(--target-size);
   padding-inline: .75rem;
   border: 1px solid var(--color-divider);
-  border-radius: 999px;
+  border-radius: 0;
   color: var(--color-text-muted);
 }
 
@@ -514,7 +517,7 @@ function viewResults(): void {
   min-height: var(--target-size);
   padding: .25rem .5rem;
   border: 1px solid var(--color-border);
-  border-radius: 999px;
+  border-radius: 0;
   background: var(--color-surface);
   color: var(--color-text);
   text-align: center;

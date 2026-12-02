@@ -32,7 +32,7 @@ export function namedItems(items: readonly unknown[]): Named[] {
 
 const STATUS_LABELS: Record<string, string> = {
   confirmada: 'Confirmada',
-  apartada: 'Apartada para usted',
+  apartada: 'Apartada para ti',
   cancelada: 'Cancelada',
   atendida: 'Atendida',
   no_asistio: 'No asistió',

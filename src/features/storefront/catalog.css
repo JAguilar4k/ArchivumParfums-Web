@@ -14,7 +14,7 @@
 .catalog-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 2rem 1.25rem;
+  gap: 1.5rem;
 }
 
 .catalog-heading-row {
@@ -82,7 +82,7 @@
   inset-inline-start: .75rem;
   max-width: calc(100% - 1.5rem);
   padding: .125rem .625rem;
-  border-radius: 999px;
+  border-radius: 0;
   background: var(--color-dark);
   color: var(--color-sand);
   font-size: .75rem;
@@ -133,7 +133,7 @@
 
   .catalog-grid .perfume-art {
     aspect-ratio: 8 / 7;
-    border-radius: .75rem;
+    border-radius: 0;
   }
 
   .perfume-card__heading, .perfume-card__price {
@@ -148,5 +148,169 @@
 
   .perfume-card .perfume-card__add {
     padding-inline: .5rem;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Noir (#15): editorial heading of the collection and cards like studio pieces. */
+/* ------------------------------------------------------------------ */
+
+.showcase__masthead {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-block: 0.5rem 1.25rem;
+  border-block-end: 1px solid var(--color-divider);
+}
+
+.showcase__eyebrow,
+.home-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.9rem;
+  margin: 0;
+  color: var(--color-link);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+}
+
+.showcase__eyebrow::before,
+.home-eyebrow::before {
+  content: '';
+  width: 2.25rem;
+  border-top: 1px solid currentColor;
+}
+
+.perfume-card {
+  position: relative;
+  gap: 0.25rem;
+  padding: 0 0 1.25rem;
+  border: 1px solid var(--color-divider);
+  background: var(--color-surface);
+  transition: transform 0.3s, box-shadow 0.3s, border-color 0.3s;
+}
+
+.perfume-card:hover,
+.perfume-card:focus-within {
+  border-color: var(--color-option-border);
+  box-shadow: 0 14px 30px rgb(0 0 0 / 45%);
+  transform: translateY(-3px);
+}
+
+.perfume-card .perfume-art {
+  border-block-end: 1px solid var(--color-divider);
+}
+
+.perfume-card > :not(.perfume-art) {
+  margin-inline: 1.25rem;
+}
+
+.perfume-card__heading {
+  margin-block-start: 1rem;
+}
+
+.perfume-brand {
+  margin-block-end: 0.25rem;
+  color: var(--color-link);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+}
+
+.perfume-card__name {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 400;
+  line-height: 1.15;
+}
+
+.perfume-badge {
+  inset-block-start: 1rem;
+  inset-inline-start: 1rem;
+  padding: 0.3rem 0.55rem;
+  border: 1px solid rgb(232 207 156 / 60%);
+  border-radius: 0;
+  background: rgb(14 10 9 / 70%);
+  color: #f5e2b8;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+}
+
+.perfume-card__price {
+  margin-block-start: 0.5rem;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.perfume-card .perfume-card__add {
+  min-height: var(--target-size);
+  margin-block-start: 0.75rem;
+  border: 1px solid var(--color-border);
+  background: transparent;
+  color: var(--color-text);
+  font-size: 0.75rem;
+  letter-spacing: 0.16em;
+}
+
+.perfume-card .perfume-card__add:hover {
+  border-color: var(--color-accent);
+  background: transparent;
+  color: var(--color-link);
+}
+
+.showcase__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.showcase__chip {
+  min-height: var(--target-size);
+  padding: 0 1rem;
+  border: 1px solid var(--color-border);
+  background: transparent;
+  color: var(--color-text);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+}
+
+.showcase__chip:hover {
+  border-color: var(--color-accent);
+  background: transparent;
+  color: var(--color-link);
+}
+
+.showcase__clear {
+  border: 0;
+  background: none;
+  color: var(--color-link);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-decoration: underline;
+  text-transform: none;
+  text-underline-offset: 0.25em;
+}
+
+.showcase__clear:hover {
+  background: none;
+  color: var(--color-text);
+}
+
+.showcase__tools {
+  padding-block: 0.25rem 0.5rem;
+}
+
+@media (max-width: 40rem) {
+  .perfume-card > :not(.perfume-art) {
+    margin-inline: 0.75rem;
+  }
+
+  .perfume-card__name {
+    font-size: 1.2rem;
   }
 }

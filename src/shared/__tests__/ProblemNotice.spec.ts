@@ -65,7 +65,7 @@ describe('ProblemNotice', () => {
       instance: `urn:uuid:${requestId}`,
     })
 
-    expect(mountNotice(problem).get('[role="alert"]').text()).toContain('Intente de nuevo en 45 segundos.')
+    expect(mountNotice(problem).get('[role="alert"]').text()).toContain('Intenta de nuevo en 45 segundos.')
   })
 
   it('shows the "Sin permiso" view on a 403', () => {

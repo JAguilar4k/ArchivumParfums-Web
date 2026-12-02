@@ -72,7 +72,7 @@ async function cancel(): Promise<void> {
       Cancelar la cita
     </button>
     <div v-else class="cancel-order__confirm" role="group" aria-labelledby="pregunta-cancelar-cita">
-      <p id="pregunta-cancelar-cita">¿Seguro que quiere cancelar esta cita? El espacio queda libre para otra persona.</p>
+      <p id="pregunta-cancelar-cita">¿Seguro que quieres cancelar esta cita? El espacio queda libre para otra persona.</p>
       <div class="form-actions">
         <button type="button" :aria-disabled="sending ? 'true' : undefined" @click="cancel">Sí, cancelar la cita</button>
         <button

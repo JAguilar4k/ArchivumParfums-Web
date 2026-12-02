@@ -65,7 +65,7 @@ function summaryOf(count: number, day: string): string {
   const words = formatCalendarDay(day)
 
   if (count === 0) {
-    return `No hay horarios libres el ${words}. Pruebe con otro día.`
+    return `No hay horarios libres el ${words}. Prueba con otro día.`
   }
 
   return count === 1 ? `Hay un horario libre el ${words}.` : `Hay ${count} horarios libres el ${words}.`

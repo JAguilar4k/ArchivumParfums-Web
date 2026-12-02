@@ -59,7 +59,7 @@ describe('an appointment', () => {
       'Cita del sábado, 21 de noviembre de 2026, 5:15 p. m., cancelada',
     )
     expect(plain(appointmentLinkText({ estado: 'apartada', inicia_en: start }))).toBe(
-      'Cita del sábado, 21 de noviembre de 2026, 5:15 p. m., apartada para usted',
+      'Cita del sábado, 21 de noviembre de 2026, 5:15 p. m., apartada para ti',
     )
   })
 

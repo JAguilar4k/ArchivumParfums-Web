@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, inject, watch } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
+import { computed, inject, ref, watch } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import EmptyState from '@/shared/EmptyState.vue'
 import ErrorState from '@/shared/ErrorState.vue'
@@ -14,6 +14,7 @@ import { STORE_PROFILE } from './profile'
 import { cachedShowcase, loadShowcase, prefetchShowcase } from './publicStore'
 
 const route = useRoute()
+const router = useRouter()
 const slug = computed(() => String(route.params.tienda))
 const profile = inject(STORE_PROFILE)
 const query = { por_pagina: SHOWCASE_PAGE_SIZE }
@@ -23,11 +24,18 @@ const collection = useApiData(
   { cached: () => cachedShowcase(slug.value, query) },
 )
 
-const moments: { value: Moment; name: string; description: string }[] = [
-  { value: 'dia', name: 'Para el día', description: 'Cítricas, acuáticas y florales ligeras' },
-  { value: 'tarde', name: 'Para la tarde', description: 'Aromáticas y amaderadas suaves' },
-  { value: 'noche', name: 'Para la noche', description: 'Orientales, oud y cuero' },
+const moments: { value: Moment; name: string; description: string; family: string }[] = [
+  { value: 'dia', name: 'Para el día', description: 'Cítricas, acuáticas y florales ligeras.', family: 'Cítrica' },
+  { value: 'tarde', name: 'Para la tarde', description: 'Aromáticas y amaderadas suaves.', family: 'Amaderada' },
+  { value: 'noche', name: 'Para la noche', description: 'Orientales, oud y cuero.', family: 'Oriental' },
 ]
+
+const wish = ref('')
+
+function recommend(): void {
+  const text = wish.value.trim()
+  void router.push({ name: 'recommendations', params: { tienda: slug.value }, query: text ? { texto: text } : {} })
+}
 
 function storefront(moment?: Moment) {
   return { name: 'storefront', params: { tienda: slug.value }, query: moment ? { momento: moment } : {} }
@@ -46,57 +54,77 @@ watch(slug, () => {
   <div class="store-home">
     <h1 id="home-title" class="visually-hidden">Inicio</h1>
     <section class="home-hero" aria-labelledby="home-hero-title">
-      <div class="catalog-shell home-hero__inner">
-        <div class="home-hero__copy">
-          <p class="home-eyebrow">Perfumería de nicho</p>
-          <h2 id="home-hero-title" class="home-hero__title">Una fragancia también guarda memoria</h2>
-          <p class="home-hero__description">
-            Pruebe una fragancia en un decant antes de comprar la botella, o huélala en la tienda con una cita de prueba.
-          </p>
-          <div class="home-hero__actions">
-            <RouterLink class="button home-button-sand" :to="storefront()" @pointerenter="preload()" @focusin="preload()">
-              Explorar la colección
-            </RouterLink>
-            <RouterLink class="button home-button-outline" :to="{ name: 'book-appointment', params: { tienda: slug } }">
-              Reservar una cita de prueba
-            </RouterLink>
-          </div>
+      <div class="home-hero__inner">
+        <p class="home-eyebrow home-eyebrow--centered">
+          <span>Perfumería de nicho<template v-if="profile?.lugar_cita"> · {{ profile.lugar_cita }}</template></span>
+        </p>
+        <h2 id="home-hero-title" class="home-hero__title">Una fragancia también <em>guarda memoria</em></h2>
+        <div class="home-hero__bottle" aria-hidden="true">
+          <BottleArt id="hero" family="Oriental" hero />
         </div>
-        <div class="home-hero__art" aria-hidden="true">
-          <div class="home-hero__circle">
-            <BottleArt id="a" family="Floral" hero />
-            <BottleArt id="b" family="Amaderada" hero />
-            <BottleArt id="c" family="Acuática" hero />
-          </div>
+        <p class="home-hero__description">
+          Prueba cada perfume en un decant antes de comprar la botella, o descúbrelo en persona con una cita de prueba.
+        </p>
+        <div class="home-hero__actions">
+          <RouterLink class="button" :to="storefront()" @pointerenter="preload()" @focusin="preload()">
+            Descubrir la colección
+          </RouterLink>
+          <RouterLink class="button button--secondary" :to="{ name: 'book-appointment', params: { tienda: slug } }">
+            Reservar una cita
+          </RouterLink>
         </div>
       </div>
     </section>
 
     <section class="home-benefits" aria-label="Cómo probar y comprar">
-      <ul class="catalog-shell catalog-list home-benefits__grid">
-        <li><CatalogIcon name="decant" /><span><strong>Decants para probar</strong><br /> Pruébelo unos días</span></li>
-        <li><CatalogIcon name="calendar" /><span><strong>Cita de prueba</strong><br /> En la tienda</span></li>
-        <li><CatalogIcon name="payment" /><span><strong>Pago en línea</strong><br /> Con ONVO o PayPal</span></li>
-        <li><CatalogIcon name="sparkle" /><span><strong>Recomendación personal</strong><br /> Describa lo que le gusta</span></li>
+      <ul class="catalog-list home-benefits__grid">
+        <li>
+          <CatalogIcon name="decant" />
+          <strong>Decants para probar</strong>
+          <span>Prueba el perfume antes de comprar la botella.</span>
+        </li>
+        <li>
+          <CatalogIcon name="calendar" />
+          <strong>Cita de prueba</strong>
+          <span>Huele los perfumes en la tienda con una persona que te asesora.</span>
+        </li>
+        <li>
+          <CatalogIcon name="payment" />
+          <strong>Pago con ONVO o PayPal</strong>
+          <span>Tarjeta o SINPE Móvil con ONVO, o tu cuenta de PayPal.</span>
+        </li>
+        <li>
+          <CatalogIcon name="sparkle" />
+          <strong>Recomendación personal</strong>
+          <span>Cuéntanos qué te gusta y te sugerimos perfumes.</span>
+        </li>
       </ul>
     </section>
 
-    <section class="catalog-shell home-collection" aria-labelledby="collection-title">
-      <div class="catalog-heading-row">
-        <h2 id="collection-title">La colección</h2>
-        <RouterLink class="action-link" :to="storefront()" @pointerenter="preload()" @focusin="preload()">Ver toda la vitrina</RouterLink>
+    <section class="catalog-shell home-section" aria-labelledby="collection-title">
+      <div class="home-heading">
+        <p class="home-eyebrow home-eyebrow--centered">La colección</p>
+        <h2 id="collection-title">Fragancias de autor</h2>
       </div>
       <LoadingState v-if="collection.loading.value && !collection.data.value" message="Cargando la colección…" />
       <ErrorState v-else-if="collection.problem.value" :problem="collection.problem.value" @retry="collection.reload" />
       <EmptyState v-else-if="collection.empty.value" message="La tienda todavía no publica perfumes." />
-      <ul v-else-if="collection.data.value" class="catalog-grid">
-        <PerfumeCard v-for="perfume in collection.data.value.data.slice(0, 8)" :key="perfume.id" :perfume="perfume" :slug="slug" />
+      <ul v-else-if="collection.data.value" class="catalog-grid home-carousel">
+        <PerfumeCard v-for="perfume in collection.data.value.data.slice(0, 4)" :key="perfume.id" :perfume="perfume" :slug="slug" />
       </ul>
+      <p class="home-more">
+        <RouterLink class="button button--secondary" :to="storefront()" @pointerenter="preload()" @focusin="preload()">
+          Ver la colección completa
+        </RouterLink>
+      </p>
     </section>
 
     <section class="catalog-shell home-section" aria-labelledby="moments-title">
-      <div class="catalog-heading-row"><h2 id="moments-title">Elija según el momento</h2></div>
-      <ul class="catalog-list home-moments">
+      <div class="home-heading home-heading--start">
+        <p class="home-eyebrow">Elige según el momento</p>
+        <h2 id="moments-title">Del primer café a la última copa</h2>
+      </div>
+      <ul class="catalog-list home-moments home-carousel">
         <li v-for="moment in moments" :key="moment.value">
           <RouterLink
             :class="`home-moment home-moment--${moment.value}`"
@@ -104,6 +132,7 @@ watch(slug, () => {
             @pointerenter="preload(moment.value)"
             @focusin="preload(moment.value)"
           >
+            <span class="home-moment__art" aria-hidden="true"><BottleArt :id="moment.value" :family="moment.family" /></span>
             <strong>{{ moment.name }}</strong>
             <span>{{ moment.description }}</span>
           </RouterLink>
@@ -111,198 +140,411 @@ watch(slug, () => {
       </ul>
     </section>
 
-    <section class="catalog-shell home-section home-promos" aria-label="Pruebe y elija una fragancia">
-      <article class="home-promo home-promo--appointment">
-        <p class="home-eyebrow">Cita de prueba</p>
-        <h2>Huela antes de decidir</h2>
-        <p>Elija perfumes y pruébelos en la piel con una persona de la tienda.</p>
-        <p v-if="profile?.lugar_cita">{{ profile.lugar_cita }}</p>
-        <RouterLink class="button home-button-sand" :to="{ name: 'book-appointment', params: { tienda: slug } }">
-          Ver horarios disponibles
-        </RouterLink>
-      </article>
-      <article class="home-promo home-promo--recommender">
+    <section class="home-split" aria-label="Prueba y elige una fragancia">
+      <div class="home-split__appointment">
+        <div class="home-split__art" aria-hidden="true">
+          <svg class="home-split__trail" viewBox="0 0 400 600" preserveAspectRatio="none">
+            <path d="M260 600c-60-90 90-150 30-250S170 210 230 110 330 30 300 0" />
+            <path d="M330 600c-40-80 60-140 20-230S260 220 300 140 380 50 360 0" />
+            <circle cx="236" cy="290" r="4" /><circle cx="318" cy="170" r="3" /><circle cx="196" cy="420" r="3" />
+          </svg>
+          <BottleArt id="decant-10" class="home-split__vial home-split__vial--a" family="Oriental" />
+          <BottleArt id="decant-5" class="home-split__vial home-split__vial--b" family="Floral" />
+          <BottleArt id="decant-2" class="home-split__vial home-split__vial--c" family="Amaderada" />
+        </div>
+        <div class="home-split__copy">
+          <p class="home-eyebrow">Cita de prueba</p>
+          <h2>Cada perfume se revela en la piel</h2>
+          <p>
+            Elige perfumes y pruébalos en la piel con una persona de la tienda<span v-if="profile?.lugar_cita">, en {{ profile.lugar_cita }}</span>.
+          </p>
+          <RouterLink class="button" :to="{ name: 'book-appointment', params: { tienda: slug } }">
+            Ver horarios disponibles
+          </RouterLink>
+        </div>
+      </div>
+      <div class="home-split__recommender">
         <p class="home-eyebrow">Recomendador</p>
-        <h2>¿No sabe cuál elegir?</h2>
-        <p>Describa con sus palabras lo que le gusta y reciba sugerencias del catálogo de la tienda.</p>
-        <RouterLink class="button home-button-dark" :to="{ name: 'recommendations', params: { tienda: slug } }">
-          Pedir una recomendación
-        </RouterLink>
-      </article>
+        <h2>Cuéntanos qué te gusta</h2>
+        <p id="home-recommender-hint">
+          Describe con tus palabras un recuerdo, un lugar o una sensación. Te sugerimos perfumes del catálogo de la tienda.
+        </p>
+        <form class="home-ask" role="search" aria-label="Pedir una recomendación" @submit.prevent="recommend">
+          <label for="home-wish" class="visually-hidden">Lo que te gusta</label>
+          <input
+            id="home-wish"
+            v-model="wish"
+            type="text"
+            name="texto"
+            placeholder="Como la tierra después de la lluvia…"
+            aria-describedby="home-recommender-hint"
+          />
+          <button type="submit" class="icon-button" aria-label="Pedir una recomendación">
+            <svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16M14 6l6 6-6 6" /></svg>
+          </button>
+        </form>
+      </div>
     </section>
   </div>
 </template>
 
 <style scoped>
+.store-home {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(4rem, 9vw, 7rem);
+}
+
+/* Hero: a studio bottle under a warm light, centered. */
 .home-hero {
+  --color-text: #f4ece1;
+  --color-text-muted: #d8cdc3;
+  --color-link: #e8cf9c;
+  --color-accent: #e8cf9c;
+  --color-accent-strong: #f5e2b8;
+  --color-on-accent: #1a1210;
+  --color-border: #8a7a6c;
   --color-focus: #a5cdff;
-  background: var(--color-hero);
-  color: var(--color-light);
+  position: relative;
+  width: 100vw;
+  margin-inline: calc(50% - 50vw);
+  overflow: hidden;
+  background: radial-gradient(42rem 34rem at 50% 58%, #3a2620 0%, #1c1310 45%, #0e0a09 80%);
+  color: var(--color-text);
 }
 
 .home-hero__inner {
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-  align-items: center;
-  gap: 2rem 3rem;
-  padding-block: clamp(2.5rem, 6vw, 4.5rem);
+  justify-items: center;
+  gap: 1.5rem;
+  max-width: var(--page-width);
+  margin-inline: auto;
+  padding: clamp(3rem, 7vw, 5.5rem) var(--page-gutter) clamp(3rem, 6vw, 4.5rem);
+  text-align: center;
 }
 
-.home-eyebrow {
-  color: var(--color-sand);
-  font-size: .8125rem;
-  font-weight: 700;
-  letter-spacing: .14em;
-  text-transform: uppercase;
+.home-eyebrow--centered {
+  justify-content: center;
+  text-align: center;
+}
+
+.home-eyebrow--centered::after {
+  content: '';
+  width: 2.25rem;
+  border-top: 1px solid currentColor;
 }
 
 .home-hero__title {
-  max-width: 13ch;
-  margin-block: 1.25rem;
-  font-size: clamp(2.5rem, 5.5vw, 4.25rem);
-  line-height: 1.08;
-  letter-spacing: -.01em;
-  text-wrap: wrap;
+  max-width: 17ch;
+  font-size: clamp(2.75rem, 6.4vw, 5.25rem);
+  font-weight: 400;
+  line-height: 1.02;
+}
+
+.home-hero__title em {
+  color: var(--color-link);
+  font-style: italic;
+}
+
+.home-hero__bottle {
+  width: clamp(7rem, 13vw, 10.5rem);
+  filter: drop-shadow(0 30px 34px rgb(0 0 0 / 65%));
+}
+
+.home-hero__bottle :deep(.bottle-art) {
+  width: 100%;
+  height: auto;
 }
 
 .home-hero__description {
-  max-width: 34rem;
-  font-size: 1.1875rem;
+  max-width: 46ch;
+  color: var(--color-text-muted);
+  font-size: 1.0625rem;
 }
 
 .home-hero__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: .75rem;
-  margin-block-start: 2rem;
+  justify-content: center;
+  gap: 0.75rem;
 }
 
 .home-hero__actions .button {
   min-height: 3.25rem;
-  padding-inline: clamp(.875rem, 1.5vw, 1.25rem);
-  font-size: .9375rem;
-  letter-spacing: .06em;
+  padding-inline: 2rem;
 }
 
-.home-button-sand {
-  border-color: var(--color-sand);
-  background: var(--color-sand);
-  color: var(--color-hero);
+.home-hero .button--secondary {
+  border-color: var(--color-border);
+  color: var(--color-text);
 }
 
-.home-button-outline {
-  border-color: var(--color-light);
-  background: transparent;
-  color: var(--color-light);
-}
-
-.home-button-dark {
-  border-color: var(--color-dark);
-  background: var(--color-dark);
-  color: var(--color-light);
-}
-
-.home-button-sand:hover,
-.home-button-outline:hover,
-.home-button-dark:hover {
-  border-color: var(--color-sand);
-  background: var(--color-light);
-  color: var(--color-hero);
-  text-decoration: underline;
-}
-
-.home-hero__art {
-  display: grid;
-  place-items: center;
-}
-
-.home-hero__circle {
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 2%;
-  width: min(26rem, 100%);
-  aspect-ratio: 1;
-  padding-block-end: 14%;
-  border-radius: 50%;
-  background: var(--color-hero-circle);
-}
-
-.home-hero__circle .bottle-art { width: 25%; height: auto; }
-.home-hero__circle .bottle-art:nth-child(2) { width: 36%; }
-.home-hero__circle .bottle-art:nth-child(3) { width: 27%; }
-
+/* Benefits: four short promises between two lines. */
 .home-benefits {
-  background: var(--color-surface);
-  border-block-end: 1px solid var(--color-divider);
+  margin-block-start: calc(-1 * clamp(4rem, 9vw, 7rem));
+  border-block: 1px solid var(--color-divider);
 }
 
 .home-benefits__grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 1rem;
-  padding: 1.25rem var(--page-gutter);
+  max-width: var(--page-width);
+  margin-inline: auto;
 }
 
-.home-benefits li { display: flex; align-items: center; gap: .75rem; }
-.home-benefits svg { flex: none; color: var(--color-accent); }
-.home-benefits span { min-width: 0; color: var(--color-text-muted); font-size: .9375rem; overflow-wrap: anywhere; }
-.home-benefits strong { color: var(--color-text); font-size: 1.0625rem; }
-
-.home-collection { padding-block: clamp(2rem, 5vw, 3.5rem) 2rem; }
-.home-section { padding-block: 2rem; }
-
-.home-moments,
-.home-promos {
+.home-benefits__grid li {
   display: grid;
-  gap: 1.25rem;
+  justify-items: center;
+  align-content: start;
+  gap: 0.35rem;
+  max-width: none;
+  padding: 1.5rem 1rem;
+  text-align: center;
 }
 
-.home-moments { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.home-promos { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-block-end: 4rem; }
+.home-benefits__grid li + li {
+  border-inline-start: 1px solid var(--color-divider);
+}
 
-.home-moment,
-.home-promo {
+.home-benefits__grid :deep(svg) {
+  color: var(--color-link);
+}
+
+.home-benefits__grid strong {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.home-benefits__grid span {
+  max-width: 28ch;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.home-heading {
+  display: grid;
+  justify-items: center;
+  gap: 0.9rem;
+  margin-block-end: 2.5rem;
+  text-align: center;
+}
+
+.home-heading--start {
+  justify-items: start;
+  text-align: start;
+}
+
+.home-heading h2 {
+  font-size: clamp(2rem, 4vw, 3rem);
+  font-weight: 400;
+}
+
+.home-more {
   display: flex;
-  flex-direction: column;
-  height: 100%;
-  border-radius: 1rem;
+  justify-content: center;
+  max-width: none;
+  margin-block-start: 2.5rem;
+}
+
+/* Moments: three studio scenes that open the collection filtered by the moment. */
+.home-moments {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.5rem;
 }
 
 .home-moment {
-  justify-content: flex-end;
-  min-height: clamp(8rem, 23vw, 18rem);
-  padding: 1.5rem;
-  background: #f2ecd2;
-  color: var(--color-dark);
+  --color-text: #f4ece1;
+  --color-text-muted: #e6dccf;
+  --color-focus: #a5cdff;
+  display: grid;
+  align-content: end;
+  gap: 0.35rem;
+  min-height: 22rem;
+  padding: 1.75rem;
+  border: 1px solid #3a2e28;
+  color: var(--color-text);
   text-decoration: none;
+  transition: border-color 0.3s;
 }
 
-.home-moment strong { font: 600 1.75rem/1.25 var(--font-display, Georgia, serif); }
-.home-moment:hover strong { text-decoration: underline; }
-.home-moment--tarde { background: #efdfc8; }
-.home-moment--noche { background: var(--color-hero); color: var(--color-light); }
-
-.home-promo {
-  gap: .75rem;
-  padding: clamp(1.25rem, 3vw, 2rem);
+.home-moment:hover {
+  border-color: #8a7a6c;
 }
 
-.home-promo h2 { font-size: 1.875rem; }
-.home-promo .button { align-self: flex-start; min-height: 3rem; margin-block-start: auto; }
-.home-promo--appointment { --color-focus: #a5cdff; background: var(--color-wine); color: var(--color-light); }
-.home-promo--recommender { background: #efe5d8; color: var(--color-dark); }
-.home-promo--recommender .home-eyebrow { color: #653d00; }
+.home-moment--dia { background: radial-gradient(60% 60% at 50% 35%, #4a3d24, #1f1912 75%); }
+.home-moment--tarde { background: radial-gradient(60% 60% at 50% 35%, #5a3420, #201410 75%); }
+.home-moment--noche { background: radial-gradient(60% 60% at 50% 35%, #3f1a2c, #160c11 75%); }
 
-@media (max-width: 55rem) {
-  .home-hero__inner, .home-benefits__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.home-moment__art {
+  justify-self: center;
+  width: 6.5rem;
+  margin-block-end: auto;
+  filter: drop-shadow(0 18px 18px rgb(0 0 0 / 55%));
 }
 
-@media (max-width: 40rem) {
-  .home-hero__inner, .home-promos, .home-moments { grid-template-columns: minmax(0, 1fr); }
-  .home-hero__art { justify-items: start; }
-  .home-hero__circle { width: min(100%, 18rem); padding-block-end: 12%; }
-  .home-benefits li { align-items: flex-start; gap: .5rem; }
-  .home-benefits li svg { width: 1.25rem; height: 1.25rem; }
+.home-moment__art :deep(.bottle-art) {
+  width: 100%;
+  height: auto;
+}
+
+.home-moment strong {
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  font-weight: 400;
+}
+
+.home-moment span:last-child {
+  color: var(--color-text-muted);
+  font-size: 0.9375rem;
+}
+
+/* Split: the appointment over a wine panel with drawn decants, and the recommender beside it. */
+.home-split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-block-start: 1px solid var(--color-divider);
+}
+
+.home-split__appointment {
+  --color-text: #f4ece1;
+  --color-text-muted: #f0e6d8;
+  --color-link: #e8cf9c;
+  --color-accent: #e8cf9c;
+  --color-accent-strong: #f5e2b8;
+  --color-on-accent: #1a1210;
+  --color-focus: #a5cdff;
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #5a1430, #3d0c22);
+  color: var(--color-text);
+}
+
+.home-split__art {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 50%;
+  pointer-events: none;
+}
+
+.home-split__trail {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: #e8cf9c;
+  stroke-opacity: 0.35;
+  stroke-width: 1.2;
+}
+
+.home-split__trail circle {
+  fill: #e8cf9c;
+  fill-opacity: 0.4;
+  stroke: none;
+}
+
+.home-split__art .home-split__vial {
+  position: absolute;
+  bottom: -0.5rem;
+  height: auto;
+  opacity: 0.85;
+  filter: drop-shadow(0 12px 14px rgb(0 0 0 / 55%));
+}
+
+.home-split__vial--a { right: 40%; width: 4.5rem; }
+.home-split__vial--b { right: 18%; width: 5.75rem; }
+.home-split__vial--c { right: 3%; width: 3.75rem; bottom: 2.5rem; }
+
+.home-split__copy,
+.home-split__recommender {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 1.1rem;
+  padding: clamp(2.5rem, 6vw, 5rem) var(--page-gutter);
+}
+
+.home-split__copy {
+  position: relative;
+  max-width: min(44ch, 62%);
+}
+
+.home-split h2 {
+  max-width: 13ch;
+  font-size: clamp(2rem, 3.6vw, 3rem);
+  font-weight: 400;
+  line-height: 1.08;
+}
+
+.home-split p:not(.home-eyebrow) {
+  color: var(--color-text-muted);
+}
+
+.home-ask {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  max-width: 34rem;
+  border-block-end: 1px solid var(--color-border);
+}
+
+.home-ask input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  font-family: var(--font-display);
+  font-size: 1.0625rem;
+  font-style: italic;
+}
+
+@media (max-width: 64rem) {
+  .home-benefits__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .home-benefits__grid li:nth-child(3) { border-inline-start: 0; }
+  .home-benefits__grid li:nth-child(n + 3) { border-block-start: 1px solid var(--color-divider); }
+  .home-split { grid-template-columns: 1fr; }
+}
+
+/* Phone: the collection and the moments become rows that slide sideways, so the page is shorter. */
+@media (max-width: 47.5rem) {
+  .home-carousel {
+    display: grid;
+    grid-auto-columns: minmax(15rem, 72%);
+    grid-auto-flow: column;
+    grid-template-columns: none;
+    gap: 0.75rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    padding-block-end: 0.75rem;
+  }
+
+  .home-carousel > li {
+    scroll-snap-align: start;
+  }
+
+  .home-moment {
+    min-height: 17rem;
+  }
+
+  .home-benefits__grid li {
+    padding: 1rem 0.5rem;
+  }
+
+  .home-split__art {
+    display: none;
+  }
+
+  .home-split__copy {
+    max-width: none;
+  }
+
+  .home-eyebrow--centered::after,
+  .home-hero .home-eyebrow::before {
+    display: none;
+  }
 }
 </style>

@@ -1,4 +1,4 @@
-import { onBeforeUnmount, ref, watch } from 'vue'
+import { ref, watch } from 'vue'
 
 export const THEME_STORAGE_KEY = 'archivum.theme'
 type Theme = 'light' | 'dark'
@@ -12,27 +12,21 @@ function savedTheme(): Theme | null {
   }
 }
 
+/**
+ * The store opens in Noir, its dark look, and the visitor may switch to the light colors (WCAG 1.4.8). The choice is
+ * kept in this browser; index.html applies it before the first paint.
+ */
 export function useTheme() {
-  const scheme = window.matchMedia?.('(prefers-color-scheme: dark)')
-  let preference = savedTheme()
-  const dark = ref(preference ? preference === 'dark' : (scheme?.matches ?? false))
+  const dark = ref(savedTheme() !== 'light')
 
   watch(dark, (active) => {
     document.documentElement.dataset.theme = active ? 'dark' : 'light'
   }, { immediate: true, flush: 'sync' })
 
-  function updateSystemTheme(event: MediaQueryListEvent): void {
-    if (!preference) dark.value = event.matches
-  }
-
-  scheme?.addEventListener('change', updateSystemTheme)
-  onBeforeUnmount(() => scheme?.removeEventListener('change', updateSystemTheme))
-
   function toggleTheme(): void {
     dark.value = !dark.value
-    preference = dark.value ? 'dark' : 'light'
     try {
-      localStorage.setItem(THEME_STORAGE_KEY, preference)
+      localStorage.setItem(THEME_STORAGE_KEY, dark.value ? 'dark' : 'light')
     } catch {
       // The selection lasts for the current tab when storage is unavailable.
     }
