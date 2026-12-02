@@ -29,7 +29,7 @@ const forSupport = computed(
     <p class="problem-notice__message">{{ problem.message }}</p>
     <slot />
     <p v-if="forSupport && problem.requestId" class="problem-notice__support">
-      Si el problema continúa, comparta con soporte este identificador de la solicitud:
+      Si el problema continúa, comparte con soporte este identificador de la solicitud:
       <code>{{ problem.requestId }}</code>
     </p>
   </div>
