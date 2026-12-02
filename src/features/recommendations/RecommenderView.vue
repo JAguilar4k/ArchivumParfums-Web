@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, shallowRef, useTemplateRef } from 'vue'
+import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 
 import { api } from '@/api/client'
@@ -24,7 +24,8 @@ const tienda = computed(() => String(route.params.tienda))
 const EMPTY_TEXT = 'Escriba qué le gusta para recomendarle perfumes.'
 
 const form = useTemplateRef<HTMLFormElement>('form')
-const texto = ref('')
+// The home page sends what the visitor wrote as ?texto=, and the search starts right away.
+const texto = ref(typeof route.query.texto === 'string' ? route.query.texto : '')
 const sending = ref(false)
 const problem = ref<ApiProblem | null>(null)
 const recommendation = shallowRef<Recommendation | null>(null)
@@ -51,6 +52,10 @@ const status = computed(() => {
   }
 
   return count === 1 ? 'Te recomendamos 1 perfume.' : `Te recomendamos ${count} perfumes.`
+})
+
+onMounted(() => {
+  if (texto.value.trim()) void recommend()
 })
 
 async function recommend(): Promise<void> {

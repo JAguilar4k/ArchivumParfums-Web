@@ -134,7 +134,7 @@ function remove(index: number, line: CartLine): void {
 
 .cart-drawer__art {
   aspect-ratio: 1;
-  border-radius: 0.75rem;
+  border-radius: 0;
   overflow: hidden;
 }
 

@@ -435,7 +435,7 @@ function preloadShowcase(): void {
   height: 100%;
   padding: .625rem clamp(.5rem, 1.25vw, 1rem);
   border: 2px solid var(--color-option-border);
-  border-radius: .75rem;
+  border-radius: 0;
   background: var(--color-surface);
 }
 
@@ -455,7 +455,7 @@ function preloadShowcase(): void {
   align-items: center;
   justify-content: center;
   border: 1px solid var(--color-border);
-  border-radius: 999px;
+  border-radius: 0;
   background: var(--color-surface);
   font-weight: 700;
 }
@@ -507,7 +507,7 @@ function preloadShowcase(): void {
 .detail-notes > div {
   padding: .875rem;
   border: 1px solid var(--color-divider);
-  border-radius: .75rem;
+  border-radius: 0;
   background: var(--color-surface);
 }
 

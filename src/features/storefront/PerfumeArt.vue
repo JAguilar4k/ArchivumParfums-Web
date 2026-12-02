@@ -4,7 +4,6 @@ import { computed } from 'vue'
 import type { components } from '@/api/schema'
 
 import BottleArt from './BottleArt.vue'
-import { bottlePalette } from './bottlePalettes'
 
 const props = defineProps<{
   id: string
@@ -14,12 +13,11 @@ const props = defineProps<{
   sizes?: string
   alt?: string
 }>()
-const palette = computed(() => bottlePalette(props.family))
 const srcset = computed(() => props.variants?.map(({ ancho, url }) => `${url} ${ancho}w`).join(', ') || undefined)
 </script>
 
 <template>
-  <div class="perfume-art" :style="{ background: palette.background }">
+  <div class="perfume-art">
     <img
       v-if="photo"
       :src="photo"
@@ -41,9 +39,9 @@ const srcset = computed(() => props.variants?.map(({ ancho, url }) => `${url} ${
   position: relative;
   display: grid;
   place-items: center;
-  aspect-ratio: 10 / 11;
+  aspect-ratio: 4 / 5;
   overflow: hidden;
-  border-radius: 1rem;
+  background: radial-gradient(70% 55% at 50% 45%, #3a2b24, #1b1310 70%, #140e0c);
 }
 
 .perfume-art img {
@@ -55,7 +53,8 @@ const srcset = computed(() => props.variants?.map(({ ancho, url }) => `${url} ${
 }
 
 .perfume-art .bottle-art {
-  width: min(56%, var(--bottle-width, 7rem));
+  width: min(56%, var(--bottle-width, 9rem));
   height: auto;
+  filter: drop-shadow(0 18px 18px rgb(0 0 0 / 55%));
 }
 </style>

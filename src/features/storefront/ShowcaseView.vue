@@ -402,8 +402,8 @@ function viewResults(): void {
 
 .showcase__title {
   margin-block: .25rem .5rem;
-  text-align: center;
-  font-size: clamp(2rem, 4.25vw, 2.875rem);
+  font-size: clamp(2.25rem, 4.4vw, 3.75rem);
+  font-weight: 400;
 }
 
 .showcase__tools {
@@ -474,7 +474,7 @@ function viewResults(): void {
   min-width: var(--target-size);
   padding-inline: .75rem;
   border: 1px solid var(--color-divider);
-  border-radius: 999px;
+  border-radius: 0;
   color: var(--color-text-muted);
 }
 
@@ -517,7 +517,7 @@ function viewResults(): void {
   min-height: var(--target-size);
   padding: .25rem .5rem;
   border: 1px solid var(--color-border);
-  border-radius: 999px;
+  border-radius: 0;
   background: var(--color-surface);
   color: var(--color-text);
   text-align: center;
