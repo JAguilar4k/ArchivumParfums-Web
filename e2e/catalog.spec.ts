@@ -153,9 +153,15 @@ test('keeps the header, theme, help anchors, and route focus working on mobile',
 
   const menu = page.getByRole('button', { name: 'Abrir el menú' })
   await menu.click()
-  await page.getByRole('dialog').getByRole('link', { name: 'Decants', exact: true }).click()
-  await expect(page).toHaveURL('/ayuda#decant')
+  await page.getByRole('dialog').getByRole('link', { name: 'Ayuda', exact: true }).click()
+  await expect(page).toHaveURL('/ayuda')
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+
+  await page.goto('/ayuda#decant')
   await expect(page.locator('#decant')).toBeFocused()
+  const header = await page.locator('.app-header').boundingBox()
+  const entry = await page.locator('#decant').boundingBox()
+  expect(entry!.y).toBeGreaterThanOrEqual(header!.y + header!.height)
 
   const skip = page.getByRole('link', { name: 'Saltar al contenido' })
   await skip.focus()
