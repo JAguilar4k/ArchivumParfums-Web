@@ -3,7 +3,7 @@ import type { RouteRecordRaw } from 'vue-router'
 /**
  * The panel of the store (#12), for its owner. Every view asks for a session with the role `dueno`, which the children
  * inherit; a collaborator who opens one by its address sees "Sin permiso", and the API answers 403 all the same
- * (abilities `orders:manage`, `payments:record` and `catalog:manage`).
+ * (abilities `orders:manage`, `payments:record`, `catalog:manage` and `business:configure`).
  */
 export const panelRoutes: RouteRecordRaw[] = [
   {
@@ -54,6 +54,36 @@ export const panelRoutes: RouteRecordRaw[] = [
         name: 'panel-bottle',
         component: () => import('./bottles/PanelBottleView.vue'),
         meta: { title: 'Botella para decants' },
+      },
+      {
+        path: 'tienda',
+        name: 'panel-store',
+        component: () => import('./settings/PanelStoreView.vue'),
+        meta: { title: 'Datos y ajustes de la tienda' },
+      },
+      {
+        path: 'servicios',
+        name: 'panel-services',
+        component: () => import('./settings/PanelServicesView.vue'),
+        meta: { title: 'Servicios y horario' },
+      },
+      {
+        path: 'bloqueos',
+        name: 'panel-blocks',
+        component: () => import('./settings/PanelBlocksView.vue'),
+        meta: { title: 'Bloqueos de agenda' },
+      },
+      {
+        path: 'personal',
+        name: 'panel-staff',
+        component: () => import('./settings/PanelStaffView.vue'),
+        meta: { title: 'Personal de la tienda' },
+      },
+      {
+        path: 'personal/:persona',
+        name: 'panel-member',
+        component: () => import('./settings/PanelMemberView.vue'),
+        meta: { title: 'Persona de la tienda' },
       },
     ],
   },

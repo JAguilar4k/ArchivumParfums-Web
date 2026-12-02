@@ -564,3 +564,62 @@
     column-gap: 0.5rem;
   }
 }
+
+/* Hours of a week by ranges */
+.panel-week {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0 0 1.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.panel-week > li {
+  display: grid;
+  gap: 0.5rem;
+  padding-block-end: 0.75rem;
+  border-block-end: 1px solid var(--color-divider);
+}
+
+.panel-week h3 {
+  margin: 0;
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.panel-week__closed {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.panel-week__range {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem 1rem;
+}
+
+.panel-week__range .form-field {
+  flex: 0 1 9rem;
+}
+
+.panel-week__error {
+  flex-basis: 100%;
+}
+
+.panel-week__error:empty {
+  display: none;
+}
+
+.panel-week__add {
+  justify-self: start;
+}
+
+.panel-subheading {
+  margin: 2rem 0 1rem;
+  padding-block-start: 1.5rem;
+  border-block-start: 1px solid var(--color-divider);
+  font-size: 1.25rem;
+  font-weight: 500;
+}

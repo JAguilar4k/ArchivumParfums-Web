@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
-import { owner, panelBottle, panelOrders, panelPath, panelPerfume } from './demo'
+import { owner, panelBottle, panelMembers, panelOrders, panelPath, panelPerfume } from './demo'
 import { mockApi } from './mockApi'
 import { signIn } from './signIn'
 
@@ -67,6 +67,19 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await page.goto(`${panelPath}/botellas/${panelBottle.id}`)
       await expect(page.getByRole('heading', { level: 1, name: 'Oud Nocturno, 100 ml' })).toBeVisible()
       await audit(page, 'Botella del panel')
+
+      for (const [path, name] of [
+        ['/panel/servicios', 'Servicios y horario'],
+        ['/panel/bloqueos?desde=2035-12-01&hasta=2035-12-31', 'Bloqueos de agenda'],
+        ['/panel/personal', 'Personal'],
+        [`/panel/personal/${panelMembers[1]!.id}`, panelMembers[1]!.nombre],
+        ['/panel/tienda', 'Datos y ajustes'],
+      ] as const) {
+        await page.goto(path)
+        await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
+        await expect(page.getByRole('main').locator('form').first()).toBeVisible()
+        await audit(page, name)
+      }
     })
   }
 }
@@ -90,6 +103,13 @@ test('explains the 409 of an adjustment and keeps the panel within 320 px', asyn
   await page.goto(`${panelPath}/botellas/${panelBottle.id}`)
   await expect(page.getByRole('heading', { level: 1, name: 'Oud Nocturno, 100 ml' })).toBeVisible()
   await noOverflow(page, 'Botella')
+
+  for (const path of ['/panel/servicios', '/panel/bloqueos', '/panel/personal', `/panel/personal/${panelMembers[1]!.id}`, '/panel/tienda']) {
+    await page.goto(path)
+    await expect(page.getByRole('main').locator('form').first()).toBeVisible()
+    await noOverflow(page, path)
+  }
+  await page.goto(`${panelPath}/botellas/${panelBottle.id}`)
   const adjust = page.getByRole('form', { name: 'Ajustar los ml' })
   await adjust.getByLabel('Cantidad en ml').fill('90')
   await adjust.getByLabel('Motivo').fill('Conteo')
