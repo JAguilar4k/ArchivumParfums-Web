@@ -9,7 +9,7 @@ test('opens Inicio, redirects old filters, and preserves the catalog URL and pag
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Inicio')
   await expect(page).toHaveTitle(/^Inicio · /)
   await expect(page.getByRole('heading', { level: 2, name: 'Una fragancia también guarda memoria' })).toBeVisible()
-  await expect(page.getByRole('main').getByRole('link', { name: 'Explorar la colección' })).toHaveAttribute('href', showcasePath)
+  await expect(page.getByRole('main').getByRole('link', { name: 'Descubrir la colección' })).toHaveAttribute('href', showcasePath)
 
   await page.goto(`${storePath}?familia=Floral&momento=dia`)
   await expect(page).toHaveURL(`${showcasePath}?familia=Floral&momento=dia`)
@@ -132,6 +132,9 @@ test('keeps the header, theme, help anchors, and route focus working on mobile',
   await page.emulateMedia({ colorScheme: 'light' })
   await mockApi(page)
   await page.goto('/')
+  // Noir is the default even when the system prefers light colors.
+  await expect(page.getByRole('button', { name: 'Activar el tema claro' })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Activar el tema claro' }).click()
   await page.getByRole('button', { name: 'Activar el tema oscuro' }).click()
   await expect(page.getByRole('button', { name: 'Activar el tema claro' })).toHaveAttribute('aria-pressed', 'true')
   await page.reload()

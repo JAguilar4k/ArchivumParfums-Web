@@ -44,11 +44,13 @@ for (const colorScheme of ['light', 'dark'] as const) {
       test.setTimeout(120_000)
       await page.setViewportSize({ width, height: width === 1280 ? 960 : 844 })
       await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+      // The store opens in Noir; the light colors are the choice of the visitor, kept in this browser.
+      await page.addInitScript((theme) => localStorage.setItem('archivum.theme', theme), colorScheme)
       await mockApi(page)
 
       await page.goto('/')
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Inicio')
-      await expect(page.getByRole('main').getByRole('link', { name: /Oud Nocturno/ })).toBeVisible()
+      await expect(page.getByRole('main').getByRole('link', { name: /Sal Marina/ })).toBeVisible()
       await expect(page.locator('html')).toHaveCSS('color-scheme', colorScheme)
       await capture(page, info, `inicio-${colorScheme}-${width}`, true)
       await audit(page, 'Inicio')
@@ -116,7 +118,7 @@ test('does not overflow horizontally at 320 px in pages or drawers', async ({ pa
   ] as const) {
     await page.goto(path)
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
-    if (path === '/') await expect(page.getByRole('main').getByRole('link', { name: /Oud Nocturno/ })).toBeVisible()
+    if (path === '/') await expect(page.getByRole('main').getByRole('link', { name: /Sal Marina/ })).toBeVisible()
     if (path === showcasePath) await openFilter(page)
     if (path === perfumePath()) await addBottle(page)
 
@@ -146,4 +148,49 @@ test('does not overflow horizontally at 320 px in "Tiendas de la plataforma"', a
 
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)
   expect(overflow).toBe(false)
+})
+
+test('keeps the accessibility options across pages and passes axe with the largest text and high contrast', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await mockApi(page)
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Accesibilidad' }).click()
+  const menu = page.getByRole('dialog', { name: 'Accesibilidad' })
+  await expect(menu).toBeVisible()
+  await audit(page, 'Menú de accesibilidad')
+
+  await menu.getByRole('radio', { name: /Muy grande/ }).check()
+  await menu.getByRole('radio', { name: 'Detenidas' }).check()
+  await menu.getByRole('radio', { name: 'Alto' }).check()
+  await menu.getByRole('radio', { name: 'Claro' }).check()
+  await menu.getByRole('switch', { name: 'Subrayar todos los enlaces' }).check()
+  await menu.getByRole('button', { name: 'Listo' }).click()
+  await expect(page.getByRole('button', { name: 'Accesibilidad' })).toBeFocused()
+
+  const html = page.locator('html')
+  await expect(html).toHaveAttribute('data-letra', 'aaa')
+  await expect(html).toHaveAttribute('data-theme', 'light')
+  await expect(page.getByRole('button', { name: 'Pausar los avisos' })).toHaveCount(0)
+
+  await page.goto(showcasePath)
+  await expect(html).toHaveAttribute('data-letra', 'aaa')
+  await expect(html).toHaveAttribute('data-contraste', 'alto')
+  await expect(page.getByRole('main').getByRole('link', { name: /Oud Nocturno/ })).toBeVisible()
+  await audit(page, 'Vitrina con letra AAA, contraste alto y colores claros')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
+
+  await page.getByRole('button', { name: 'Accesibilidad' }).click()
+  await menu.getByRole('button', { name: 'Restablecer' }).click()
+  await expect(html).toHaveAttribute('data-letra', 'a')
+  await expect(html).toHaveAttribute('data-theme', 'dark')
+})
+
+test('pauses the moving notices with a button', async ({ page }) => {
+  await mockApi(page)
+  await page.goto('/')
+  const pause = page.getByRole('button', { name: 'Pausar los avisos' })
+  await expect(pause).toHaveAttribute('aria-pressed', 'false')
+  await pause.click()
+  await expect(pause).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.notice-bar__track')).toHaveCSS('animation-play-state', 'paused')
 })

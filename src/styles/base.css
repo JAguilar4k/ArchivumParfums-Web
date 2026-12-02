@@ -59,7 +59,7 @@
   --color-surface: #18110e;
   --color-surface-alt: #221915;
   --color-text: #f4ece1;
-  --color-text-muted: #b8ab9c;
+  --color-text-muted: #c0b3a4;
   --color-link: #e8cf9c;
   --color-accent: #e8cf9c;
   --color-accent-strong: #f5e2b8;
@@ -1464,6 +1464,22 @@ button.button--secondary:hover,
   }
 
   .notice-bar__group li { padding-inline: 1.5rem 0.5rem; }
+}
+
+/* Phone with a larger text: the header buttons keep 44 px (still 2.5.5) so the row fits, and the text grows. */
+@media (max-width: 480px) {
+  :root:not([data-letra='a']) .app-header :is(.icon-button, .header-tool) {
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  :root:not([data-letra='a']) .app-header__actions { gap: 0; }
+  :root:not([data-letra='a']) .app-header :is(.app-header__monogram, .app-header__logo) { width: 36px; height: 36px; font-size: 14px; }
+  :root:not([data-letra='a']) .app-header__row { padding-inline: 4px; gap: 0; }
 }
 
 /* Product photos: never cropped, with air around the bottle over a studio light. */
