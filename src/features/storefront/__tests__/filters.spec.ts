@@ -12,7 +12,10 @@ describe('filters', () => {
       clima: '',
       ocasion: '',
       precio_maximo: '90000',
+      con_decants: '',
     })
+    expect(formFromQuery({ con_decants: '1' }).con_decants).toBe('1')
+    expect(formFromQuery({ con_decants: 'si' }).con_decants).toBe('')
   })
 
   it('put in the URL only the filled filters, trimmed, starting again at the first page', () => {
@@ -44,5 +47,11 @@ describe('filters', () => {
     expect(showcaseQuery({ pagina: '1' })).toEqual({ por_pagina: 12 })
     expect(showcaseQuery({ pagina: 'muchas' })).toEqual({ por_pagina: 12 })
     expect(showcaseQuery({ por_pagina: '24' })).toEqual({ por_pagina: '24' })
+  })
+
+  it('ask the API only for the perfumes with decants when the URL says con_decants=1', () => {
+    expect(showcaseQuery({ con_decants: '1' })).toEqual({ por_pagina: 12, con_decants: true })
+    expect(showcaseQuery({ con_decants: '0' })).toEqual({ por_pagina: 12 })
+    expect(queryFromForm({ ...formFromQuery({}), con_decants: '1' })).toEqual({ con_decants: '1' })
   })
 })

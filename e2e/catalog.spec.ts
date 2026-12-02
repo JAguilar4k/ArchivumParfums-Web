@@ -153,6 +153,13 @@ test('keeps the header, theme, help anchors, and route focus working on mobile',
 
   const menu = page.getByRole('button', { name: 'Abrir el menú' })
   await menu.click()
+  await page.getByRole('dialog').getByRole('link', { name: 'Decants', exact: true }).click()
+  await expect(page).toHaveURL(`${showcasePath}?con_decants=1`)
+  await expect(page.getByRole('button', { name: 'Quitar filtro Decants: Disponibles' })).toBeVisible()
+  await expect(page.getByRole('main').getByRole('link', { name: /Oud Nocturno/ })).toBeVisible()
+  await expect(page.getByRole('main').getByRole('link', { name: /Alba de Azahar/ })).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Abrir el menú' }).click()
   await page.getByRole('dialog').getByRole('link', { name: 'Ayuda', exact: true }).click()
   await expect(page).toHaveURL('/ayuda')
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()

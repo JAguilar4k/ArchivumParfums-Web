@@ -6,7 +6,7 @@ import { recommendationRoute } from '@/features/recommendations/routes'
 import { defaultBusinessSlug } from '@/shared/config'
 import { importPerfume, importShowcase } from './storeViews'
 
-const legacyFilters = ['texto', 'familia', 'nota', 'momento', 'clima', 'ocasion', 'precio_maximo', 'pagina', 'por_pagina']
+const legacyFilters = ['texto', 'familia', 'nota', 'momento', 'clima', 'ocasion', 'precio_maximo', 'con_decants', 'pagina', 'por_pagina']
 
 /**
  * The public pages of a store, with its slug in the path (#128). None asks for a session. The root opens the store

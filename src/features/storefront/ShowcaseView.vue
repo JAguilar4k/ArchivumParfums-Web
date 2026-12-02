@@ -74,6 +74,7 @@ const filterTitles: Record<keyof FilterForm, string> = {
   nota: 'Nota',
   ocasion: 'Ocasión',
   precio_maximo: 'Precio máximo',
+  con_decants: 'Decants',
 }
 const filterKeys = Object.keys(filterTitles) as (keyof FilterForm)[]
 const active = computed(() => {
@@ -81,7 +82,9 @@ const active = computed(() => {
   return filterKeys.flatMap((key) => {
     const value = String(applied[key]).trim()
     if (!value) return []
-    const label = key === 'precio_maximo' && Number.isFinite(Number(value)) ? formatColones(Number(value)) : tagLabel(value)
+    const label = key === 'con_decants'
+      ? 'Disponibles'
+      : key === 'precio_maximo' && Number.isFinite(Number(value)) ? formatColones(Number(value)) : tagLabel(value)
     return [{ key, title: filterTitles[key], label }]
   })
 })
@@ -150,7 +153,7 @@ function editText(name: keyof FilterForm, event: Event): void {
   debounce = setTimeout(applyFilters, 300)
 }
 
-function choose(name: 'familia' | 'momento' | 'clima', value: string): void {
+function choose(name: 'familia' | 'momento' | 'clima' | 'con_decants', value: string): void {
   form.value[name] = value
   applyFilters()
 }
@@ -349,6 +352,23 @@ function viewResults(): void {
             </label>
           </div>
           <FieldError :problem="problem" :field="group.name" />
+        </fieldset>
+
+        <fieldset class="choice-group showcase-filter__group" v-bind="groupAttributes(problem, 'con_decants')">
+          <legend>Decants</legend>
+          <div class="showcase-filter__choices">
+            <label v-for="choice in ['', '1']" :key="choice" class="showcase-filter__choice">
+              <input
+                type="radio"
+                name="con_decants"
+                :value="choice"
+                :checked="form.con_decants === choice"
+                @change="choose('con_decants', choice)"
+              />
+              <span>{{ choice ? 'Solo con decants' : 'Todos los perfumes' }}</span>
+            </label>
+          </div>
+          <FieldError :problem="problem" field="con_decants" />
         </fieldset>
 
         <div class="showcase-filter__pair">
