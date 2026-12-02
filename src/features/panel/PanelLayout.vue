@@ -24,6 +24,16 @@ const groups = [
       { name: 'panel-bottles', label: 'Botellas para decants', under: ['panel-bottle'] },
     ],
   },
+  {
+    id: 'tienda',
+    label: 'Tienda',
+    links: [
+      { name: 'panel-services', label: 'Servicios y horario', under: [] },
+      { name: 'panel-blocks', label: 'Bloqueos de agenda', under: [] },
+      { name: 'panel-staff', label: 'Personal', under: ['panel-member'] },
+      { name: 'panel-store', label: 'Datos y ajustes', under: [] },
+    ],
+  },
 ] as const
 
 const current = computed(() => String(route.name ?? ''))
