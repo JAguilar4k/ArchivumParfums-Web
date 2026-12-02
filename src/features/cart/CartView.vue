@@ -201,7 +201,7 @@ async function placeOrder(): Promise<void> {
           {{ sending ? 'Creando el pedido…' : 'Crear pedido' }}
         </button>
         <RouterLink v-else :to="{ name: 'sign-in', query: { redirect: route.fullPath } }" class="button">
-          Inicie sesión para crear el pedido
+          Inicia sesión para crear el pedido
         </RouterLink>
       </div>
     </template>

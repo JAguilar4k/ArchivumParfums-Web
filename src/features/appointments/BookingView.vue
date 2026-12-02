@@ -268,7 +268,7 @@ onMounted(async () => {
     <h1>Reservar una cita de prueba</h1>
     <div class="prose">
       <p>
-        En la cita prueba en la piel los perfumes que quiera, con la ayuda de una persona de la tienda. Las horas son las
+        En la cita pruebas en la piel los perfumes que quieras, con la ayuda de una persona de la tienda. Las horas son las
         de la tienda. Puedes leer antes <RouterLink to="/ayuda#ayuda-citas">cómo funcionan las citas de prueba</RouterLink>.
       </p>
     </div>
@@ -361,7 +361,7 @@ onMounted(async () => {
           :to="{ name: 'sign-in', query: { redirect: choicePath } }"
           class="button"
         >
-          Inicie sesión para reservar
+          Inicia sesión para reservar
         </RouterLink>
         <p v-else class="booking__staff">Las citas de prueba se reservan con una cuenta de cliente.</p>
       </div>

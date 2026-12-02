@@ -18,7 +18,7 @@ import { RouterLink } from 'vue-router'
       <h2 id="ayuda-buscar">Buscar un perfume</h2>
       <p>
         En la vitrina puedes buscar por marca o nombre, familia olfativa, nota, momento del día, clima, ocasión o precio
-        máximo. Llene solo los campos que le interesen y pulse «Buscar». «Limpiar filtros» muestra otra vez todos los
+        máximo. Llena solo los campos que te interesen y pulsa «Buscar». «Limpiar filtros» muestra otra vez todos los
         perfumes.
       </p>
       <p>
@@ -30,7 +30,7 @@ import { RouterLink } from 'vue-router'
       <h2 id="ayuda-recomendacion">Pedir una recomendación</h2>
       <p>
         En «Pedir una recomendación» describe con tus palabras lo que te gusta: notas, momento del día, clima, ocasión
-        o cuánto quiere gastar. La página le sugiere hasta cinco perfumes de la tienda y le dice por qué.
+        o cuánto quieres gastar. La página te sugiere hasta cinco perfumes de la tienda y te dice por qué.
       </p>
       <p>
         El texto se envía a un proveedor externo de inteligencia artificial. No escribas tu nombre, correo, teléfono ni
@@ -42,7 +42,7 @@ import { RouterLink } from 'vue-router'
     <section class="page-section prose" aria-labelledby="ayuda-cuenta">
       <h2 id="ayuda-cuenta" tabindex="-1">Tu cuenta</h2>
       <p>
-        Para hacer pedidos necesita una cuenta de cliente. Puede
+        Para hacer pedidos necesitas una cuenta de cliente. Puedes
         <RouterLink :to="{ name: 'register' }">crear una cuenta de cliente</RouterLink> con tu nombre, tu correo y una
         contraseña, después de leer y aceptar el aviso de privacidad. Al crearla, la tienda inicia tu sesión.
         Si la contraseña no es válida, el formulario indica junto al campo qué le falta.
@@ -57,8 +57,8 @@ import { RouterLink } from 'vue-router'
     <section class="page-section prose" aria-labelledby="ayuda-pedidos">
       <h2 id="ayuda-pedidos" tabindex="-1">Pedidos y pagos</h2>
       <p>
-        Agregue al carrito las botellas y los decants que quiera desde la página de cada perfume. En el carrito puede
-        cambiar la cantidad de botellas o quitar productos. Para crear el pedido necesita iniciar sesión.
+        Agrega al carrito las botellas y los decants que quieras desde la página de cada perfume. En el carrito puedes
+        cambiar la cantidad de botellas o quitar productos. Para crear el pedido necesitas iniciar sesión.
       </p>
       <p>
         Al crear el pedido, la tienda calcula el subtotal y lo que se cobra ahora: los decants completos y una parte de
@@ -71,8 +71,8 @@ import { RouterLink } from 'vue-router'
         antes de continuar.
       </p>
       <p>
-        Puedes cancelar un pedido mientras no se hayan encargado sus botellas ni preparado sus decants. Si ya pagó algo, se
-        le devolverá todo lo pagado.
+        Puedes cancelar un pedido mientras no se hayan encargado sus botellas ni preparado sus decants. Si ya pagaste algo, se
+        te devolverá todo lo pagado.
       </p>
 
       <h3 id="estados-del-pedido" tabindex="-1">Estados de un pedido</h3>
@@ -104,8 +104,8 @@ import { RouterLink } from 'vue-router'
       </p>
       <p>
         Puedes escoger quién te atiende o dejar que la tienda asigne a la persona con menos citas ese día. También puedes
-        elegir los perfumes que quiere probar, para que la tienda los tenga listos. Para reservar necesita iniciar sesión
-        con una cuenta de cliente; si inicia sesión a mitad de la reserva, vuelve a ella con lo que ya había elegido.
+        elegir los perfumes que quieres probar, para que la tienda los tenga listos. Para reservar necesitas iniciar sesión
+        con una cuenta de cliente; si inicias sesión a mitad de la reserva, vuelves a ella con lo que ya habías elegido.
       </p>
       <p>
         Si otra persona reserva la misma hora antes que tú, la página te lo dice y te muestra otra vez los horarios que

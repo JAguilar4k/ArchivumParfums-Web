@@ -21,7 +21,7 @@ type Recommendation = components['schemas']['RecommendationResource']
 const route = useRoute()
 const tienda = computed(() => String(route.params.tienda))
 
-const EMPTY_TEXT = 'Escriba qué le gusta para recomendarle perfumes.'
+const EMPTY_TEXT = 'Escribe qué te gusta para recomendarte perfumes.'
 
 const form = useTemplateRef<HTMLFormElement>('form')
 // The home page sends what the visitor wrote as ?texto=, and the search starts right away.
@@ -159,7 +159,7 @@ function localProblem(message: string): ApiProblem {
       class="page-section"
       aria-labelledby="results-title"
     >
-      <h2 id="results-title">Le recomendamos</h2>
+      <h2 id="results-title">Te recomendamos</h2>
       <p class="recommender__origin">{{ originLabel }}</p>
       <ul class="card-list recommendations">
         <li v-for="perfume in recommendation.perfumes" :key="perfume.id" class="card">

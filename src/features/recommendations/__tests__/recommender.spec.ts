@@ -89,7 +89,7 @@ describe('recommender', () => {
 
     const field = wrapper.get('#texto-recomendacion')
     expect(requests.filter((request) => request.method === 'POST')).toHaveLength(0)
-    expect(wrapper.get('#error-texto').text()).toBe('Escriba qué le gusta para recomendarle perfumes.')
+    expect(wrapper.get('#error-texto').text()).toBe('Escribe qué te gusta para recomendarte perfumes.')
     expect(field.attributes('aria-invalid')).toBe('true')
     expect(field.attributes('aria-describedby')).toBe('pista-recomendacion aviso-ia error-texto')
     expect(document.activeElement).toBe(field.element)
@@ -145,6 +145,6 @@ describe('recommender', () => {
 
     const { wrapper } = await ask('Algo con oud')
 
-    expect(wrapper.get('[role="alert"]').text()).toContain('Intente de nuevo en 40 segundos.')
+    expect(wrapper.get('[role="alert"]').text()).toContain('Intenta de nuevo en 40 segundos.')
   })
 })

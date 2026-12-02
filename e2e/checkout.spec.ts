@@ -57,7 +57,7 @@ for (const gateway of ['onvo', 'paypal'] as const) {
     await page.getByRole('radio', { name: /^Decant de 5/ }).check()
     await add.click()
     await dialog.getByRole('link', { name: 'Hacer el pedido' }).click()
-    await page.getByRole('link', { name: 'Inicie sesión para crear el pedido' }).click()
+    await page.getByRole('link', { name: 'Inicia sesión para crear el pedido' }).click()
     await expect(page).toHaveURL(/\/iniciar-sesion\?redirect=/)
     await signIn(page)
 
@@ -107,7 +107,7 @@ test('reports an API-declined payment while the order still awaits payment', asy
   const status = page.getByRole('main').getByRole('status')
   await expect(status).toHaveText('Procesando tu pago…')
   api.rejectPayment()
-  await expect(status).toHaveText('El pago fue rechazado. Consulte el pedido para volver a intentarlo.', { timeout: 6_000 })
+  await expect(status).toHaveText('El pago fue rechazado. Consulta el pedido para volver a intentarlo.', { timeout: 6_000 })
 
   await page.getByRole('link', { name: 'Ver mis pedidos' }).click()
   await expect(page.getByText('Pendiente de pago', { exact: true })).toBeVisible()

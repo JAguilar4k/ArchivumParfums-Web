@@ -131,13 +131,13 @@ describe('interpretResponse', () => {
     expect(interpretResponse(response(429, { 'Retry-After': '30' }), body)).toMatchObject({
       kind: 'rate-limited',
       retryAfterSeconds: 30,
-      message: 'Hizo demasiadas solicitudes. Intente de nuevo en 30 segundos.',
+      message: 'Hiciste demasiadas solicitudes. Intenta de nuevo en 30 segundos.',
     })
     expect(interpretResponse(response(429, { 'Retry-After': '1' }), body).message).toBe(
-      'Hizo demasiadas solicitudes. Intente de nuevo en 1 segundo.',
+      'Hiciste demasiadas solicitudes. Intenta de nuevo en 1 segundo.',
     )
     expect(interpretResponse(response(429, { 'Retry-After': '90' }), body).message).toBe(
-      'Hizo demasiadas solicitudes. Intente de nuevo en 2 minutos.',
+      'Hiciste demasiadas solicitudes. Intenta de nuevo en 2 minutos.',
     )
   })
 

@@ -77,7 +77,7 @@ describe('"procesando"', () => {
 
     const status = wrapper.get('.payment-processing__status')
     expect(status.attributes('role')).toBe('status')
-    expect(status.text()).toBe('El pago fue rechazado. Consulte el pedido para volver a intentarlo.')
+    expect(status.text()).toBe('El pago fue rechazado. Consulta el pedido para volver a intentarlo.')
     expect(wrapper.find('.payment-processing__waiting').exists()).toBe(false)
     expect(sessionStorage.getItem(PENDING_PAYMENT_KEY)).toBeNull()
 

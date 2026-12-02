@@ -190,7 +190,7 @@ describe('booking an appointment', () => {
     await first.wrapper.get('#persona').setValue(ANA.id)
     await button(first.wrapper, 'Agregar').trigger('click')
 
-    const signIn = first.wrapper.findAll('a').find((link) => link.text() === 'Inicie sesión para reservar')
+    const signIn = first.wrapper.findAll('a').find((link) => link.text() === 'Inicia sesión para reservar')
     const target = new URL(signIn?.attributes('href') ?? '', 'http://x').searchParams.get('redirect') ?? ''
     const choice = new URL(target, 'http://x').searchParams
 

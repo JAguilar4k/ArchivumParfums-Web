@@ -154,7 +154,7 @@ export async function mockApi(page: Page, options: Options = {}) {
 
     if (parts[0] === 'cuenta') {
       if (!request.headers().authorization) {
-        return problem(route, 401, 'no-autenticado', 'Inicie sesión para continuar.')
+        return problem(route, 401, 'no-autenticado', 'Inicia sesión para continuar.')
       }
 
       if (path === '/cuenta' && method === 'GET') {
