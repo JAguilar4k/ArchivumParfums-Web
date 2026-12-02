@@ -7,10 +7,15 @@ import {
   demoOrder,
   featuredPerfume,
   owner,
+  panelBlocks,
   panelBottle,
+  panelHours,
+  panelMembers,
   panelMovements,
   panelOrders,
   panelPerfume,
+  panelProfile,
+  panelServices,
   panelVariants,
   perfumes,
   platformAdmin,
@@ -160,6 +165,31 @@ export async function mockApi(page: Page, options: Options = {}) {
     if (parts[0] === 'panel') {
       if (!request.headers().authorization?.endsWith('demo-owner')) {
         return problem(route, 403, 'prohibido', 'No tiene permiso para esta acción.')
+      }
+
+      if (path === '/panel/tienda') {
+        return json(route, { data: panelProfile })
+      }
+
+      if (path === '/panel/servicios') {
+        return json(route, { data: panelServices })
+      }
+
+      if (path === '/panel/horario' || (parts[1] === 'personal' && parts[3] === 'horario')) {
+        return json(route, { data: panelHours })
+      }
+
+      if (path === '/panel/personal') {
+        return json(route, { data: panelMembers })
+      }
+
+      const member = panelMembers.find((item) => item.id === parts[2])
+      if (parts[1] === 'personal' && member && parts.length === 3) {
+        return json(route, { data: member })
+      }
+
+      if (path === '/panel/bloqueos') {
+        return json(route, { data: panelBlocks })
       }
 
       if (path === '/panel/pedidos') {

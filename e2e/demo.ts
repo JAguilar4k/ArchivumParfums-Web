@@ -227,3 +227,22 @@ export const panelMovements: Schemas['PanelMovement'][] = [
   { id: 'm-2', tipo: 'reserva', ml: -10, motivo: null, fecha: '2026-11-28T16:20:00-06:00', hecho_por: null, linea_pedido_id: 'l-1', canjeado: false },
   { id: 'm-1', tipo: 'ajuste', ml: -10, motivo: 'Derrame al servir', fecha: '2026-11-20T10:00:00-06:00', hecho_por: 'Cuenta Dueña', linea_pedido_id: null, canjeado: false },
 ]
+export const panelProfile: Schemas['BusinessProfileResource'] = {
+  id: demoStore.id, nombre: storeProfile.nombre, slug: storeSlug, lugar_cita: 'San Carlos, Costa Rica', zona_horaria: 'America/Costa_Rica',
+  ajustes: {
+    margen_botella: 20_000, tamanos_decant_ml: [2, 5, 10], anticipacion_minima_horas: 2, horizonte_reserva_dias: 30, plazo_cambio_cita_horas: 12,
+    apartado_lista_espera_horas: 24, vencimiento_sin_pago_minutos: 30, recordatorios_horas: [24, 2], pasarela_por_defecto: 'onvo', tipo_cambio_usd: null,
+  },
+}
+export const panelServices: Schemas['PanelService'][] = [
+  { id: service.id, nombre: service.nombre, duracion_minutos: 45, precio: 0, margen_minutos: 10, maximo_perfumes: 3, activo: true },
+]
+export const panelHours = { tramos: [1, 2, 3, 4, 5].map((day) => ({ dia_semana: String(day), inicio: '10:00', fin: '18:00' })) }
+export const panelMembers: Schemas['MemberResource'][] = [
+  { id: '0193b0d4-0000-7000-8000-000000000020', nombre: owner.nombre, correo: owner.correo, rol: 'dueno', atiende_citas: true, activo: true },
+  { id: '0193b0d4-0000-7000-8000-000000000021', nombre: 'Leo Colaborador', correo: 'leo@example.test', rol: 'colaborador', atiende_citas: true, activo: true },
+]
+export const panelBlocks: Schemas['PanelScheduleBlock'][] = [
+  { id: '0193b0d4-0000-7000-8000-000000000071', persona_id: null, inicia_en: '2035-12-24T00:00:00-06:00', termina_en: '2035-12-25T00:00:00-06:00', motivo: 'Nochebuena', origen: 'manual' },
+  { id: '0193b0d4-0000-7000-8000-000000000072', persona_id: '0193b0d4-0000-7000-8000-000000000021', inicia_en: '2035-12-26T09:00:00-06:00', termina_en: '2035-12-26T11:00:00-06:00', motivo: 'Ocupado', origen: 'google' },
+]
