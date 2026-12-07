@@ -14,7 +14,7 @@ function recommendation(origen: 'ia' | 'reglas', razon: string): { data: compone
   return {
     data: {
       origen,
-      preferencias: { notas: ['oud'], momento: 'noche', clima: null, ocasion: null, presupuesto: null },
+      preferencias: { notas: ['oud'], momento: 'noche', clima: null, ocasion: null, presupuesto_minimo: null, presupuesto: null },
       perfumes: [
         {
           id: 'p-1',
@@ -80,7 +80,7 @@ describe('recommender', () => {
   it('shows the returned preferences, responsive photo and lowest bottle price', async () => {
     const answer = recommendation('ia', 'Tiene oud.')
     answer.data.preferencias = {
-      notas: ['Oud', 'Incienso'], momento: 'noche', clima: 'frio', ocasion: 'Cena', presupuesto: 95_000,
+      notas: ['Oud', 'Incienso'], momento: 'noche', clima: 'frio', ocasion: 'Cena', presupuesto_minimo: null, presupuesto: 95_000,
     }
     Object.assign(answer.data.perfumes[0]!, {
       familia: 'Amaderada',
@@ -103,6 +103,22 @@ describe('recommender', () => {
     expect(plain(wrapper.get('.recommendation__price').text())).toBe('Botella desde ₡85 000')
   })
 
+  it.each([
+    { min: 20_000, max: 40_000, shown: 'De ₡20 000 a ₡40 000' },
+    { min: 30_000, max: null, shown: 'Desde ₡30 000' },
+  ])('shows the range of prices it understood: $shown', async ({ min, max, shown }) => {
+    const answer = recommendation('ia', 'Tiene oud.')
+    answer.data.preferencias = { notas: [], momento: null, clima: null, ocasion: null, presupuesto_minimo: min, presupuesto: max }
+    fakeApi({
+      [`GET /tiendas/${STORE}`]: () => json(200, { data: profile }),
+      [`POST /tiendas/${STORE}/recomendaciones`]: () => json(200, answer),
+    })
+
+    const { wrapper } = await ask('Algo con oud')
+
+    expect(plain(wrapper.get('dl[aria-label="Lo que entendimos"] dd').text())).toBe(shown)
+  })
+
   it('opens the booking with the perfumes that can be tried', async () => {
     const answer = recommendation('ia', 'Tiene oud.')
     const base = answer.data.perfumes[0]!
@@ -123,7 +139,7 @@ describe('recommender', () => {
   it('does not offer a trial when no perfume has an open bottle', async () => {
     const answer = recommendation('ia', 'Tiene oud.')
     answer.data.perfumes[0]!.disponible_para_prueba = false
-    answer.data.preferencias = { notas: [], momento: null, clima: null, ocasion: null, presupuesto: null }
+    answer.data.preferencias = { notas: [], momento: null, clima: null, ocasion: null, presupuesto_minimo: null, presupuesto: null }
     fakeApi({
       [`GET /tiendas/${STORE}`]: () => json(200, { data: profile }),
       [`POST /tiendas/${STORE}/recomendaciones`]: () => json(200, answer),

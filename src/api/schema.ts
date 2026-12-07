@@ -2289,6 +2289,7 @@ export interface components {
                 momento: string | null;
                 clima: string | null;
                 ocasion: string | null;
+                presupuesto_minimo: number | null;
                 presupuesto: number | null;
             };
             perfumes: components["schemas"]["RecommendedPerfumeResource"][];

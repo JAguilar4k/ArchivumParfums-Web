@@ -1119,10 +1119,22 @@ label {
 .perfume-picker__chosen li,
 .perfume-picker__results li {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem 1rem;
+  gap: 1rem;
+}
+
+/* The name takes the lines it needs, so every button stays in the same column. */
+.perfume-picker__chosen li > span,
+.perfume-picker__results li > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.perfume-picker__chosen li > button,
+.perfume-picker__results li > button {
+  flex: none;
 }
 
 .perfume-picker__brand {

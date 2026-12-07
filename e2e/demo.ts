@@ -177,7 +177,7 @@ export const demoOrder: Schemas['OrderResource'] = {
 
 export const recommendation: Schemas['RecommendationResource'] = {
   origen: 'ia',
-  preferencias: { notas: ['Oud', 'Incienso'], momento: 'noche', clima: 'frio', ocasion: 'Cena', presupuesto: null },
+  preferencias: { notas: ['Oud', 'Incienso'], momento: 'noche', clima: 'frio', ocasion: 'Cena', presupuesto_minimo: null, presupuesto: null },
   perfumes: [{
     id: featuredPerfume.id,
     marca: featuredPerfume.marca,

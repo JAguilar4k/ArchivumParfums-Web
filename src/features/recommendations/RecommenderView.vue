@@ -43,6 +43,14 @@ const originLabel = computed(() =>
 /** The perfumes with an open bottle, which the customer can try in an appointment (R52). */
 const testable = computed(() => (recommendation.value?.perfumes ?? []).filter((perfume) => perfume.disponible_para_prueba))
 
+/** The prices the recommender understood: a maximum, a minimum or a range. */
+function budgetValues(min: number | null, max: number | null): string[] {
+  if (min !== null && max !== null) return [`De ${formatColones(min)} a ${formatColones(max)}`]
+  if (min !== null) return [`Desde ${formatColones(min)}`]
+
+  return max === null ? [] : [formatColones(max)]
+}
+
 const preferenceGroups = computed(() => {
   const preferences = recommendation.value?.preferencias
   if (!preferences) return []
@@ -52,7 +60,7 @@ const preferenceGroups = computed(() => {
     { label: 'Momento', values: preferences.momento ? [tagLabel(preferences.momento)] : [] },
     { label: 'Clima', values: preferences.clima ? [tagLabel(preferences.clima)] : [] },
     { label: 'Ocasión', values: preferences.ocasion ? [preferences.ocasion] : [] },
-    { label: 'Presupuesto', values: preferences.presupuesto == null ? [] : [formatColones(preferences.presupuesto)] },
+    { label: 'Presupuesto', values: budgetValues(preferences.presupuesto_minimo, preferences.presupuesto) },
   ].filter(({ values }) => values.length > 0)
 })
 
