@@ -110,6 +110,20 @@ export const useCartStore = defineStore('cart', () => {
     }
   }
 
+  /** Empties every store's cart when someone signs out of the browser. */
+  function clearAll(): void {
+    carts.value = {}
+
+    try {
+      for (let index = localStorage.length - 1; index >= 0; index--) {
+        const key = localStorage.key(index)
+        if (key?.startsWith(CART_STORAGE_PREFIX)) localStorage.removeItem(key)
+      }
+    } catch {
+      // Storage may be unavailable (private mode).
+    }
+  }
+
   /** How many items the cart has: each bottle and each decant. */
   function count(tienda: string): number {
     return linesOf(tienda).reduce((total, line) => total + (line.kind === 'bottle' ? line.quantity : 1), 0)
@@ -146,7 +160,7 @@ export const useCartStore = defineStore('cart', () => {
     }
   }
 
-  return { carts, linesOf, load, addBottle, addDecant, setQuantity, remove, clear, count, orderLines }
+  return { carts, linesOf, load, addBottle, addDecant, setQuantity, remove, clear, clearAll, count, orderLines }
 })
 
 /** Keeps only the lines that this version of the client wrote, so an old or edited value cannot break the cart. */

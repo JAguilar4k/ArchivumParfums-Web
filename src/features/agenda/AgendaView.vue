@@ -62,6 +62,10 @@ const heading = useTemplateRef<HTMLElement>('heading')
 const notice = ref('')
 const attendanceProblem = ref<ApiProblem | null>(null)
 const offline = ref(false)
+const refreshFailed = ref(false)
+const refreshing = ref(false)
+const refreshButton = useTemplateRef<HTMLButtonElement>('refreshButton')
+let refreshVersion = 0
 const filterDay = ref('')
 const filterPerson = ref('')
 
@@ -149,6 +153,23 @@ async function focusHeading(): Promise<void> {
   heading.value?.focus()
 }
 
+async function refreshAgenda(): Promise<void> {
+  const version = ++refreshVersion
+  refreshing.value = true
+  const updated = await agenda.refresh()
+  if (version !== refreshVersion) return
+
+  refreshing.value = false
+  if (updated) {
+    const restoreFocus = refreshButton.value === document.activeElement
+    offline.value = false
+    refreshFailed.value = false
+    if (restoreFocus) await focusHeading()
+  } else if (offline.value) {
+    refreshFailed.value = true
+  }
+}
+
 // The owner listens to the whole store and a collaborator to their own appointments (#16).
 const account = session.account
 const channel = isOwner.value
@@ -164,16 +185,20 @@ const stopListening = channel
         if (appointment) agenda.apply(appointment)
       },
       onReady: () => {
-        offline.value = false
-        void agenda.refresh()
+        void refreshAgenda()
       },
       onConnection: (connected) => {
-        offline.value = !connected
+        if (!connected) {
+          refreshVersion++
+          refreshing.value = false
+          offline.value = true
+        }
       },
     })
   : () => {}
 
 onBeforeUnmount(() => {
+  refreshVersion++
   stopListening()
   agenda.clear()
 })
@@ -225,8 +250,20 @@ onBeforeUnmount(() => {
     </nav>
 
     <p class="status-message" role="status">
-      <template v-if="offline">Sin conexión: la agenda se pondrá al día cuando vuelva. </template>{{ notice }}
+      <template v-if="offline">
+        {{ refreshFailed ? 'Sin conexión: no se pudo actualizar la agenda. ' : 'Sin conexión: la agenda se pondrá al día cuando vuelva. ' }}
+      </template>{{ notice }}
     </p>
+    <button
+      v-if="offline && refreshFailed"
+      ref="refreshButton"
+      type="button"
+      class="button--secondary"
+      :aria-disabled="refreshing || undefined"
+      @click="!refreshing && refreshAgenda()"
+    >
+      Actualizar la agenda
+    </button>
     <ProblemNotice v-if="attendanceProblem" :problem="attendanceProblem" />
 
     <LoadingState v-if="!zone || agenda.loading" message="Cargando la agenda…" />

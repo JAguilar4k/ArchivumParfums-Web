@@ -29,17 +29,15 @@ export const useAgendaStore = defineStore('agenda', () => {
   }
 
   /** Asks again for the same days without hiding them, as after a lost connection. */
-  async function refresh(): Promise<void> {
-    if (range.value) {
-      await request()
-    }
+  async function refresh(): Promise<boolean> {
+    return request()
   }
 
-  async function request(): Promise<void> {
+  async function request(): Promise<boolean> {
     const current = ++generation
     const asked = range.value
 
-    if (!asked) return
+    if (!asked) return false
 
     changedDuringRequest = false
     const { desde, hasta, persona } = asked
@@ -47,12 +45,10 @@ export const useAgendaStore = defineStore('agenda', () => {
       api.GET('/panel/citas', { params: { query: { desde, hasta, ...(persona ? { persona } : {}) } } }),
     )
 
-    if (current !== generation) return
+    if (current !== generation) return false
 
     if (changedDuringRequest) {
-      await request()
-
-      return
+      return request()
     }
 
     // A refresh that fails keeps the appointments in view.
@@ -64,6 +60,8 @@ export const useAgendaStore = defineStore('agenda', () => {
     }
 
     loading.value = false
+
+    return !outcome.problem
   }
 
   /** Puts a changed appointment in its place, or takes it out when it left the days or the person in view. */

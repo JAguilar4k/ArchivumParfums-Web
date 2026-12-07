@@ -6,6 +6,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { fakeApi, json, problem } from '@/api/__tests__/fakeApi'
 import { api, setUnauthenticatedHandler } from '@/api/client'
 import App from '@/App.vue'
+import { CART_STORAGE_PREFIX, useCartStore } from '@/features/cart/store'
 import { routes } from '@/router/routes'
 import { installSession } from '../install'
 import { STORAGE_KEY, useSessionStore } from '../store'
@@ -35,6 +36,7 @@ async function start(path: string) {
 }
 
 beforeEach(() => {
+  localStorage.clear()
   sessionStorage.clear()
 })
 
@@ -100,6 +102,8 @@ describe('session flow', () => {
   })
 
   it('ends the session on a 401 and sends the account to the sign-in, to come back afterwards', async () => {
+    const cartKey = `${CART_STORAGE_PREFIX}archivum`
+    localStorage.setItem(cartKey, '[]')
     sessionStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({ token: '1|revocado', expiresAt: IN_ONE_HOUR, account: accountOf('cliente') }),
@@ -115,15 +119,22 @@ describe('session flow', () => {
     expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull()
     expect(router.currentRoute.value.name).toBe('sign-in')
     expect(router.currentRoute.value.query.redirect).toBe('/cuenta/citas')
+    expect(localStorage.getItem(cartKey)).toBe('[]')
   })
 
-  it('signs out from the menu', async () => {
+  it('signs out from the menu and clears loaded and persisted carts', async () => {
     sessionStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({ token: '1|guardado', expiresAt: IN_ONE_HOUR, account: accountOf('cliente') }),
     )
     const { requests } = fakeApi({ 'DELETE /sesiones/actual': () => new Response(null, { status: 204 }) })
     const { wrapper, router } = await start('/cuenta/citas')
+    const cart = useCartStore()
+    cart.addBottle('archivum', { perfumeId: 'perfume', perfume: 'Ámbar', presentationId: 'bottle', ml: 50, price: 5000 })
+    const activeCart = `${CART_STORAGE_PREFIX}archivum`
+    const otherCart = `${CART_STORAGE_PREFIX}otra-tienda`
+    localStorage.setItem(otherCart, localStorage.getItem(activeCart) ?? '[]')
+    localStorage.setItem('other-preference', 'saved')
 
     await wrapper.get('.session-menu [aria-controls="session-menu-links"]').trigger('click')
     await wrapper.get('.session-menu__panel button').trigger('click')
@@ -131,6 +142,10 @@ describe('session flow', () => {
 
     expect(requests.find((request) => request.url.endsWith('/sesiones/actual'))?.method).toBe('DELETE')
     expect(useSessionStore().isSignedIn).toBe(false)
+    expect(cart.count('archivum')).toBe(0)
+    expect(localStorage.getItem(activeCart)).toBeNull()
+    expect(localStorage.getItem(otherCart)).toBeNull()
+    expect(localStorage.getItem('other-preference')).toBe('saved')
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('home'))
     expect(wrapper.get('.session-menu a').attributes('aria-label')).toBe('Iniciar sesión')
   })

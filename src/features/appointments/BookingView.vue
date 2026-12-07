@@ -254,22 +254,12 @@ async function restoreChoice(): Promise<void> {
 
 // Another service or another day makes the slots of the list useless: they belong to the previous choice.
 watch(
-  () => form.servicio,
-  (current, previous) => {
-    if (previous !== '' && current !== previous) {
-      slots.clear()
-      form.inicio = null
-    }
+  [() => form.servicio, () => form.fecha],
+  () => {
+    slots.clear()
+    form.inicio = null
   },
-)
-watch(
-  () => form.fecha,
-  (current) => {
-    if (slots.day.value && current !== slots.day.value) {
-      slots.clear()
-      form.inicio = null
-    }
-  },
+  { flush: 'sync' },
 )
 // A person who cannot attend the chosen slot stops being the choice. While no slot is chosen, as after a 409, the
 // person stays, and it comes back with the next slot that the person attends.

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 
-import { fakeApi, json, problem } from '@/api/__tests__/fakeApi'
+import { fakeApi, json, pendingResponse, problem } from '@/api/__tests__/fakeApi'
 import { cleanUp, open, page, plain, profile, STORE } from '@/features/storefront/__tests__/fixtures'
 import { ANA, APPOINTMENT_ID, appointmentOf, DAY, LUIS, PERFUME, serviceOf, showcaseOf, slotAt } from './fixtures'
 
@@ -38,6 +38,37 @@ async function chooseDay(wrapper: Awaited<ReturnType<typeof open>>['wrapper']): 
 }
 
 describe('booking an appointment', () => {
+  it.each([
+    { field: 'day', available: true },
+    { field: 'service', available: false },
+  ])('discards a late availability response after changing the $field', async ({ field, available }) => {
+    const response = pendingResponse()
+    const otherService = serviceOf({ id: 'other-service', nombre: 'Otra prueba' })
+    const availability = vi.fn(() => response.promise)
+    storeApi({
+      [`GET /tiendas/${STORE}/servicios`]: () => json(200, { data: [serviceOf(), otherService] }),
+      [`GET /tiendas/${STORE}/disponibilidad`]: availability,
+    })
+    const { wrapper } = await open(BOOKING, 'cliente')
+    await wrapper.get('input[name="servicio_id"]').setValue(true)
+    await chooseDay(wrapper)
+    expect(availability).toHaveBeenCalledOnce()
+
+    if (field === 'day') {
+      await wrapper.get('#fecha').setValue('2030-11-24')
+    } else {
+      await wrapper.get('input[value="other-service"]').setValue(true)
+    }
+
+    response.respond(json(200, { data: available ? [slotAt('09:00')] : [] }))
+    await flushPromises()
+
+    expect(wrapper.get('.results-summary').text()).toBe('')
+    expect(wrapper.find('input[name="inicia_en"]').exists()).toBe(false)
+    expect(wrapper.find('.join-waitlist').exists()).toBe(false)
+    expect(button(wrapper, 'Ver los horarios libres').attributes('aria-disabled')).toBeUndefined()
+  })
+
   it('books a slot with the chosen person and perfumes, and opens the appointment with its day, hour and place', async () => {
     const { requests } = storeApi({
       [`POST /tiendas/${STORE}/citas`]: () => json(201, { data: appointmentOf() }),

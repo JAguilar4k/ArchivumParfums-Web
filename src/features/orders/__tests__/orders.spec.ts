@@ -197,14 +197,34 @@ describe('an order', () => {
     expect(plain(wrapper.get('.pay-order > button').text())).toBe('Pagar ₡72 000 con tarjeta')
   })
 
-  it('goes to processing if the previous payment was confirmed before a gateway switch', async () => {
+  it('keeps the order open and warns when the API returns a payment from another gateway', async () => {
+    fakeApi({
+      [PROFILE_PATH]: () => json(200, { data: profile }),
+      [`GET ${ORDER_PATH}`]: () => json(200, { data: orderOf() }),
+      [`POST ${ORDER_PATH}/pagos`]: () => json(200, { data: paymentOf() }),
+    })
+    const { wrapper, router } = await open(ORDER_PATH, 'cliente')
+    await wrapper.get('input[value="paypal"]').setValue(true)
+    await wrapper.get('.pay-order > button').trigger('click')
+    await flushPromises()
+
+    expect(leaveTo).not.toHaveBeenCalled()
+    expect(router.currentRoute.value.path).toBe(ORDER_PATH)
+    expect(wrapper.get('.pay-order [role="status"]').text()).toBe(
+      'Hay un pago anterior por verificar. Intenta de nuevo en unos minutos.',
+    )
+    expect(wrapper.get('.pay-order > button').attributes('aria-disabled')).toBeUndefined()
+    expect(sessionStorage.getItem(PENDING_PAYMENT_KEY)).toBeNull()
+  })
+
+  it('goes to processing if the returned payment for the chosen gateway was already confirmed', async () => {
     let charged = false
     fakeApi({
       [PROFILE_PATH]: () => json(200, { data: profile }),
       [`GET ${ORDER_PATH}`]: () => json(200, { data: orderOf(charged ? { estado: 'confirmado', pagado: 72000 } : {}) }),
       [`POST ${ORDER_PATH}/pagos`]: () => {
         charged = true
-        return json(200, { data: paymentOf({ estado: 'confirmado' }) })
+        return json(200, { data: paymentOf({ estado: 'confirmado', pasarela: 'paypal' }) })
       },
     })
     const { wrapper, router } = await open(ORDER_PATH, 'cliente')

@@ -30,6 +30,7 @@ const methodId = ref<PaymentMethodId | null>(null)
 const selected = computed(() => methodId.value ? paymentMethods[methodId.value] : null)
 const paying = ref(false)
 const problem = ref<ApiProblem | null>(null)
+const gatewayMismatch = ref(false)
 const foreignCharge = ref<Payment | null>(null)
 onMounted(async () => {
   const store = await loadOrderStore(props.order.tienda)
@@ -39,6 +40,7 @@ onMounted(async () => {
 // The amount in dollars belongs to the PayPal payment: choosing another method discards it.
 watch(methodId, () => {
   foreignCharge.value = null
+  gatewayMismatch.value = false
 })
 
 async function pay(): Promise<void> {
@@ -49,6 +51,8 @@ async function pay(): Promise<void> {
   const { body } = selected.value
   paying.value = true
   problem.value = null
+  gatewayMismatch.value = false
+  foreignCharge.value = null
 
   const outcome = await callApi(() =>
     api.POST('/cuenta/pedidos/{pedido}/pagos', { params: { path: { pedido: props.order.id } }, body }),
@@ -62,6 +66,13 @@ async function pay(): Promise<void> {
   }
 
   const payment = outcome.data.data
+  if (payment.pasarela !== body.pasarela) {
+    gatewayMismatch.value = true
+    paying.value = false
+
+    return
+  }
+
   savePendingPayment({ orderId: props.order.id, paidBefore: props.order.pagado, paymentId: payment.id })
 
   if (payment.estado === 'confirmado' || payment.estado === 'fallido' || payment.estado === 'vencido') {
@@ -103,6 +114,7 @@ async function goToGateway(payment: Payment): Promise<void> {
     <p :id="`pista-pago-${order.id}`" class="field-hint">{{ selected.hint }}</p>
     <ForeignChargeNotice v-if="foreignCharge" :payment="foreignCharge" @continue="goToGateway(foreignCharge)" />
     <ProblemNotice v-if="problem" :problem="problem" />
+    <p class="status-message" role="status">{{ gatewayMismatch ? 'Hay un pago anterior por verificar. Intenta de nuevo en unos minutos.' : '' }}</p>
   </div>
 </template>
 

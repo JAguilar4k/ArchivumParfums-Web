@@ -1,7 +1,7 @@
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { fakeApi, json, problem } from '@/api/__tests__/fakeApi'
+import { fakeApi, json, pendingResponse, problem } from '@/api/__tests__/fakeApi'
 import { cleanUp, open, profile } from '@/features/storefront/__tests__/fixtures'
 import type { RealtimeConnection } from '@/shared/realtime/echo'
 import { isDay, mondayOf, type AgendaAppointment } from '../agenda'
@@ -270,23 +270,42 @@ describe('the live agenda', () => {
     expect(wrapper.findAll('tbody tr')).toHaveLength(0)
   })
 
-  it('says it is offline and asks for the agenda again when the connection returns', async () => {
-    let citas: AgendaAppointment[] = []
-    const { requests } = agendaApi(() => citas)
+  it('stays offline until the agenda refresh succeeds, with a retry after failure', async () => {
+    const reconnect = pendingResponse()
+    const load = vi.fn<() => Response | Promise<Response>>()
+      .mockReturnValueOnce(json(200, { data: [] }))
+      .mockReturnValueOnce(reconnect.promise)
+      .mockReturnValueOnce(json(200, { data: [citaOf()] }))
+    const { requests } = agendaApi(() => [], { 'GET /panel/citas': load })
     const { wrapper } = await openLive()
 
     changeState(false)
     await flushPromises()
     expect(wrapper.get('.status-message').text()).toContain('Sin conexión')
 
-    citas = [citaOf()]
     changeState(true)
+    await flushPromises()
+    expect(wrapper.get('.status-message').text()).toContain('Sin conexión')
+
     subscription[3]()
+    await flushPromises()
+    expect(wrapper.get('.status-message').text()).toContain('Sin conexión')
+    expect(agendaRequests(requests)).toHaveLength(2)
+
+    reconnect.respond(problem(503, 'no-disponible', 'La agenda no está disponible.'))
+    await flushPromises()
+    expect(wrapper.get('.status-message').text()).toContain('Sin conexión')
+
+    const retry = wrapper.get<HTMLButtonElement>('.status-message + button')
+    expect(retry.text()).toBe('Actualizar la agenda')
+    retry.element.focus()
+    await retry.trigger('click')
     await flushPromises()
 
     expect(wrapper.get('.status-message').text()).not.toContain('Sin conexión')
     expect(wrapper.findAll('tbody tr')).toHaveLength(1)
-    expect(agendaRequests(requests)).toHaveLength(2)
+    expect(agendaRequests(requests)).toHaveLength(3)
+    expect(document.activeElement).toBe(wrapper.get('h1').element)
   })
 
   it('does not connect without the key of Reverb', async () => {

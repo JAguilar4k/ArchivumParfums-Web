@@ -2,11 +2,13 @@
 import { ref, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
+import { useCartStore } from '@/features/cart/store'
 import StoreIcon from '@/shared/StoreIcon.vue'
 
 import { useSessionStore } from './store'
 
 const session = useSessionStore()
+const cart = useCartStore()
 const route = useRoute()
 const router = useRouter()
 const open = ref(false)
@@ -33,6 +35,7 @@ async function signOut(): Promise<void> {
   signingOut.value = true
   try {
     await session.signOut()
+    cart.clearAll()
     await router.push({ name: 'home' })
   } finally {
     signingOut.value = false
