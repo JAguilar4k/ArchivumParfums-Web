@@ -20,6 +20,7 @@ function recommendation(origen: 'ia' | 'reglas', razon: string) {
           marca: 'Maison Archivum',
           nombre: 'Oud Nocturno',
           razon,
+          disponible_para_prueba: true,
           presentaciones: [{ ml: 50, precio_venta: 85000 }],
         },
       ],
@@ -65,6 +66,35 @@ describe('recommender', () => {
     expect(wrapper.find('.recommendations img').exists()).toBe(false)
     expect(wrapper.get('.recommendations h3 a').attributes('href')).toBe(`/tiendas/${STORE}/perfumes/p-1`)
     expect(plain(wrapper.get('.recommendations').text())).toContain('Botella de 50 ml · ₡85 000')
+  })
+
+  it('opens the booking with the perfumes that can be tried', async () => {
+    const answer = recommendation('ia', 'Tiene oud.')
+    const base = answer.data.perfumes[0]!
+    answer.data.perfumes = [base, { ...base, id: 'p-2', disponible_para_prueba: false }, { ...base, id: 'p-3' }]
+    fakeApi({
+      [`GET /tiendas/${STORE}`]: () => json(200, { data: profile }),
+      [`POST /tiendas/${STORE}/recomendaciones`]: () => json(200, answer),
+    })
+
+    const { wrapper } = await ask('Algo con oud')
+    const link = wrapper.findAll('a').find((item) => item.text() === 'Agendar una prueba con 2 perfumes')
+
+    expect(wrapper.findAll('.recommendation__testable')).toHaveLength(2)
+    expect(new URL(link?.attributes('href') ?? '', 'http://x').searchParams.get('perfumes')).toBe('p-1,p-3')
+  })
+
+  it('does not offer a trial when no perfume has an open bottle', async () => {
+    const answer = recommendation('ia', 'Tiene oud.')
+    answer.data.perfumes[0]!.disponible_para_prueba = false
+    fakeApi({
+      [`GET /tiendas/${STORE}`]: () => json(200, { data: profile }),
+      [`POST /tiendas/${STORE}/recomendaciones`]: () => json(200, answer),
+    })
+
+    const { wrapper } = await ask('Algo con oud')
+
+    expect(wrapper.get('.recommender').text()).not.toContain('Agendar una prueba')
   })
 
   it('says when the perfumes come from the rules', async () => {

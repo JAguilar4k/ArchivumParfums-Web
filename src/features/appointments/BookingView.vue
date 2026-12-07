@@ -144,6 +144,16 @@ async function book(): Promise<void> {
     return
   }
 
+  // The recommender can bring more perfumes than the service lets try (Backend #122).
+  const max = service.value?.maximo_perfumes ?? 0
+
+  if (max > 0 && perfumes.value.length > max) {
+    const allowed = max === 1 ? 'un perfume' : `${max} perfumes`
+    await showProblem(localProblem({ perfumes: [`Este servicio permite probar hasta ${allowed}. Quita los que no quieras probar.`] }))
+
+    return
+  }
+
   sending.value = true
   problem.value = null
 
@@ -154,7 +164,8 @@ async function book(): Promise<void> {
         servicio_id: form.servicio,
         inicia_en: form.inicio ?? '',
         persona_id: form.persona || null,
-        perfumes: perfumes.value.map((perfume) => perfume.id),
+        // A service without perfumes does not show the list, so it sends none.
+        perfumes: max > 0 ? perfumes.value.map((perfume) => perfume.id) : [],
       },
     }),
   )
@@ -165,7 +176,7 @@ async function book(): Promise<void> {
     if (outcome.problem.kind === 'conflict') {
       await slotTaken(outcome.problem)
     } else if (outcome.problem.kind === 'validation') {
-      await showProblem(outcome.problem)
+      await showProblem(perfumeMessages(outcome.problem))
     } else {
       problem.value = outcome.problem
     }
@@ -175,6 +186,19 @@ async function book(): Promise<void> {
 
   leaveNotice(outcome.data.data.id, 'Se reservó tu cita de prueba.')
   await router.push({ name: 'appointment', params: { cita: outcome.data.data.id } })
+}
+
+/** The API marks each perfume that cannot be tried as `perfumes.N`: the list shows them together, with their names. */
+function perfumeMessages(found: ApiProblem): ApiProblem {
+  const messages = [...(found.fieldErrors.perfumes ?? [])]
+
+  perfumes.value.forEach((perfume, index) => {
+    for (const message of found.fieldErrors[`perfumes.${index}`] ?? []) {
+      messages.push(`${perfume.nombre}: ${message}`)
+    }
+  })
+
+  return messages.length > 0 ? { ...found, fieldErrors: { ...found.fieldErrors, perfumes: messages } } : found
 }
 
 /**

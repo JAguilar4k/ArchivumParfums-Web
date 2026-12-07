@@ -82,4 +82,9 @@ test('displays recommendation validation, reasons and API presentations', async 
   await expect(main.getByText('Combina oud e incienso para una cena de noche.')).toBeVisible()
   await expect(main.getByText(/Botella de 50\s*ml/)).toContainText(/185\s*000/)
   await expect(main.getByRole('link', { name: /Oud Nocturno/ })).toHaveAttribute('href', perfumePath())
+
+  await main.getByRole('link', { name: 'Agendar una prueba con este perfume' }).click()
+  await expect(page).toHaveURL(new RegExp(`${storePath}/citas/nueva[?]perfumes=`))
+  await expect(main.getByText('Elegidos: 1 de')).toBeVisible()
+  await expect(main.getByRole('button', { name: 'Quitar Oud Nocturno', exact: true })).toBeVisible()
 })

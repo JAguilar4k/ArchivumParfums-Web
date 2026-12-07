@@ -16,7 +16,8 @@ type Recommendation = components['schemas']['RecommendationResource']
  * The recommender of a store (#128): the visitor describes what they like and the API answers perfumes of the
  * showcase with a reason, from the AI or from the rules when the AI fails (#120). The reason is plain text.
  * A line that screen readers announce says when the search starts and how it ended, because the answer can take
- * some seconds and appears below the form.
+ * some seconds and appears below the form. The perfumes that the store can give to smell open the booking already
+ * chosen (Backend #122).
  */
 const route = useRoute()
 const tienda = computed(() => String(route.params.tienda))
@@ -35,6 +36,9 @@ const originLabel = computed(() =>
     ? 'Recomendado con inteligencia artificial.'
     : 'Recomendado con las reglas de la tienda, sin inteligencia artificial.',
 )
+
+/** The perfumes with an open bottle, which the customer can try in an appointment (R52). */
+const testable = computed(() => (recommendation.value?.perfumes ?? []).filter((perfume) => perfume.disponible_para_prueba))
 
 const status = computed(() => {
   if (sending.value) {
@@ -174,8 +178,21 @@ function localProblem(message: string): ApiProblem {
               Botella de <MlAmount :amount="variant.ml" /> · {{ formatColones(variant.precio_venta) }}
             </li>
           </ul>
+          <p v-if="perfume.disponible_para_prueba" class="recommendation__testable">Puedes probarlo en una cita.</p>
         </li>
       </ul>
+      <p v-if="testable.length > 0" class="form-actions">
+        <RouterLink
+          :to="{
+            name: 'book-appointment',
+            params: { tienda },
+            query: { perfumes: testable.map((perfume) => perfume.id).join(',') },
+          }"
+          class="button"
+        >
+          {{ testable.length === 1 ? 'Agendar una prueba con este perfume' : `Agendar una prueba con ${testable.length} perfumes` }}
+        </RouterLink>
+      </p>
     </section>
   </div>
 </template>

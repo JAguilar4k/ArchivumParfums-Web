@@ -154,6 +154,7 @@ export const recommendation: Schemas['RecommendationResource'] = {
     marca: featuredPerfume.marca,
     nombre: featuredPerfume.nombre,
     razon: 'Combina oud e incienso para una cena de noche.',
+    disponible_para_prueba: true,
     presentaciones: featuredPerfume.presentaciones,
   }],
 }
