@@ -279,7 +279,7 @@ El cliente apunta a WCAG 2.2 en el nivel AAA ([#126](https://github.com/JAguilar
 
 Clases de apoyo: `page` (columna de una vista), `page-section`, `form`, `form-field`, `field-hint`, `form-actions`, `checkbox-field` (casilla con su texto, toda clicable), `choice-group` y `choice` (grupo de opciones de radio, cada una clicable con su texto y su detalle), `sub-nav` (enlaces entre páginas hermanas, como "Próximas" y "Pasadas"), `action-link` (enlace fuera de una oración, con la altura de un botón), `button` y `button--secondary`, `prose` (bloques de texto, con dos líneas y media entre párrafos), `results-summary`, `card-list` y `card`, `breadcrumbs`, `facts` (pares de nombre y valor), `glossary` y `visually-hidden`.
 
-Para revisar una vista a mano: recorrerla solo con el teclado (Tab, Mayús+Tab, Enter y Espacio), ampliarla al 200 % y verla a 320 px de ancho.
+Las vistas auditadas, el método y lo pendiente están en [`docs/accessibility.md`](docs/accessibility.md). Para revisar una vista a mano: recorrerla solo con el teclado (Tab, Mayús+Tab, Enter y Espacio), ampliarla al 200 % y verla a 320 px de ancho.
 
 ## Errores de la API
 
@@ -377,6 +377,7 @@ El registro de asistencia y revisiones previo a la separación está en el READM
 
 | Parte | Asistente | Qué generó la IA | Qué verificó el equipo |
 |---|---|---|---|
+| Registro de accesibilidad ([#15](https://github.com/JAguilar4k/ArchivumParfums-Web/issues/15)) | Claude Code | `docs/accessibility.md` y la revisión con axe de las vistas de la cuenta, la importación y los paquetes. | Las 8 pruebas nuevas de Playwright pasan en local a 1280 y 320 px en los dos temas, sin hallazgos. Falta el recorrido manual con lector de pantalla y la revisión de otra persona del equipo. |
 | Importar el catálogo de un proveedor ([#18](https://github.com/JAguilar4k/ArchivumParfums-Web/issues/18)) | Claude Code | Las vistas «Importar catálogo» y «Vista previa de la importación» del panel: la hoja revisada antes de enviarla, las columnas con los encabezados del CSV, los errores de cada fila y la confirmación con lo que cambió. | Lint, tipos, 326 pruebas de Vitest y build en local; CI del pull request. Pendiente de la revisión de otra persona del equipo. |
 | Mis avisos y mis datos ([#19](https://github.com/JAguilar4k/ArchivumParfums-Web/issues/19)) | Claude Code | El listado de avisos, la descarga y la corrección de los datos, la eliminación de la cuenta y sus pruebas con la API simulada. | Revisión del equipo pendiente. |
 | Compra y canje de paquetes de decants (Web #14) | Codex | Oferta pública, compra con llave de idempotencia, confirmación del pago, Mis paquetes, canje en el carrito y pruebas con API simulada. | Revisión del equipo pendiente. |

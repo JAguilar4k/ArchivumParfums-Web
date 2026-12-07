@@ -219,7 +219,7 @@ watch(page, async (_, previous) => {
       <ErrorState v-else-if="imports.problem.value" :problem="imports.problem.value" @retry="imports.reload" />
       <EmptyState v-else-if="imports.empty.value" message="Todavía no hay importaciones." />
       <template v-else-if="imports.data.value && meta">
-        <div class="panel-table" role="region" aria-labelledby="importaciones-titulo" tabindex="0">
+        <div class="panel-table" role="region" aria-label="Tabla de importaciones" tabindex="0">
           <table>
             <thead>
               <tr>

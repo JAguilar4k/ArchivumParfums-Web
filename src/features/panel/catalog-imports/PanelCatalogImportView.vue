@@ -120,7 +120,7 @@ watch(id, () => void preview.reload(), { immediate: true })
           <input id="solo-errores" v-model="onlyErrors" type="checkbox" />
           Mostrar solo las filas con errores
         </label>
-        <div class="panel-table" role="region" aria-labelledby="importacion-filas" tabindex="0">
+        <div class="panel-table" role="region" aria-label="Tabla de filas de la hoja" tabindex="0">
           <table>
             <thead>
               <tr>
