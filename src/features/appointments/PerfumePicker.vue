@@ -165,7 +165,7 @@ onMounted(search)
         </span>
         <button
           type="button"
-          :class="{ 'button--secondary': isChosen(perfume.id) }"
+          class="button--secondary"
           :aria-label="isChosen(perfume.id) ? `Quitar ${perfume.nombre} de la cita` : `Agregar ${perfume.nombre} a la cita`"
           :aria-disabled="!isChosen(perfume.id) && full ? 'true' : undefined"
           @click="toggle(perfume)"

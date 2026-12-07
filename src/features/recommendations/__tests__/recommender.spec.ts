@@ -20,6 +20,8 @@ function recommendation(origen: 'ia' | 'reglas', razon: string): { data: compone
           id: 'p-1',
           marca: 'Maison Archivum',
           nombre: 'Oud Nocturno',
+          familia: null,
+          foto_url: null,
           razon,
           disponible_para_prueba: true,
           presentaciones: [{ ml: 50, precio_venta: 85000 }],

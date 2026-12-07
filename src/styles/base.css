@@ -1361,10 +1361,10 @@ button.button--secondary:hover,
 }
 
 .app-header__categories ul {
-  gap: 0 clamp(0.5rem, 2vw, 1.75rem);
+  gap: 0 clamp(0.5rem, 1.5vw, 1.25rem);
   font-size: 0.75rem;
   font-weight: 500;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.12em;
 }
 
 .store-categories a {

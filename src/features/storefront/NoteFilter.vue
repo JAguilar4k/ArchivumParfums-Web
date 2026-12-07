@@ -140,7 +140,9 @@ button.note-filter__disclosure {
   width: 100%;
   padding: .5rem .875rem;
   border: 0;
+  letter-spacing: normal;
   text-align: start;
+  text-transform: none;
 }
 
 .note-filter__selection {

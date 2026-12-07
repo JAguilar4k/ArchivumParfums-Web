@@ -504,7 +504,8 @@ onMounted(loadServicesAndChoice)
 }
 
 .booking__day-header h2,
-.booking__summary h2 {
+.booking__summary h2,
+.booking__day :deep(.join-waitlist h2) {
   margin: 0;
   font-size: 1.5rem;
 }
@@ -557,13 +558,6 @@ onMounted(loadServicesAndChoice)
 @media (min-width: 66rem) {
   .booking__agenda {
     grid-template-columns: minmax(308px, 1fr) minmax(0, 1.3fr) minmax(17rem, 1fr);
-  }
-
-  .booking__summary {
-    position: sticky;
-    top: calc(var(--header-block-size, 7rem) + 1rem);
-    max-height: max(12rem, calc(100dvh - var(--header-block-size, 7rem) - 2rem));
-    overflow: auto;
   }
 }
 </style>

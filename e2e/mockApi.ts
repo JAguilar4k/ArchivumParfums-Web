@@ -37,6 +37,8 @@ interface Options {
   refreshDelayMs?: number
   slowSearch?: { text: string; delayMs: number }
   firstSlotTaken?: boolean
+  /** The time of the browser, when the test fixes it. */
+  now?: Date
   soldOutOnFirstCheckout?: boolean
   featuredPhoto?: Pick<Perfume, 'foto_url' | 'foto_variantes'>
 }
@@ -143,7 +145,7 @@ export async function mockApi(page: Page, options: Options = {}) {
       const token = payload.correo === owner.correo
         ? 'demo-owner'
         : payload.correo === platformAdmin.correo ? 'demo-platform' : 'demo-customer'
-      return json(route, { data: { token, tipo: 'Bearer', vence_en: new Date(Date.now() + 3_600_000).toISOString() } }, 201)
+      return json(route, { data: { token, tipo: 'Bearer', vence_en: new Date((options.now ?? new Date()).getTime() + 3_600_000).toISOString() } }, 201)
     }
 
     if (path === '/sesiones/actual' && method === 'DELETE') {

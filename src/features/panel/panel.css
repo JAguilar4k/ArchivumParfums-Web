@@ -18,13 +18,6 @@
   background: var(--color-footer);
 }
 
-.panel__side nav {
-  position: sticky;
-  inset-block-start: 6rem;
-  max-height: calc(100vh - 6rem);
-  overflow-y: auto;
-}
-
 .panel__store {
   display: grid;
   gap: 0.5rem;
@@ -574,12 +567,6 @@
     border-block-end: 1px solid var(--color-divider);
   }
 
-  .panel__side nav {
-    position: static;
-    max-height: none;
-    overflow: visible;
-  }
-
   .panel__store {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
     align-items: center;
@@ -604,6 +591,8 @@
   }
 
   .panel__groups {
+    /* Holds the hidden labels, which would otherwise widen the page. */
+    position: relative;
     overflow-x: auto;
     scroll-padding-inline: var(--page-gutter);
   }

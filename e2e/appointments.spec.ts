@@ -6,8 +6,9 @@ import { signIn } from './signIn'
 test.use({ timezoneId: 'Pacific/Auckland' })
 
 test('recovers a taken time, books with the API offset, and reschedules and cancels an appointment', async ({ page }) => {
-  const api = await mockApi(page, { firstSlotTaken: true })
-  await page.clock.setFixedTime(new Date(`${appointmentDay}T03:00:00Z`))
+  const now = new Date(`${appointmentDay}T03:00:00Z`)
+  const api = await mockApi(page, { firstSlotTaken: true, now })
+  await page.clock.setFixedTime(now)
   await page.goto('/iniciar-sesion')
   await signIn(page)
   await expect(page).toHaveURL(new RegExp(storePath))
