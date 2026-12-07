@@ -177,14 +177,27 @@ export const demoOrder: Schemas['OrderResource'] = {
 
 export const recommendation: Schemas['RecommendationResource'] = {
   origen: 'ia',
-  preferencias: { notas: ['Oud'], momento: 'noche', clima: null, ocasion: null, presupuesto: null },
+  preferencias: { notas: ['Oud', 'Incienso'], momento: 'noche', clima: 'frio', ocasion: 'Cena', presupuesto: null },
   perfumes: [{
     id: featuredPerfume.id,
     marca: featuredPerfume.marca,
     nombre: featuredPerfume.nombre,
+    familia: featuredPerfume.familia,
+    foto_url: null,
+    foto_variantes: [],
     razon: 'Combina oud e incienso para una cena de noche.',
     disponible_para_prueba: true,
     presentaciones: featuredPerfume.presentaciones,
+  }, {
+    id: alba.id,
+    marca: alba.marca,
+    nombre: alba.nombre,
+    familia: alba.familia,
+    foto_url: null,
+    foto_variantes: [],
+    razon: 'El azahar aporta una alternativa floral para la cena.',
+    disponible_para_prueba: false,
+    presentaciones: alba.presentaciones,
   }],
 }
 

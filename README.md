@@ -383,6 +383,7 @@ El registro de asistencia y revisiones previo a la separación está en el READM
 | Parte | Asistente | Qué generó la IA | Qué verificó el equipo |
 |---|---|---|---|
 | Índice de notas de la vitrina | Codex | El filtro alfabético, la consulta pública con caché por tienda, el campo de texto de respaldo y las pruebas de Vitest y Playwright. | Revisión del equipo pendiente. |
+| Rediseño del recomendador | Codex | La vista según el mockup aprobado, los tipos de foto y familia y las pruebas del recomendador. | Revisión del equipo pendiente. |
 | Reportes del dueño | Codex | La vista de ingresos y perfumes más vendidos, el formulario de filtros en la dirección y las pruebas de Vitest y Playwright con la API simulada. | Revisión del equipo pendiente. |
 | Proveedores y órdenes de compra | Codex | Las vistas de Compras del panel, sus formularios y acciones confirmadas, las pruebas con la API simulada y los recorridos de accesibilidad. | Revisión del equipo pendiente. |
 | Correcciones de sesión, agenda, citas, carrito y pagos | Codex | Protegió los cambios de sesión y las consultas de horarios frente a respuestas tardías, agregó el reintento de la agenda, vació los carritos al cerrar sesión y verificó la pasarela antes de abrir el pago. Agregó pruebas de regresión. | Revisión del equipo pendiente. |

@@ -85,13 +85,16 @@ for (const colorScheme of ['light', 'dark'] as const) {
         ['/iniciar-sesion', /^Iniciar sesión$/],
         ['/crear-cuenta', /^Crear (una )?cuenta$/],
         [`${storePath}/citas/nueva`, /^Reservar una cita de prueba$/],
-        [`${storePath}/recomendaciones`, /^Pedir una recomendación$/],
+        [`${storePath}/recomendaciones?texto=Un+perfume+con+oud`, /^Cuéntanos qué te gusta$/],
       ] as const) {
         await page.goto(path)
         const h1 = page.getByRole('heading', { level: 1, name: label })
         await expect(h1).toBeVisible()
         await expect(page.getByRole('main').locator('form').first()).toBeVisible()
         if (path === '/iniciar-sesion') await capture(page, info, `mi-cuenta-${colorScheme}-${width}`)
+        if (path.includes('/recomendaciones')) {
+          await expect(page.getByRole('heading', { name: 'Te sugerimos 2 perfumes' })).toBeVisible()
+        }
         await audit(page, await h1.innerText())
       }
 
@@ -156,7 +159,7 @@ test('does not overflow horizontally at 320 px in pages or drawers', async ({ pa
     ['/iniciar-sesion', 'Iniciar sesión'],
     ['/crear-cuenta', /^Crear (una )?cuenta$/],
     [`${storePath}/citas/nueva`, 'Reservar una cita de prueba'],
-    [`${storePath}/recomendaciones`, 'Pedir una recomendación'],
+    [`${storePath}/recomendaciones?texto=Un+perfume+con+oud`, 'Cuéntanos qué te gusta'],
     [`${storePath}/paquetes`, 'Paquetes de decants'],
   ] as const) {
     await page.goto(path)
@@ -171,6 +174,9 @@ test('does not overflow horizontally at 320 px in pages or drawers', async ({ pa
       expect(option?.height).toBeGreaterThanOrEqual(44)
     }
     if (path === perfumePath()) await addBottle(page)
+    if (path.includes('/recomendaciones')) {
+      await expect(page.getByRole('heading', { name: 'Te sugerimos 2 perfumes' })).toBeVisible()
+    }
 
     const overflows = await page.evaluate(() => {
       const width = document.documentElement.clientWidth

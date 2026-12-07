@@ -2298,6 +2298,12 @@ export interface components {
             id: string;
             marca: string;
             nombre: string;
+            familia?: string | null;
+            foto_url?: string | null;
+            foto_variantes?: {
+                ancho: number;
+                url: string;
+            }[];
             razon: string;
             disponible_para_prueba: boolean;
             presentaciones: components["schemas"]["RecommendedVariantResource"][];
