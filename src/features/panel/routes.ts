@@ -83,6 +83,12 @@ export const panelRoutes: RouteRecordRaw[] = [
         meta: { title: 'Paquetes vendidos' },
       },
       {
+        path: 'reportes',
+        name: 'panel-reports',
+        component: () => import('./reports/PanelReportsView.vue'),
+        meta: { title: 'Reportes' },
+      },
+      {
         path: 'tienda',
         name: 'panel-store',
         component: () => import('./settings/PanelStoreView.vue'),

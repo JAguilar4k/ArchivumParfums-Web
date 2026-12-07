@@ -26,6 +26,7 @@ const all = [
     links: [
       { name: 'panel-orders', label: 'Pedidos', under: ['panel-order'] },
       { name: 'panel-sold-packs', label: 'Paquetes vendidos', under: [] },
+      { name: 'panel-reports', label: 'Reportes', under: [] },
     ],
   },
   {

@@ -36,6 +36,10 @@ const soldPack = {
   id: '0193b0d4-0000-7000-8000-0000000000e2', cliente: { nombre: 'Ana Cliente' }, oferta: { id: plan.id, nombre: plan.nombre },
   decants_totales: 5, decants_restantes: 2, ml_por_decant: 5, estado: 'vencido', vence_en: '2026-11-30T21:00:00Z',
 }
+const bestSeller = {
+  perfume: { id: '0193b0d4-0000-7000-8000-0000000000e3', marca: 'Maison Archivum', nombre: 'Bruma' },
+  botellas: 4, decants: 9, ml_decants: 45,
+}
 
 const agendaDay = '2035-12-12'
 const appointment = {
@@ -67,6 +71,13 @@ async function mockViews(page: Page) {
     ['/panel/paquetes', { data: [plan] }],
     ['/panel/citas', { data: [appointment] }],
     ['/panel/paquetes-vendidos', paginated([soldPack])],
+    ['/panel/reportes/ingresos', {
+      data: {
+        desde: '2026-12-01', hasta: '2026-12-07', cobrado: 20000, reembolsado: 2000, neto: 18000,
+        pasarelas: [{ pasarela: 'onvo', cobrado: 20000, reembolsado: 2000, neto: 18000 }],
+      },
+    }],
+    ['/panel/reportes/mas-vendidos', { data: [bestSeller] }],
   ] as const) {
     await page.route((url) => url.pathname === `/api/v1${path}`, (route) => route.fulfill({ json: body }))
   }
@@ -97,6 +108,7 @@ const ownerViews = [
   [`/panel/importaciones/${catalogImport.id}`, 'Vista previa de la importación', 'Falta el nombre.'],
   ['/panel/paquetes', 'Paquetes de decants', plan.nombre],
   ['/panel/paquetes-vendidos', 'Paquetes vendidos', soldPack.cliente.nombre],
+  ['/panel/reportes?desde=2026-12-01&hasta=2026-12-07', 'Reportes', bestSeller.perfume.nombre],
 ] as const
 
 for (const colorScheme of ['light', 'dark'] as const) {
