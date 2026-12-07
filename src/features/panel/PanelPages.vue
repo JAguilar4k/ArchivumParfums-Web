@@ -24,7 +24,7 @@ function pageTo(page: number) {
 <template>
   <nav v-if="last > 1" class="panel-pages" :aria-label="label">
     <RouterLink v-if="current > 1" :to="pageTo(current - 1)">Página anterior</RouterLink>
-    <span>Página {{ current }} de {{ last }}</span>
+    <span>Página <span class="panel-pages__current" aria-current="page">{{ current }}</span> de {{ last }}</span>
     <RouterLink v-if="current < last" :to="pageTo(current + 1)">Página siguiente</RouterLink>
   </nav>
 </template>

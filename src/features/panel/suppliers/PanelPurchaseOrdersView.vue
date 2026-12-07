@@ -12,7 +12,7 @@ import { useApiData } from '@/shared/useApiData'
 import PanelPages from '../PanelPages.vue'
 import { pageFromQuery, textFromQuery } from '../query'
 import PurchaseOrderForm from './PurchaseOrderForm.vue'
-import { purchaseDate, purchaseOrderStates, type PurchaseOrder, type PurchaseOrderStatus } from './purchaseOrder'
+import { purchaseDate, purchaseOrderStates, purchaseOrderTones, type PurchaseOrder, type PurchaseOrderStatus } from './purchaseOrder'
 
 const route = useRoute()
 const page = computed(() => pageFromQuery(route.query.pagina))
@@ -57,6 +57,7 @@ watch([page, state], async (_, previous) => {
       <div>
         <p class="panel-head__eyebrow">Compras</p>
         <h1 ref="heading" tabindex="-1">Órdenes de compra</h1>
+        <p class="panel-head__lead">Da seguimiento a lo que le pides al proveedor, desde el envío hasta la recepción.</p>
       </div>
     </div>
     <nav aria-label="Filtrar órdenes de compra por estado">
@@ -103,7 +104,7 @@ watch([page, state], async (_, previous) => {
                 </RouterLink>
               </td>
               <td>{{ order.proveedor.nombre }}</td>
-              <td><span class="panel-state">{{ purchaseOrderStates[order.estado] }}</span></td>
+              <td><span class="panel-state" :class="purchaseOrderTones[order.estado]">{{ purchaseOrderStates[order.estado] }}</span></td>
               <td class="num">{{ formatColones(order.costo_total) }}</td>
               <td class="num">{{ formatColones(order.pagado) }}</td>
             </tr>

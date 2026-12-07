@@ -156,7 +156,7 @@ async function submit(): Promise<void> {
           <label class="checkbox-field"><input v-model="atiende" type="checkbox" name="atiende_citas" /> Atiende citas de prueba</label>
         </fieldset>
       </div>
-      <div class="form-actions">
+      <div class="form-actions panel-form-footer">
         <button type="submit" :aria-disabled="sending ? 'true' : undefined">{{ sending ? 'Agregando…' : 'Agregar la persona' }}</button>
       </div>
     </form>

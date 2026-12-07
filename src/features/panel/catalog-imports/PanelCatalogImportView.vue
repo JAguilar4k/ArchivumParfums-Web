@@ -68,8 +68,12 @@ watch(id, () => void preview.reload(), { immediate: true })
         <p class="panel-head__eyebrow">Catálogo</p>
         <h1 ref="heading" tabindex="-1">Vista previa de la importación</h1>
         <p v-if="current" class="panel-head__lead">
-          {{ current.proveedor.nombre }} · {{ formatImportDate(current.creada_en) }} · {{ IMPORT_STATES[current.estado] }}
+          {{ current.proveedor.nombre }} · {{ formatImportDate(current.creada_en) }} ·
+          <span class="panel-state" :class="current.estado === 'confirmed' ? 'panel-state--ok' : 'panel-state--working'">
+            {{ IMPORT_STATES[current.estado] }}
+          </span>
         </p>
+        <p v-else class="panel-head__lead">Revisa las filas de la hoja antes de confirmar la importación.</p>
       </div>
       <div class="panel-head__actions">
         <RouterLink :to="{ name: 'panel-catalog-imports' }" class="button button--secondary">Volver a las importaciones</RouterLink>

@@ -163,7 +163,7 @@ async function submit(): Promise<void> {
           </button>
         </li>
       </ul>
-      <div class="form-actions">
+      <div class="form-actions panel-form-footer">
         <button type="submit" :aria-disabled="sending ? 'true' : undefined">{{ sending ? 'Guardando…' : 'Guardar el horario' }}</button>
       </div>
     </form>

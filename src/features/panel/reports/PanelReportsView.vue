@@ -111,6 +111,7 @@ const gatewayNames: Record<string, string> = { onvo: 'ONVO', paypal: 'PayPal', m
       <div>
         <p class="panel-head__eyebrow">Ventas</p>
         <h1>Reportes</h1>
+        <p class="panel-head__lead">Consulta los ingresos y los perfumes más vendidos en el período que elijas.</p>
       </div>
     </div>
 

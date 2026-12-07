@@ -11,6 +11,14 @@ export const purchaseOrderStates: Record<PurchaseOrderStatus, string> = {
   cancelada: 'Cancelada',
 }
 
+export const purchaseOrderTones: Record<PurchaseOrderStatus, string> = {
+  borrador: 'panel-state--off',
+  enviada: 'panel-state--working',
+  pagada: 'panel-state--ready',
+  recibida: 'panel-state--ok',
+  cancelada: 'panel-state--bad',
+}
+
 export const purchaseDate = new Intl.DateTimeFormat('es-CR', {
   dateStyle: 'medium',
   timeStyle: 'short',

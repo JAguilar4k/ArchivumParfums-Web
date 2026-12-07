@@ -236,7 +236,11 @@ watch(page, async (_, previous) => {
                   </RouterLink>
                 </td>
                 <td>{{ item.proveedor.nombre }}</td>
-                <td>{{ IMPORT_STATES[item.estado] }}</td>
+                <td>
+                  <span class="panel-state" :class="item.estado === 'confirmed' ? 'panel-state--ok' : 'panel-state--working'">
+                    {{ IMPORT_STATES[item.estado] }}
+                  </span>
+                </td>
               </tr>
             </tbody>
           </table>

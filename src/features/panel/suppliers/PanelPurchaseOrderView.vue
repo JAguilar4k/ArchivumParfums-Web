@@ -12,7 +12,7 @@ import { formatColones } from '@/shared/money'
 import { useApiData } from '@/shared/useApiData'
 import ConfirmAction from '../ConfirmAction.vue'
 import PurchaseOrderForm from './PurchaseOrderForm.vue'
-import { purchaseDate, purchaseOrderStates, type PurchaseOrder } from './purchaseOrder'
+import { purchaseDate, purchaseOrderStates, purchaseOrderTones, type PurchaseOrder } from './purchaseOrder'
 
 const route = useRoute()
 const orderId = computed(() => String(route.params.orden))
@@ -131,8 +131,10 @@ async function receiptFailed(problem: ApiProblem): Promise<void> {
         <p class="panel-head__eyebrow">Compras</p>
         <h1 ref="heading" tabindex="-1">Orden de compra</h1>
         <p v-if="order && !detail.loading.value" class="panel-head__lead">
-          {{ order.proveedor.nombre }} · <span class="panel-state">{{ purchaseOrderStates[order.estado] }}</span>
+          {{ order.proveedor.nombre }} ·
+          <span class="panel-state" :class="purchaseOrderTones[order.estado]">{{ purchaseOrderStates[order.estado] }}</span>
         </p>
+        <p v-else class="panel-head__lead">Consulta los productos y el seguimiento de la compra.</p>
       </div>
       <div v-if="order && !detail.loading.value && !editing" class="panel-head__actions">
         <button v-if="order.estado === 'borrador'" type="button" class="button--secondary" :disabled="pending !== null" @click="edit(true)">Editar el borrador</button>

@@ -121,7 +121,11 @@ async function toggled(offer: PackPlan): Promise<void> {
   <ErrorState v-if="offers.problem.value?.kind === 'forbidden'" :problem="offers.problem.value" />
   <div v-else>
     <div class="panel-head">
-      <h1 ref="heading" tabindex="-1">Paquetes de decants</h1>
+      <div>
+        <p class="panel-head__eyebrow">Ventas</p>
+        <h1 ref="heading" tabindex="-1">Paquetes de decants</h1>
+        <p class="panel-head__lead">Configura las ofertas de decants prepagados de la tienda.</p>
+      </div>
     </div>
     <p class="results-summary status-message" role="status">{{ notice }}</p>
 
@@ -151,7 +155,11 @@ async function toggled(offer: PackPlan): Promise<void> {
             <td class="num">
               {{ offer.precio_maximo_por_ml === null ? 'Sin tope' : formatColones(offer.precio_maximo_por_ml) }}
             </td>
-            <td>{{ offer.activo ? 'A la venta' : 'Fuera de la venta' }}</td>
+            <td>
+              <span class="panel-state" :class="offer.activo ? 'panel-state--ok' : 'panel-state--off'">
+                {{ offer.activo ? 'A la venta' : 'Fuera de la venta' }}
+              </span>
+            </td>
             <td>
               <div class="panel-table__actions">
                 <button
@@ -217,7 +225,7 @@ async function toggled(offer: PackPlan): Promise<void> {
           <FieldError :problem="problem" field="precio_maximo_por_ml" />
         </div>
       </div>
-      <div class="form-actions">
+      <div class="form-actions panel-form-footer">
         <button type="submit" :aria-disabled="saving ? 'true' : undefined">{{ saving ? 'Guardando…' : 'Guardar el paquete' }}</button>
         <button v-if="editing" class="button--secondary" type="button" :disabled="saving" @click="cancelEdit">Cancelar la edición</button>
       </div>

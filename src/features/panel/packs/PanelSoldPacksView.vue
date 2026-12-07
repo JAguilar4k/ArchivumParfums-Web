@@ -22,6 +22,13 @@ const states: { value: SoldPackState; label: string; filterLabel: string }[] = [
   { value: 'vencido', label: 'Vencido', filterLabel: 'Vencidos' },
 ]
 
+const stateTones: Partial<Record<string, string>> = {
+  pendiente_de_pago: 'panel-state--due',
+  activo: 'panel-state--ok',
+  agotado: 'panel-state--off',
+  vencido: 'panel-state--bad',
+}
+
 const route = useRoute()
 const heading = useTemplateRef<HTMLElement>('heading')
 const page = computed(() => pageFromQuery(route.query.pagina))
@@ -58,7 +65,11 @@ watch([page, filter], async () => {
   <ErrorState v-if="sold.problem.value?.kind === 'forbidden'" :problem="sold.problem.value" />
   <div v-else>
     <div class="panel-head">
-      <h1 ref="heading" tabindex="-1">Paquetes vendidos</h1>
+      <div>
+        <p class="panel-head__eyebrow">Ventas</p>
+        <h1 ref="heading" tabindex="-1">Paquetes vendidos</h1>
+        <p class="panel-head__lead">Consulta el estado y el saldo de los paquetes comprados.</p>
+      </div>
     </div>
     <nav aria-label="Filtrar los paquetes vendidos por estado">
       <ul class="panel-tabs">
@@ -105,7 +116,11 @@ watch([page, filter], async () => {
               <td class="num">{{ pack.decants_restantes }}</td>
               <td class="num">{{ pack.decants_totales }}</td>
               <td class="num"><MlAmount :amount="pack.ml_por_decant" /></td>
-              <td>{{ states.find((state) => state.value === pack.estado)?.label ?? pack.estado }}</td>
+              <td>
+                <span class="panel-state" :class="stateTones[pack.estado] ?? 'panel-state--off'">
+                  {{ states.find((state) => state.value === pack.estado)?.label ?? pack.estado }}
+                </span>
+              </td>
               <td><time :datetime="pack.vence_en">{{ dateTime.format(new Date(pack.vence_en)) }}</time></td>
             </tr>
           </tbody>

@@ -119,7 +119,7 @@ onBeforeUnmount(clearPreview)
       />
       <FieldError :problem="problem" field="logo" />
     </div>
-    <div class="form-actions">
+    <div class="form-actions panel-form-footer">
       <button type="submit" class="button--secondary" :aria-disabled="sending ? 'true' : undefined">
         {{ sending ? 'Subiendo…' : 'Subir el logo' }}
       </button>

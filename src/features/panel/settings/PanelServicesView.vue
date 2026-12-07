@@ -106,7 +106,7 @@ const saveHours = (tramos: Range[]) => callApi(() => api.PUT('/panel/horario', {
   <div class="panel-services">
     <div class="panel-head">
       <div>
-        <p class="panel-head__eyebrow">Tienda</p>
+        <p class="panel-head__eyebrow">Agenda</p>
         <h1 ref="heading" tabindex="-1">Servicios y horario</h1>
         <p class="panel-head__lead">Las citas que los clientes reservan y las horas en que la tienda las atiende.</p>
       </div>
@@ -200,7 +200,7 @@ const saveHours = (tramos: Range[]) => callApi(() => api.PUT('/panel/horario', {
           <FieldError :problem="problem" field="maximo_perfumes" />
         </div>
       </div>
-      <div class="form-actions">
+      <div class="form-actions panel-form-footer">
         <button type="submit" :aria-disabled="sending ? 'true' : undefined">
           {{ sending ? 'Guardando…' : editing ? 'Guardar el servicio' : 'Agregar el servicio' }}
         </button>

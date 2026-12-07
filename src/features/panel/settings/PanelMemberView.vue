@@ -103,9 +103,10 @@ watch(personId, () => {
       </nav>
       <div class="panel-head">
         <div>
-          <p class="panel-head__eyebrow">{{ roleLabel(member.rol) }}</p>
+          <p class="panel-head__eyebrow">Tienda</p>
           <h1 ref="heading" tabindex="-1">{{ member.nombre }}</h1>
           <p class="panel-head__lead">
+            {{ roleLabel(member.rol) }} ·
             {{ member.correo }} ·
             <span class="panel-state" :class="member.activo ? 'panel-state--ok' : 'panel-state--off'">
               {{ member.activo ? 'Activa' : 'Inactiva, no puede iniciar sesión' }}
@@ -152,7 +153,7 @@ watch(personId, () => {
             <FieldError :problem="problem" field="atiende_citas" />
           </fieldset>
         </div>
-        <div class="form-actions">
+        <div class="form-actions panel-form-footer">
           <button type="submit" :aria-disabled="sending ? 'true' : undefined">{{ sending ? 'Guardando…' : 'Guardar los datos' }}</button>
         </div>
       </form>

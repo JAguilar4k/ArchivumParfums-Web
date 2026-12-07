@@ -208,7 +208,7 @@ onBeforeUnmount(() => {
   <div class="agenda">
     <div class="panel-head">
       <div>
-        <p class="panel-head__eyebrow">Citas</p>
+        <p class="panel-head__eyebrow">Agenda</p>
         <h1 ref="heading" tabindex="-1">Agenda</h1>
         <p class="panel-head__lead">
           {{ isOwner ? 'Las citas de la tienda' : 'Tus citas' }} y los perfumes que hay que llevar. Las horas son las de la
@@ -334,6 +334,12 @@ onBeforeUnmount(() => {
 
 .agenda__hour {
   white-space: nowrap;
+}
+
+.agenda .panel-table tbody tr > :first-child {
+  border-inline-start: 3px solid var(--color-accent);
+  background: var(--color-surface-alt);
+  font-variant-numeric: tabular-nums;
 }
 
 .agenda__day::first-letter {

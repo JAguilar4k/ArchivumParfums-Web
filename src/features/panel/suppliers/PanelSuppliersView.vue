@@ -124,6 +124,7 @@ watch(page, async (_, previous) => {
       <div>
         <p class="panel-head__eyebrow">Compras</p>
         <h1 ref="heading" tabindex="-1">Proveedores</h1>
+        <p class="panel-head__lead">Consulta y actualiza los datos de los proveedores de la tienda.</p>
       </div>
     </div>
     <p class="results-summary status-message" role="status">{{ notice }}</p>

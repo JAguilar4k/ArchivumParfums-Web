@@ -82,19 +82,56 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-  <div class="page account-page platform-businesses">
-    <div class="account-page__header">
-      <h1 id="platform-heading">Tiendas de la plataforma</h1>
-      <p class="form-intro">Registra una perfumería nueva con su dueño. Tú no ves los datos de ninguna tienda.</p>
+  <div class="platform-businesses">
+    <div class="panel-head">
+      <div>
+        <p class="panel-head__eyebrow">Administración de la plataforma</p>
+        <h1 id="platform-heading">Tiendas de la plataforma</h1>
+        <p class="panel-head__lead">Registra una perfumería nueva con su dueño. Tú no ves los datos de ninguna tienda.</p>
+      </div>
+      <div class="panel-head__actions">
+        <a class="button" href="#register-business-heading">Registrar una tienda</a>
+      </div>
     </div>
 
     <!-- Always in the page, so screen readers announce the new business. -->
     <p class="status-message" role="status">{{ notice }}</p>
     <ProblemNotice v-if="problem" :problem="problem" />
 
-    <div class="account-page__columns">
-      <form ref="form" class="form account-panel" aria-labelledby="register-business-heading" novalidate @submit.prevent="submit">
-        <h2 id="register-business-heading">Registrar una tienda</h2>
+    <div class="panel-columns">
+      <section aria-labelledby="businesses-heading">
+        <h2 id="businesses-heading" class="visually-hidden">Tiendas registradas</h2>
+        <LoadingState v-if="businesses.loading.value" message="Cargando las tiendas…" />
+        <ErrorState v-else-if="businesses.problem.value" :problem="businesses.problem.value" @retry="businesses.reload" />
+        <EmptyState v-else-if="businesses.empty.value" message="Todavía no hay tiendas." />
+        <div v-else-if="businesses.data.value" class="panel-table platform-businesses__table">
+          <table>
+            <caption>Tiendas registradas</caption>
+            <thead>
+              <tr>
+                <th scope="col">Tienda</th>
+                <th scope="col">Dirección</th>
+                <th scope="col">Zona horaria</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="business in businesses.data.value.data" :key="business.id">
+                <th scope="row">{{ business.nombre }}</th>
+                <td>
+                  <RouterLink
+                    :to="{ name: 'storefront', params: { tienda: business.slug } }"
+                    :aria-label="`/tiendas/${business.slug}: Ver la vitrina de ${business.nombre}`"
+                  >/tiendas/{{ business.slug }}</RouterLink>
+                </td>
+                <td>{{ business.zona_horaria }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <form ref="form" class="panel-box platform-businesses__form" aria-labelledby="register-business-heading" novalidate @submit.prevent="submit">
+        <h2 id="register-business-heading" tabindex="-1">Registrar una tienda</h2>
 
         <div class="form-field">
           <label for="nombre">Nombre de la tienda</label>
@@ -130,122 +167,96 @@ async function submit(): Promise<void> {
           <FieldError :problem="problem" field="slug" />
         </div>
 
-        <div class="form-field">
-          <label for="nombre_dueno">Nombre del dueño</label>
-          <p id="pista-nombre_dueno" class="field-hint">La persona que administrará la tienda.</p>
-          <input
-            id="nombre_dueno"
-            v-model="nombreDueno"
-            name="nombre_dueno"
-            type="text"
-            autocomplete="off"
-            required
-            v-bind="fieldAttributes(problem, 'nombre_dueno', 'pista-nombre_dueno')"
-          />
-          <FieldError :problem="problem" field="nombre_dueno" />
-        </div>
+        <fieldset class="panel-fieldset platform-businesses__owner">
+          <legend>Dueño de la tienda</legend>
+          <div class="form-field">
+            <label for="nombre_dueno">Nombre del dueño</label>
+            <p id="pista-nombre_dueno" class="field-hint">La persona que administrará la tienda.</p>
+            <input
+              id="nombre_dueno"
+              v-model="nombreDueno"
+              name="nombre_dueno"
+              type="text"
+              autocomplete="off"
+              required
+              v-bind="fieldAttributes(problem, 'nombre_dueno', 'pista-nombre_dueno')"
+            />
+            <FieldError :problem="problem" field="nombre_dueno" />
+          </div>
 
-        <div class="form-field">
-          <label for="correo_dueno">Correo del dueño</label>
-          <p id="pista-correo_dueno" class="field-hint">Con este correo iniciará sesión. No puede tener ya una cuenta.</p>
-          <input
-            id="correo_dueno"
-            v-model="correoDueno"
-            name="correo_dueno"
-            type="email"
-            autocomplete="off"
-            required
-            v-bind="fieldAttributes(problem, 'correo_dueno', 'pista-correo_dueno')"
-          />
-          <FieldError :problem="problem" field="correo_dueno" />
-        </div>
+          <div class="form-field">
+            <label for="correo_dueno">Correo del dueño</label>
+            <p id="pista-correo_dueno" class="field-hint">Con este correo iniciará sesión. No puede tener ya una cuenta.</p>
+            <input
+              id="correo_dueno"
+              v-model="correoDueno"
+              name="correo_dueno"
+              type="email"
+              autocomplete="off"
+              required
+              v-bind="fieldAttributes(problem, 'correo_dueno', 'pista-correo_dueno')"
+            />
+            <FieldError :problem="problem" field="correo_dueno" />
+          </div>
 
-        <div class="form-field">
-          <label for="contrasena_dueno">Contraseña inicial del dueño</label>
-          <p id="pista-contrasena_dueno" class="field-hint">
-            Entrégasela al dueño por un medio privado; podrá cambiarla en su cuenta. Si hay un error, se indica aquí qué
-            le falta.
-          </p>
-          <input
-            id="contrasena_dueno"
-            v-model="contrasenaDueno"
-            name="contrasena_dueno"
-            :type="showPassword ? 'text' : 'password'"
-            autocomplete="new-password"
-            autocapitalize="none"
-            :spellcheck="false"
-            required
-            v-bind="fieldAttributes(problem, 'contrasena_dueno', 'pista-contrasena_dueno')"
-          />
-          <FieldError :problem="problem" field="contrasena_dueno" />
-          <label class="checkbox-field">
-            <input id="mostrar_contrasena" v-model="showPassword" type="checkbox" />
-            Mostrar la contraseña
-          </label>
-        </div>
+          <div class="form-field">
+            <label for="contrasena_dueno">Contraseña inicial del dueño</label>
+            <p id="pista-contrasena_dueno" class="field-hint">
+              Entrégasela al dueño por un medio privado; podrá cambiarla en su cuenta. Si hay un error, se indica aquí qué
+              le falta.
+            </p>
+            <input
+              id="contrasena_dueno"
+              v-model="contrasenaDueno"
+              name="contrasena_dueno"
+              :type="showPassword ? 'text' : 'password'"
+              autocomplete="new-password"
+              autocapitalize="none"
+              :spellcheck="false"
+              required
+              v-bind="fieldAttributes(problem, 'contrasena_dueno', 'pista-contrasena_dueno')"
+            />
+            <FieldError :problem="problem" field="contrasena_dueno" />
+            <label class="checkbox-field">
+              <input id="mostrar_contrasena" v-model="showPassword" type="checkbox" />
+              Mostrar la contraseña
+            </label>
+          </div>
+        </fieldset>
 
-        <div class="form-actions">
+        <div class="form-actions panel-form-footer">
           <!-- aria-disabled and not disabled: the button keeps the focus while the request is on its way. -->
           <button type="submit" :aria-disabled="sending ? 'true' : undefined">
             {{ sending ? 'Registrando la tienda…' : 'Registrar la tienda' }}
           </button>
         </div>
       </form>
-
-      <section class="account-panel" aria-labelledby="businesses-heading">
-        <h2 id="businesses-heading">Tiendas registradas</h2>
-        <LoadingState v-if="businesses.loading.value" message="Cargando las tiendas…" />
-        <ErrorState v-else-if="businesses.problem.value" :problem="businesses.problem.value" @retry="businesses.reload" />
-        <EmptyState v-else-if="businesses.empty.value" message="Todavía no hay tiendas." />
-        <ul v-else-if="businesses.data.value" class="platform-businesses__list">
-          <li v-for="business in businesses.data.value.data" :key="business.id">
-            <h3>{{ business.nombre }}</h3>
-            <dl class="facts">
-              <div>
-                <dt>Dirección</dt>
-                <dd>/tiendas/{{ business.slug }}</dd>
-              </div>
-              <div>
-                <dt>Zona horaria</dt>
-                <dd>{{ business.zona_horaria }}</dd>
-              </div>
-            </dl>
-            <RouterLink :to="{ name: 'storefront', params: { tienda: business.slug } }" class="action-link">
-              Ver la vitrina de {{ business.nombre }}
-            </RouterLink>
-          </li>
-        </ul>
-      </section>
     </div>
   </div>
 </template>
 
 <style scoped>
-.platform-businesses__list {
-  display: grid;
-  gap: 1rem;
-  padding: 0;
-  list-style: none;
+.platform-businesses__table table {
+  min-width: 0;
+  table-layout: fixed;
 }
 
-.platform-businesses__list > li {
-  display: grid;
-  gap: 0.5rem;
-  padding-block-end: 1rem;
-  border-block-end: 1px solid var(--color-divider);
+.platform-businesses__table :is(th, td) {
+  padding-inline: clamp(0.4rem, 1.5vw, 1.25rem);
+  white-space: normal;
 }
 
-.platform-businesses__list > li:last-child {
-  padding-block-end: 0;
-  border-block-end: 0;
+.platform-businesses__form .form-field + .form-field {
+  margin-block-start: 1.25rem;
 }
 
-.platform-businesses__list h3 {
-  font-size: 1.125rem;
-  overflow-wrap: anywhere;
+.platform-businesses__owner {
+  margin-block-start: 1.25rem;
+  padding-block-start: 0.75rem;
+  border-block-start: 1px solid var(--color-divider);
 }
 
-.platform-businesses__list dd {
-  overflow-wrap: anywhere;
+#register-business-heading {
+  scroll-margin-block-start: 7rem;
 }
 </style>
