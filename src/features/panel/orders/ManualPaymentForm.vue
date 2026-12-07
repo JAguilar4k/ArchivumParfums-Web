@@ -39,6 +39,23 @@ function amount(): number {
 
 async function ask(): Promise<void> {
   problem.value = null
+
+  if (!referencia.value.trim()) {
+    const message = 'Escribe la referencia del pago.'
+    problem.value = {
+      kind: 'validation',
+      status: null,
+      type: null,
+      message,
+      fieldErrors: { referencia: [message] },
+      requestId: null,
+      retryAfterSeconds: null,
+    }
+    await nextTick()
+    if (form.value) focusFirstInvalidField(form.value, problem.value)
+    return
+  }
+
   confirming.value = true
   await nextTick()
   keepButton.value?.focus()
@@ -111,7 +128,7 @@ async function send(): Promise<void> {
       <div class="form-field panel-form__full">
         <label for="pago-referencia">Referencia</label>
         <p id="pista-pago-referencia" class="field-hint">
-          El número del comprobante de SINPE o del recibo del pago en efectivo.
+          Obligatoria. Escribe el número del comprobante de SINPE o del recibo del pago en efectivo.
         </p>
         <input
           id="pago-referencia"
@@ -124,7 +141,7 @@ async function send(): Promise<void> {
           :readonly="confirming"
           v-bind="fieldAttributes(problem, 'referencia', 'pista-pago-referencia')"
         />
-        <FieldError :problem="problem" field="referencia" />
+        <div role="status"><FieldError :problem="problem" field="referencia" /></div>
       </div>
     </div>
     <div v-if="!confirming" class="form-actions">
@@ -133,7 +150,7 @@ async function send(): Promise<void> {
     <div v-else class="panel-confirm" role="group" aria-labelledby="pago-pregunta">
       <p id="pago-pregunta">
         ¿Registrar un pago de {{ formatColones(amount()) }} en {{ methodName(metodo) }} con la referencia
-        «{{ referencia.trim() || 'sin referencia' }}»? Un pago registrado no se puede borrar.
+        «{{ referencia.trim() }}»? Un pago registrado no se puede borrar.
       </p>
       <div class="form-actions">
         <button type="button" :aria-disabled="sending ? 'true' : undefined" @click="send">
