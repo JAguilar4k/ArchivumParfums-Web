@@ -7,6 +7,7 @@ import { callApi, fieldAttributes, focusFirstInvalidField, groupAttributes, type
 import { useSessionStore } from '@/features/session/store'
 import { STORE_PROFILE } from '@/features/storefront/profile'
 import { cachedServices, loadPerfume, loadServices } from '@/features/storefront/publicStore'
+import JoinWaitlist from '@/features/waitlist/JoinWaitlist.vue'
 import EmptyState from '@/shared/EmptyState.vue'
 import ErrorState from '@/shared/ErrorState.vue'
 import FieldError from '@/shared/FieldError.vue'
@@ -330,6 +331,15 @@ onMounted(async () => {
         :slots="slots.slots.value"
         :day="slots.day.value"
         :problem="problem"
+      />
+
+      <JoinWaitlist
+        v-else-if="slots.day.value && !slots.loading.value"
+        :key="`${form.servicio} ${slots.day.value}`"
+        :tienda="tienda"
+        :servicio="form.servicio"
+        :fecha="slots.day.value"
+        :return-path="choicePath"
       />
 
       <div v-if="people.length > 1" class="form-field">
