@@ -86,11 +86,13 @@ const active = computed(() => {
   })
 })
 
-const choiceGroups = computed(() => [
+// A store whose perfumes have no olfactory family gets no family group: "Todas" alone would filter nothing. A family
+// that the address already applies keeps the group, so it can be cleared.
+const choiceGroups = computed(() => ([
   { name: 'familia', title: 'Familia olfativa', any: 'Todas', options: families?.value ?? [] },
   { name: 'momento', title: 'Momento del día', any: 'Cualquiera', options: MOMENTS },
   { name: 'clima', title: 'Clima', any: 'Cualquiera', options: CLIMATES },
-] as const)
+] as const).filter((group) => group.name !== 'familia' || group.options.length > 0 || form.value.familia !== ''))
 
 const pairedFields = [
   { name: 'nota', label: 'Nota', hint: 'Por ejemplo: vainilla.' },
@@ -262,7 +264,13 @@ function viewResults(): void {
         <LoadingState v-if="showcase.loading.value && !showcase.data.value" message="Cargando perfumes…" />
         <ErrorState v-if="problem && problem.kind !== 'validation'" :problem="problem" @retry="showcase.reload" />
         <ul v-if="showcase.data.value?.data.length" class="catalog-grid card-list">
-          <PerfumeCard v-for="perfume in showcase.data.value.data" :key="perfume.id" :perfume="perfume" :slug="slug" />
+          <PerfumeCard
+            v-for="perfume in showcase.data.value.data"
+            :key="perfume.id"
+            :perfume="perfume"
+            :slug="slug"
+            :moment="query.momento"
+          />
         </ul>
       </div>
 

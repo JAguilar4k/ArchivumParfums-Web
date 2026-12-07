@@ -9,6 +9,7 @@ import FieldError from '@/shared/FieldError.vue'
 import MlAmount from '@/shared/MlAmount.vue'
 import ProblemNotice from '@/shared/ProblemNotice.vue'
 import { formatColones } from '@/shared/money'
+import { perfumeName } from '@/features/storefront/perfumeName'
 
 type Recommendation = components['schemas']['RecommendationResource']
 
@@ -165,7 +166,7 @@ function localProblem(message: string): ApiProblem {
         <li v-for="perfume in recommendation.perfumes" :key="perfume.id" class="card">
           <h3>
             <RouterLink :to="{ name: 'perfume', params: { tienda, perfume: perfume.id } }" class="action-link">
-              {{ perfume.marca }} {{ perfume.nombre }}
+              {{ perfumeName(perfume.marca, perfume.nombre) }}
             </RouterLink>
           </h3>
           <p class="recommendation__reason">{{ perfume.razon }}</p>
