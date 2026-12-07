@@ -43,7 +43,7 @@ describe('back from the gateway without paying', () => {
 
     expect(plain(wrapper.get('.unfinished-payment').text())).toContain('El pago no se completó.')
     expect(wrapper.find('.unfinished-payment a').exists()).toBe(false)
-    expect(plain(wrapper.get('.pay-order > button').text())).toBe('Pagar ₡72 000')
+    expect(plain(wrapper.get('.pay-order > button').text())).toBe('Pagar ₡72 000 con tarjeta')
   })
 
   it('says that a declined payment charged nothing and forgets it', async () => {

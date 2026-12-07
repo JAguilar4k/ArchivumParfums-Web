@@ -668,7 +668,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Create a charge using only the amounts saved by the server */
+        /** Create a charge with the chosen gateway or the store default, using the amount saved by the server */
         post: operations["payments.store"];
         delete?: never;
         options?: never;
@@ -1596,6 +1596,8 @@ export interface components {
             logo_url: string | null;
             lugar_cita: string | null;
             zona_horaria: string;
+            /** @enum {string} */
+            pasarela_por_defecto: "onvo" | "paypal";
         };
         /** PublicPackPlan */
         PublicPackPlan: {
@@ -1848,6 +1850,8 @@ export interface components {
         StorePackPurchase: {
             /** @enum {string} */
             medio?: "tarjeta" | "sinpe_movil";
+            /** @enum {string} */
+            pasarela?: "onvo" | "paypal";
         };
         /** StorePanelAppointment */
         StorePanelAppointment: {
@@ -1869,6 +1873,8 @@ export interface components {
         StorePayment: {
             /** @enum {string} */
             medio?: "tarjeta" | "sinpe_movil";
+            /** @enum {string} */
+            pasarela?: "onvo" | "paypal";
         };
         /** StorePerfume */
         StorePerfume: {
@@ -4639,7 +4645,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Llave de 1 a 100 caracteres que el cliente elige para cada intento de compra. Repetir la compra con la misma llave responde 200 con el mismo paquete y su pago, sin un segundo cobro; la misma llave para otra oferta responde 409. Sin ella, cada solicitud es una compra nueva; vacía o más larga responde 400. */
+                /** @description Llave de 1 a 100 caracteres que el cliente elige para cada intento de compra. Repetir la compra con la misma llave devuelve el mismo paquete y permite cambiar la pasarela o el medio de un pago pendiente. La misma llave para otra oferta responde 409. Sin ella, cada solicitud es una compra nueva; vacía o más larga responde 400. */
                 "Idempotency-Key"?: string;
             };
             path: {
@@ -4654,7 +4660,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Se repitió la compra con la misma llave: se devuelve el mismo paquete y su pago. */
+            /** @description Se devuelve el mismo paquete y el intento de pago vigente. */
             200: {
                 headers: {
                     [name: string]: unknown;

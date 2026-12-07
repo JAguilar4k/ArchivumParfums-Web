@@ -68,13 +68,39 @@ watch(
     <p class="results-summary status-message" role="status">{{ notice }}</p>
     <UnfinishedPaymentNotice :order-id="orderId" :order="order" />
     <template v-if="!detail.loading.value && !detail.problem.value && order">
-      <OrderSummary :order="order" />
+      <div class="order-view__details">
+        <OrderSummary :order="order" />
+        <aside v-if="canPay(order)" class="card order-view__payment" aria-labelledby="order-payment-title">
+          <h2 id="order-payment-title">Pago</h2>
+          <PayButton :key="order.id" :order="order" />
+          <CancelOrderButton v-if="canCancel(order)" :order="order" @cancelled="cancelled" />
+        </aside>
+      </div>
       <p v-if="order.estado === 'confirmado' && order.por_cobrar_ahora === 0" class="order-view__free">
         No hay nada que cobrar ahora: el pedido quedó confirmado.
       </p>
-      <PayButton v-if="canPay(order)" :order="order" />
-      <CancelOrderButton v-if="canCancel(order)" :order="order" @cancelled="cancelled" />
+      <CancelOrderButton v-if="!canPay(order) && canCancel(order)" :order="order" @cancelled="cancelled" />
       <RouterLink :to="{ name: 'orders' }" class="action-link">Ver todos mis pedidos</RouterLink>
     </template>
   </div>
 </template>
+
+<style scoped>
+.order-view__details {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.order-view__payment {
+  gap: 1rem;
+  min-width: 0;
+}
+
+@media (min-width: 60rem) {
+  .order-view__details:has(.order-view__payment) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 26rem);
+    align-items: start;
+    gap: 2rem;
+  }
+}
+</style>
