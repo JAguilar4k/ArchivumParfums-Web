@@ -43,11 +43,11 @@ export function formFromQuery(query: LocationQuery): FilterForm {
 }
 
 /** The URL query of a search: only the filled filters, and always the first page. */
-export function queryFromForm(form: FilterForm): LocationQueryRaw {
+export function queryFromForm(form: FilterForm, trimNote = false): LocationQueryRaw {
   const query: LocationQueryRaw = {}
 
   for (const [name, value] of Object.entries(form)) {
-    const text = String(value).trim()
+    const text = name === 'nota' && !trimNote ? form.nota : String(value).trim()
 
     if (text) {
       query[name] = text

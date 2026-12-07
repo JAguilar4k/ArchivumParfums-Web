@@ -329,6 +329,12 @@ export async function mockApi(page: Page, options: Options = {}) {
       return json(route, { data: profile })
     }
 
+    if (parts[2] === 'notas' && parts.length === 3 && method === 'GET') {
+      const catalog = parts[1] === storeSlug ? storePerfumes : []
+      const notes = [...new Set(catalog.flatMap((perfume) => Object.values(perfume.notas).flat()))]
+      return json(route, { data: notes.sort((a, b) => a.localeCompare(b, 'es')) })
+    }
+
     if (parts[2] === 'perfumes' && method === 'GET') {
       if (options.refreshDelayMs && previouslyServed.has(url.href)) {
         await delay(options.refreshDelayMs)

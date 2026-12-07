@@ -58,9 +58,17 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await page.goto(`${showcasePath}?precio_maximo=300000`)
       await expect(page.getByRole('main').getByRole('link', { name: /Oud Nocturno/ })).toBeVisible()
       await audit(page, 'Vitrina y fichas de filtros')
-      await openFilter(page)
+      const filters = await openFilter(page)
       await capture(page, info, `vitrina-filtrar-${colorScheme}-${width}`)
       await audit(page, 'Vitrina con Filtrar abierto')
+      const notes = filters.getByRole('group', { name: 'Nota', exact: true })
+      const disclosure = notes.getByRole('button', { name: /Todas las notas/ })
+      await expect(disclosure).toBeEnabled()
+      await disclosure.press('Enter')
+      await expect(disclosure).toHaveAttribute('aria-expanded', 'true')
+      await page.keyboard.press('Tab')
+      await expect(notes.getByRole('radio', { name: 'Todas las notas' })).toBeFocused()
+      await audit(page, 'Vitrina con el índice de notas abierto')
 
       await page.goto(perfumePath())
       await expect(page.getByRole('heading', { level: 1, name: featuredPerfume.nombre })).toBeVisible()
@@ -154,7 +162,14 @@ test('does not overflow horizontally at 320 px in pages or drawers', async ({ pa
     await page.goto(path)
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
     if (path === '/') await expect(page.getByRole('main').getByRole('link', { name: /Sal Marina/ })).toBeVisible()
-    if (path === showcasePath) await openFilter(page)
+    if (path === showcasePath) {
+      const filters = await openFilter(page)
+      const notes = filters.getByRole('group', { name: 'Nota', exact: true })
+      await notes.getByRole('button', { name: /Todas las notas/ }).click()
+      const option = await notes.getByRole('radio', { name: 'Oud', exact: true }).boundingBox()
+      expect(option?.width).toBeGreaterThanOrEqual(44)
+      expect(option?.height).toBeGreaterThanOrEqual(44)
+    }
     if (path === perfumePath()) await addBottle(page)
 
     const overflows = await page.evaluate(() => {

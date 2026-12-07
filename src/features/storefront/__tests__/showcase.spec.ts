@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 
-import { fakeApi, json, problem } from '@/api/__tests__/fakeApi'
+import { fakeApi, json, pendingResponse, problem } from '@/api/__tests__/fakeApi'
 import { open, page, plain, profile, showcasePerfume, STORE } from './fixtures'
 
 afterEach(() => {
@@ -13,6 +13,8 @@ afterEach(() => {
 const oud = showcasePerfume('p-1', 'Oud Nocturno', [[50, 85000], [100, 125000]])
 const showcasePath = `/tiendas/${STORE}/vitrina`
 const openFilters = '.showcase__filter-button'
+const notesPath = `/tiendas/${STORE}/notas`
+const noteDisclosure = '.note-filter__disclosure'
 
 describe('showcase', () => {
   it('opens the store of VITE_DEFAULT_BUSINESS_SLUG at the root', async () => {
@@ -114,17 +116,97 @@ describe('showcase', () => {
     const { requests } = fakeApi({
       [`GET /tiendas/${STORE}`]: () => json(200, { data: profile }),
       [`GET /tiendas/${STORE}/perfumes`]: () => json(200, page([oud])),
+      [`GET ${notesPath}`]: () => json(200, { data: ['oud'] }),
     })
 
     const { wrapper, router } = await open(`/tiendas/${STORE}?nota=vainilla&momento=noche&precio_maximo=90000`)
     await wrapper.get(openFilters).trigger('click')
+    await flushPromises()
 
     expect(router.currentRoute.value.path).toBe(showcasePath)
     const sent = new URL(requests.find((request) => request.url.includes('nota=vainilla'))?.url ?? '')
     expect(Object.fromEntries(sent.searchParams)).toEqual({ por_pagina: '12', nota: 'vainilla', momento: 'noche', precio_maximo: '90000' })
-    expect((wrapper.get('#nota').element as HTMLInputElement).value).toBe('vainilla')
+    expect(wrapper.get(noteDisclosure).text()).toContain('Vainilla')
+    expect(wrapper.get(noteDisclosure).text()).toContain('1 nota')
+    await wrapper.get(noteDisclosure).trigger('click')
+    expect(wrapper.get<HTMLInputElement>('input[name="nota"][value="vainilla"]').element.checked).toBe(true)
     expect(wrapper.get<HTMLInputElement>('input[name="momento"][value="noche"]').element.checked).toBe(true)
     expect((wrapper.get('#precio_maximo').element as HTMLInputElement).value).toBe('90000')
+  })
+
+  it('loads notes on opening, groups the accented initials, and reuses the list on reopening', async () => {
+    const notes = pendingResponse()
+    const { requests } = fakeApi({
+      [`GET /tiendas/${STORE}`]: () => json(200, { data: profile }),
+      [`GET /tiendas/${STORE}/perfumes`]: () => json(200, page([oud])),
+      [`GET ${notesPath}`]: () => notes.promise,
+    })
+    const { wrapper } = await open(showcasePath)
+    const noteRequests = () => requests.filter((request) => new URL(request.url).pathname.endsWith(notesPath))
+    expect(noteRequests()).toHaveLength(0)
+
+    await wrapper.get(openFilters).trigger('click')
+    expect(wrapper.get('.note-filter [role="status"]').text()).toBe('Cargando notas…')
+    expect(noteRequests()).toHaveLength(1)
+    expect(noteRequests()[0]?.credentials).toBe('omit')
+
+    notes.respond(json(200, { data: ['vetiver', 'Ámbar', 'almizcle', 'azahar', 'Bergamota'] }))
+    await flushPromises()
+    expect(wrapper.get(noteDisclosure).text()).toContain('5 notas')
+    expect(wrapper.get(noteDisclosure).attributes('aria-expanded')).toBe('false')
+    await wrapper.get(noteDisclosure).trigger('click')
+    expect(wrapper.findAll('.note-filter__letter').map((letter) => letter.text())).toEqual(['A', 'B', 'V'])
+    expect(wrapper.findAll('.note-filter__row')[0]?.findAll('label').map((label) => label.text()))
+      .toEqual(['Almizcle', 'Ámbar', 'Azahar'])
+
+    await wrapper.get('#showcase-filter-drawer').trigger('cancel')
+    await wrapper.get(openFilters).trigger('click')
+    expect(wrapper.get(noteDisclosure).text()).toContain('5 notas')
+    expect(noteRequests()).toHaveLength(1)
+  })
+
+  it('applies the exact note immediately and clears it with the all-notes option', async () => {
+    const { requests } = fakeApi({
+      [`GET /tiendas/${STORE}`]: () => json(200, { data: profile }),
+      [`GET /tiendas/${STORE}/perfumes`]: () => json(200, page([oud])),
+      [`GET ${notesPath}`]: () => json(200, { data: ['  ámbar gris '] }),
+    })
+    const { wrapper, router } = await open(`${showcasePath}?pagina=3`)
+    await wrapper.get(openFilters).trigger('click')
+    await flushPromises()
+    await wrapper.get(noteDisclosure).trigger('click')
+
+    const note = wrapper.get('input[name="nota"][value="  ámbar gris "]')
+    await note.setValue()
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({ nota: '  ámbar gris ' })
+    expect(new URL(requests[requests.length - 1]?.url ?? '').searchParams.get('nota')).toBe('  ámbar gris ')
+    expect(wrapper.get(noteDisclosure).text()).toContain('Ámbar gris')
+    expect(note.element.parentElement?.textContent).toContain('◆')
+
+    await wrapper.get('input[name="nota"][value=""]').setValue()
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({})
+  })
+
+  it.each([404, 500])('keeps the editable text filter when the notes request returns %i', async (status) => {
+    fakeApi({
+      [`GET /tiendas/${STORE}`]: () => json(200, { data: profile }),
+      [`GET /tiendas/${STORE}/perfumes`]: () => json(200, page([oud])),
+      [`GET ${notesPath}`]: () => json(status, {}),
+    })
+    const { wrapper, router } = await open(`${showcasePath}?nota=oud`)
+    await wrapper.get(openFilters).trigger('click')
+    await flushPromises()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+
+    expect(wrapper.find(noteDisclosure).exists()).toBe(false)
+    const input = wrapper.get<HTMLInputElement>('#nota')
+    expect(input.element.value).toBe('oud')
+    await input.setValue('  vainilla ')
+    await vi.advanceTimersByTimeAsync(300)
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({ nota: 'vainilla' })
   })
 
   it('debounces writing and applies radio changes immediately, sharing combined filters in the URL', async () => {
@@ -166,12 +248,11 @@ describe('showcase', () => {
     await wrapper.get(openFilters).trigger('click')
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
 
-    await wrapper.get('#nota').setValue('vainilla')
     await wrapper.get('#precio_maximo').setValue('150000')
     await vi.advanceTimersByTimeAsync(300)
     await flushPromises()
 
-    expect(router.currentRoute.value.query).toEqual({ nota: 'vainilla', precio_maximo: '150000' })
+    expect(router.currentRoute.value.query).toEqual({ precio_maximo: '150000' })
     expect(requests[requests.length - 1]?.url).toContain('precio_maximo=150000')
   })
 
@@ -258,6 +339,30 @@ describe('showcase', () => {
 
     expect(wrapper.get('#error-precio_maximo').text()).toBe('El precio máximo debe ser al menos 0.')
     expect(wrapper.get('#precio_maximo').attributes('aria-invalid')).toBe('true')
+  })
+
+  it('shows the note validation error and focuses the disclosure even while the notes are loading', async () => {
+    const notes = pendingResponse()
+    fakeApi({
+      [`GET /tiendas/${STORE}`]: () => json(200, { data: profile }),
+      [`GET ${notesPath}`]: () => notes.promise,
+      [`GET /tiendas/${STORE}/perfumes`]: () =>
+        problem(422, 'datos-invalidos', 'Los datos enviados no son válidos.', {
+          errores: { nota: ['Revisa la nota.'] },
+        }),
+    })
+
+    const { wrapper } = await open(`${showcasePath}?nota=inválida`)
+    const disclosure = wrapper.get(noteDisclosure)
+    expect(disclosure.attributes('aria-describedby')).toContain('error-nota')
+    expect(wrapper.get('#error-nota').text()).toBe('Revisa la nota.')
+    expect(document.activeElement).toBe(disclosure.element)
+
+    notes.respond(json(404, {}))
+    await flushPromises()
+    expect(wrapper.get('#nota').attributes('aria-invalid')).toBe('true')
+    expect(wrapper.get('#error-nota').text()).toBe('Revisa la nota.')
+    expect(document.activeElement).toBe(wrapper.get('#nota').element)
   })
 
   it('shows "No encontrado" for a store that does not exist', async () => {
