@@ -91,7 +91,7 @@ describe('the agenda of the staff', () => {
     expect(wrapper.get('.results-summary').text()).toBe('miércoles, 9 de diciembre de 2026: 1 cita.')
 
     const row = wrapper.get('tbody tr').text()
-    for (const text of ['Ana Cliente', 'Prueba de olores', 'Llevar: Maison Noctis Oud Nocturno', 'Leo Colaborador', 'Confirmada']) {
+    for (const text of ['Ana Cliente', 'Prueba de olores', 'Llevar: Maison Noctis Oud Nocturno', 'Atiende: Leo Colaborador', 'Confirmada']) {
       expect(row).toContain(text)
     }
     // The hour of the store, whatever the clock of the browser says.

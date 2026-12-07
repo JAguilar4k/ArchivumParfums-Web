@@ -4,7 +4,7 @@ import { RouterLink, useRoute, useRouter, type LocationQueryRaw } from 'vue-rout
 
 import { api } from '@/api/client'
 import { callApi, type ApiProblem } from '@/api/problem'
-import { calendarDayOf, formatCalendarDay, formatHours, todayIn } from '@/features/appointments/time'
+import { calendarDayOf, formatCalendarDay, formatHour, todayIn } from '@/features/appointments/time'
 import ConfirmAction from '@/features/panel/ConfirmAction.vue'
 import { textFromQuery } from '@/features/panel/query'
 import { addDays } from '@/features/panel/settings/storeTime'
@@ -244,21 +244,20 @@ onBeforeUnmount(() => {
                 <th scope="col">Hora</th>
                 <th scope="col">Cliente</th>
                 <th scope="col">Servicio y perfumes</th>
-                <th v-if="isOwner" scope="col">Quién atiende</th>
                 <th scope="col">Estado</th>
                 <th scope="col"><span class="visually-hidden">Asistencia</span></th>
               </tr>
             </thead>
             <tbody>
               <tr v-for="appointment in item.appointments" :key="appointment.id">
-                <td>{{ formatHours(appointment.inicia_en, appointment.termina_en) }}</td>
+                <td class="agenda__hour">{{ formatHour(appointment.inicia_en) }} <small>a {{ formatHour(appointment.termina_en) }}</small></td>
                 <td :id="`cita-${appointment.id}`">{{ appointment.cliente.nombre }}</td>
                 <td>
                   {{ appointment.servicio.nombre }}
                   <small v-if="perfumesOf(appointment).length">Llevar: {{ perfumesOf(appointment).map((perfume) => perfume.name).join(', ') }}</small>
                   <small v-else>Sin perfumes elegidos</small>
+                  <small v-if="isOwner">Atiende: {{ appointment.persona.nombre }}</small>
                 </td>
-                <td v-if="isOwner">{{ appointment.persona.nombre }}</td>
                 <td><span class="panel-state" :class="statusClass(appointment.estado)">{{ staffStatusLabel(appointment.estado) }}</span></td>
                 <td>
                   <div v-if="appointment.estado === 'confirmada'" class="panel-table__actions">
@@ -292,6 +291,14 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.agenda .panel-pages {
+  margin-block-end: 1.25rem;
+}
+
+.agenda__hour {
+  white-space: nowrap;
+}
+
 .agenda__day::first-letter {
   text-transform: uppercase;
 }
