@@ -28,6 +28,7 @@ const groups = [
     label: 'Catálogo',
     links: [
       { name: 'panel-perfumes', label: 'Perfumes', under: ['panel-perfume', 'panel-perfume-new'] },
+      { name: 'panel-catalog-imports', label: 'Importar catálogo', under: ['panel-catalog-import'] },
       { name: 'panel-bottles', label: 'Botellas para decants', under: ['panel-bottle'] },
       { name: 'panel-packs', label: 'Paquetes de decants', under: [] },
     ],

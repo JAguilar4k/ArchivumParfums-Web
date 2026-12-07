@@ -377,6 +377,7 @@ El registro de asistencia y revisiones previo a la separación está en el READM
 
 | Parte | Asistente | Qué generó la IA | Qué verificó el equipo |
 |---|---|---|---|
+| Importar el catálogo de un proveedor ([#18](https://github.com/JAguilar4k/ArchivumParfums-Web/issues/18)) | Claude Code | Las vistas «Importar catálogo» y «Vista previa de la importación» del panel: la hoja revisada antes de enviarla, las columnas con los encabezados del CSV, los errores de cada fila y la confirmación con lo que cambió. | Lint, tipos, 326 pruebas de Vitest y build en local; CI del pull request. Pendiente de la revisión de otra persona del equipo. |
 | Mis avisos y mis datos ([#19](https://github.com/JAguilar4k/ArchivumParfums-Web/issues/19)) | Claude Code | El listado de avisos, la descarga y la corrección de los datos, la eliminación de la cuenta y sus pruebas con la API simulada. | Revisión del equipo pendiente. |
 | Compra y canje de paquetes de decants (Web #14) | Codex | Oferta pública, compra con llave de idempotencia, confirmación del pago, Mis paquetes, canje en el carrito y pruebas con API simulada. | Revisión del equipo pendiente. |
 | Elección del método de pago del pedido (#9) | Codex | Selector de tarjeta, SINPE Móvil y PayPal, preselección según la tienda y pruebas de Vitest y Playwright con axe. | Revisión del equipo pendiente. |

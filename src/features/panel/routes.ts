@@ -44,6 +44,18 @@ export const panelRoutes: RouteRecordRaw[] = [
         meta: { title: 'Perfume de la tienda' },
       },
       {
+        path: 'importaciones',
+        name: 'panel-catalog-imports',
+        component: () => import('./catalog-imports/PanelCatalogImportsView.vue'),
+        meta: { title: 'Importar catálogo' },
+      },
+      {
+        path: 'importaciones/:importacion',
+        name: 'panel-catalog-import',
+        component: () => import('./catalog-imports/PanelCatalogImportView.vue'),
+        meta: { title: 'Vista previa de la importación' },
+      },
+      {
         path: 'botellas',
         name: 'panel-bottles',
         component: () => import('./bottles/PanelBottlesView.vue'),
