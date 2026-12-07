@@ -193,6 +193,11 @@ describe('the perfumes of the panel', () => {
     const { wrapper, router } = await open('/panel/perfumes/nuevo', 'dueno')
 
     expect(wrapper.get('h1').text()).toBe('Agregar un perfume')
+    // The hint of the notes sits in their own group, not below the description.
+    const notes = wrapper.get('#pista-perfume-notas').element.closest('fieldset')
+    expect(notes?.querySelector('legend')?.textContent).toBe('Notas')
+    expect(['#perfume-salida', '#perfume-corazon', '#perfume-fondo'].every((id) => notes?.querySelector(id))).toBe(true)
+    expect(wrapper.get('#perfume-corazon').attributes('aria-describedby')).toContain('pista-perfume-notas')
     await wrapper.get('#perfume-marca').setValue('Maison Noctis')
     await wrapper.get('#perfume-nombre').setValue('Sal Marina')
     await wrapper.get('#perfume-familia').setValue('Acuática')
