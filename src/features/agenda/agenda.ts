@@ -78,3 +78,23 @@ export function appointmentOfEvent(payload: unknown): AgendaAppointment | null {
     ? (cita as AgendaAppointment)
     : null
 }
+
+/** The half hour an appointment starts in, `09:30`, on the clock of the store that the API writes. */
+function halfHourOf(instant: string): string {
+  return `${instant.slice(11, 13)}:${Number(instant.slice(14, 16)) < 30 ? '00' : '30'}`
+}
+
+/** The half hours of a day, from its first appointment to the one that starts last. */
+export function halfHoursOf(appointments: Pick<AgendaAppointment, 'inicia_en'>[]): string[] {
+  const starts = appointments.map((item) => halfHourOf(item.inicia_en)).sort()
+  const first = starts[0] ?? ''
+  const last = starts[starts.length - 1] ?? ''
+
+  return Array.from({ length: 48 }, (_, index) => `${String(Math.floor(index / 2)).padStart(2, '0')}:${index % 2 ? '30' : '00'}`)
+    .filter((hour) => hour >= first && hour <= last)
+}
+
+/** The appointments of a person that start in a half hour. */
+export function appointmentsAt(appointments: AgendaAppointment[], hour: string, person: string): AgendaAppointment[] {
+  return appointments.filter((item) => item.persona.id === person && halfHourOf(item.inicia_en) === hour)
+}

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeApi, json, pendingResponse, problem } from '@/api/__tests__/fakeApi'
 import { cleanUp, open, profile } from '@/features/storefront/__tests__/fixtures'
 import type { RealtimeConnection } from '@/shared/realtime/echo'
-import { isDay, mondayOf, type AgendaAppointment } from '../agenda'
+import { appointmentsAt, halfHoursOf, isDay, mondayOf, type AgendaAppointment } from '../agenda'
 import { useAgendaStore } from '../store'
 
 const { connect } = vi.hoisted(() => ({ connect: vi.fn() }))
@@ -76,6 +76,17 @@ describe('the days of the agenda', () => {
   })
 })
 
+describe('the hours of a day', () => {
+  it('goes by half hours from the first appointment to the last one', () => {
+    const day = (hour: string) => citaOf({ id: hour, inicia_en: `2026-12-09T${hour}:00-06:00` })
+    const appointments = [day('11:15'), day('09:45'), citaOf({ id: 'otra', persona: { id: OTHER_ID, nombre: 'Otra' }, inicia_en: '2026-12-09T09:30:00-06:00' })]
+
+    expect(halfHoursOf(appointments)).toEqual(['09:30', '10:00', '10:30', '11:00'])
+    expect(halfHoursOf([])).toEqual([])
+    expect(appointmentsAt(appointments, '09:30', MEMBER_ID).map((item) => item.id)).toEqual(['09:45'])
+  })
+})
+
 describe('the agenda of the staff', () => {
   afterEach(() => {
     cleanUp()
@@ -90,8 +101,10 @@ describe('the agenda of the staff', () => {
     expect(wrapper.get('nav[aria-label="Secciones del panel"] [aria-current="page"]').text()).toBe('Agenda')
     expect(wrapper.get('.results-summary').text()).toBe('miércoles, 9 de diciembre de 2026: 1 cita.')
 
-    const row = wrapper.get('tbody tr').text()
-    for (const text of ['Ana Cliente', 'Prueba de olores', 'Llevar: Maison Noctis Oud Nocturno', 'Atiende: Leo Colaborador', 'Confirmada']) {
+    expect(wrapper.findAll('thead th').map((title) => title.text())).toEqual(['Hora', 'Leo Colaborador'])
+    expect(wrapper.get('tbody th').text()).toBe('09:00')
+    const row = wrapper.get('.agenda-card').text()
+    for (const text of ['Ana Cliente', 'Prueba de olores', 'Llevar: Maison Noctis Oud Nocturno', 'Confirmada']) {
       expect(row).toContain(text)
     }
     // The hour of the store, whatever the clock of the browser says.
@@ -113,7 +126,7 @@ describe('the agenda of the staff', () => {
     const { wrapper } = await openAgenda('?vista=semana&fecha=2026-12-09')
 
     expect(wrapper.findAll('h2').filter((title) => title.classes('agenda__day'))).toHaveLength(7)
-    expect(wrapper.findAll('tbody tr')).toHaveLength(2)
+    expect(wrapper.findAll('.agenda-card')).toHaveLength(2)
 
     await wrapper.findAll('.panel-pages a').find((link) => link.text() === 'Semana siguiente')!.trigger('click')
     await flushPromises()
@@ -139,7 +152,7 @@ describe('the agenda of the staff', () => {
 
     expect(wrapper.find('#agenda-persona').exists()).toBe(false)
     expect(wrapper.findAll('nav[aria-label="Secciones del panel"] a').map((link) => link.text())).toEqual(['Agenda'])
-    expect(wrapper.get('tbody tr').text()).not.toContain('Leo Colaborador')
+    expect(wrapper.get('.agenda-card').text()).not.toContain('Leo Colaborador')
     expect(requests.some((request) => request.url.endsWith('/panel/personal'))).toBe(false)
     expect(agendaRequests(requests)[0]?.searchParams.has('persona')).toBe(false)
   })
@@ -162,10 +175,10 @@ describe('the agenda of the staff', () => {
     await press(wrapper, 'Sí, fue atendida')
 
     expect(await requests.find((request) => request.method === 'POST')?.json()).toEqual({ asistio: true })
-    expect(wrapper.get('tbody tr .panel-state').text()).toBe('Atendida')
+    expect(wrapper.get('.agenda-card .panel-state').text()).toBe('Atendida')
     expect(wrapper.get('.status-message').text()).toBe('La cita de Ana Cliente quedó como «Atendida».')
     expect(document.activeElement).toBe(wrapper.get('h1').element)
-    expect(wrapper.findAll('tbody button')).toHaveLength(0)
+    expect(wrapper.findAll('.agenda-card button')).toHaveLength(0)
   })
 
   it('explains an appointment that can no longer be marked and brings its state up to date', async () => {
@@ -182,7 +195,7 @@ describe('the agenda of the staff', () => {
     await press(wrapper, 'No asistió')
     await press(wrapper, 'Sí, no asistió')
 
-    expect(wrapper.get('tbody tr .panel-state').text()).toBe('Cancelada')
+    expect(wrapper.get('.agenda-card .panel-state').text()).toBe('Cancelada')
     expect(wrapper.get('.problem-notice').text()).toContain('Solo se marca la asistencia de una cita confirmada.')
   })
 
@@ -248,13 +261,13 @@ describe('the live agenda', () => {
 
     await receive('creada', citaOf())
     await receive('creada', citaOf())
-    expect(wrapper.findAll('tbody tr')).toHaveLength(1)
+    expect(wrapper.findAll('.agenda-card')).toHaveLength(1)
 
     await receive('cancelada', citaOf({ estado: 'cancelada' }))
-    expect(wrapper.get('tbody tr .panel-state').text()).toBe('Cancelada')
+    expect(wrapper.get('.agenda-card .panel-state').text()).toBe('Cancelada')
 
     await receive('reprogramada', citaOf({ inicia_en: '2026-12-10T09:00:00-06:00', termina_en: '2026-12-10T09:45:00-06:00' }))
-    expect(wrapper.findAll('tbody tr')).toHaveLength(0)
+    expect(wrapper.findAll('.agenda-card')).toHaveLength(0)
     expect(agendaRequests(requests)).toHaveLength(1)
   })
 
@@ -267,7 +280,7 @@ describe('the live agenda', () => {
     await receive('creada', { id: CITA })
     await receive('creada', null)
 
-    expect(wrapper.findAll('tbody tr')).toHaveLength(0)
+    expect(wrapper.findAll('.agenda-card')).toHaveLength(0)
   })
 
   it('stays offline until the agenda refresh succeeds, with a retry after failure', async () => {
@@ -303,7 +316,7 @@ describe('the live agenda', () => {
     await flushPromises()
 
     expect(wrapper.get('.status-message').text()).not.toContain('Sin conexión')
-    expect(wrapper.findAll('tbody tr')).toHaveLength(1)
+    expect(wrapper.findAll('.agenda-card')).toHaveLength(1)
     expect(agendaRequests(requests)).toHaveLength(3)
     expect(document.activeElement).toBe(wrapper.get('h1').element)
   })

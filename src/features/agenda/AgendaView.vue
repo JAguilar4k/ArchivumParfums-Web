@@ -4,7 +4,7 @@ import { RouterLink, useRoute, useRouter, type LocationQueryRaw } from 'vue-rout
 
 import { api } from '@/api/client'
 import { callApi, type ApiProblem } from '@/api/problem'
-import { calendarDayOf, formatCalendarDay, formatHour, todayIn } from '@/features/appointments/time'
+import { calendarDayOf, formatCalendarDay, todayIn } from '@/features/appointments/time'
 import ConfirmAction from '@/features/panel/ConfirmAction.vue'
 import { textFromQuery } from '@/features/panel/query'
 import { addDays } from '@/features/panel/settings/storeTime'
@@ -18,14 +18,15 @@ import { useApiData } from '@/shared/useApiData'
 import {
   AGENDA_EVENT,
   appointmentOfEvent,
+  appointmentsAt,
   daysOf,
+  halfHoursOf,
   isDay,
   mondayOf,
-  perfumesOf,
   staffStatusLabel,
-  statusClass,
   type AgendaAppointment,
 } from './agenda'
+import AgendaCard from './AgendaCard.vue'
 import { useAgendaStore } from './store'
 
 /**
@@ -85,6 +86,19 @@ const summary = computed(() => {
   const count = agenda.appointments.length
 
   return `${period.value}: ${count === 0 ? 'sin citas' : count === 1 ? '1 cita' : `${count} citas`}.`
+})
+/** The columns of a day: who attends appointments, and anyone else with an appointment that day. */
+const people = computed(() => {
+  const columns = new Map<string, { id: string; nombre: string }>()
+
+  for (const member of members.data.value?.data ?? []) {
+    if (member.atiende_citas && member.activo && (!person.value || member.id === person.value)) columns.set(member.id, member)
+  }
+  for (const { persona } of agenda.appointments) {
+    if (!columns.has(persona.id)) columns.set(persona.id, persona)
+  }
+
+  return [...columns.values()]
 })
 const step = computed(() => (week.value ? 7 : 1))
 
@@ -215,6 +229,7 @@ onBeforeUnmount(() => {
           tienda.
         </p>
       </div>
+      <RouterLink v-if="isOwner" class="button button--secondary" :to="{ name: 'panel-blocks' }">Bloquear un horario</RouterLink>
     </div>
 
     <nav aria-label="Vista de la agenda">
@@ -273,50 +288,65 @@ onBeforeUnmount(() => {
       <section v-for="item in days" :key="item.date" class="panel-section" :aria-labelledby="`agenda-${item.date}`">
         <h2 :id="`agenda-${item.date}`" class="agenda__day">{{ item.name }}<template v-if="item.date === today"> (hoy)</template></h2>
         <p v-if="item.appointments.length === 0">Sin citas.</p>
+        <div v-else-if="week" class="agenda__list">
+          <AgendaCard v-for="appointment in item.appointments" :key="appointment.id" :appointment="appointment" :show-person="isOwner">
+            <div v-if="appointment.estado === 'confirmada'" class="agenda__actions">
+              <ConfirmAction
+                label="Atendida"
+                :question="`¿Marcar la cita de ${appointment.cliente.nombre} como atendida? No se puede cambiar después.`"
+                confirm-label="Sí, fue atendida"
+                :described-by="`cita-${appointment.id}`"
+                :run="attendance(appointment, true)"
+                secondary
+                @done="marked(appointment, $event.data.estado)"
+              />
+              <ConfirmAction
+                label="No asistió"
+                :question="`¿Marcar que ${appointment.cliente.nombre} no asistió? No se puede cambiar después.`"
+                confirm-label="Sí, no asistió"
+                :described-by="`cita-${appointment.id}`"
+                :run="attendance(appointment, false)"
+                secondary
+                @done="marked(appointment, $event.data.estado)"
+              />
+            </div>
+          </AgendaCard>
+        </div>
         <div v-else class="panel-table" role="region" :aria-label="`Citas del ${item.name}`" tabindex="0">
-          <table>
-            <caption class="visually-hidden">Citas del {{ item.name }}</caption>
+          <table class="agenda__grid" :style="{ minWidth: `${5 + people.length * 15}rem` }">
+            <caption class="visually-hidden">Citas del {{ item.name }}, por hora y persona</caption>
             <thead>
               <tr>
-                <th scope="col">Hora</th>
-                <th scope="col">Cliente</th>
-                <th scope="col">Servicio y perfumes</th>
-                <th scope="col">Estado</th>
-                <th scope="col"><span class="visually-hidden">Asistencia</span></th>
+                <th scope="col" class="agenda__hour">Hora</th>
+                <th v-for="column in people" :key="column.id" scope="col">{{ column.nombre }}</th>
               </tr>
             </thead>
             <tbody>
-              <tr v-for="appointment in item.appointments" :key="appointment.id">
-                <td class="agenda__hour">{{ formatHour(appointment.inicia_en) }} <small>a {{ formatHour(appointment.termina_en) }}</small></td>
-                <td :id="`cita-${appointment.id}`">{{ appointment.cliente.nombre }}</td>
-                <td>
-                  {{ appointment.servicio.nombre }}
-                  <small v-if="perfumesOf(appointment).length">Llevar: {{ perfumesOf(appointment).map((perfume) => perfume.name).join(', ') }}</small>
-                  <small v-else>Sin perfumes elegidos</small>
-                  <small v-if="isOwner">Atiende: {{ appointment.persona.nombre }}</small>
-                </td>
-                <td><span class="panel-state" :class="statusClass(appointment.estado)">{{ staffStatusLabel(appointment.estado) }}</span></td>
-                <td>
-                  <div v-if="appointment.estado === 'confirmada'" class="panel-table__actions">
-                    <ConfirmAction
-                      label="Atendida"
-                      :question="`¿Marcar la cita de ${appointment.cliente.nombre} como atendida? No se puede cambiar después.`"
-                      confirm-label="Sí, fue atendida"
-                      :described-by="`cita-${appointment.id}`"
-                      :run="attendance(appointment, true)"
-                      secondary
-                      @done="marked(appointment, $event.data.estado)"
-                    />
-                    <ConfirmAction
-                      label="No asistió"
-                      :question="`¿Marcar que ${appointment.cliente.nombre} no asistió? No se puede cambiar después.`"
-                      confirm-label="Sí, no asistió"
-                      :described-by="`cita-${appointment.id}`"
-                      :run="attendance(appointment, false)"
-                      secondary
-                      @done="marked(appointment, $event.data.estado)"
-                    />
-                  </div>
+              <tr v-for="hour in halfHoursOf(item.appointments)" :key="hour">
+                <th scope="row" class="agenda__hour">{{ hour }}</th>
+                <td v-for="column in people" :key="column.id">
+                  <AgendaCard v-for="appointment in appointmentsAt(item.appointments, hour, column.id)" :key="appointment.id" :appointment="appointment" :show-person="false">
+                    <div v-if="appointment.estado === 'confirmada'" class="agenda__actions">
+                      <ConfirmAction
+                        label="Atendida"
+                        :question="`¿Marcar la cita de ${appointment.cliente.nombre} como atendida? No se puede cambiar después.`"
+                        confirm-label="Sí, fue atendida"
+                        :described-by="`cita-${appointment.id}`"
+                        :run="attendance(appointment, true)"
+                        secondary
+                        @done="marked(appointment, $event.data.estado)"
+                      />
+                      <ConfirmAction
+                        label="No asistió"
+                        :question="`¿Marcar que ${appointment.cliente.nombre} no asistió? No se puede cambiar después.`"
+                        confirm-label="Sí, no asistió"
+                        :described-by="`cita-${appointment.id}`"
+                        :run="attendance(appointment, false)"
+                        secondary
+                        @done="marked(appointment, $event.data.estado)"
+                      />
+                    </div>
+                  </AgendaCard>
                 </td>
               </tr>
             </tbody>
@@ -332,14 +362,54 @@ onBeforeUnmount(() => {
   margin-block-end: 1.25rem;
 }
 
-.agenda__hour {
-  white-space: nowrap;
+.agenda__list {
+  display: grid;
+  gap: 0.75rem;
 }
 
-.agenda .panel-table tbody tr > :first-child {
-  border-inline-start: 3px solid var(--color-accent);
-  background: var(--color-surface-alt);
+.agenda__grid {
+  table-layout: fixed;
+}
+
+.agenda__grid :is(th, td) + :is(th, td) {
+  border-inline-start: 1px solid var(--color-divider);
+}
+
+.agenda__grid thead th:not(.agenda__hour) {
+  color: var(--color-text);
+  font-size: 1rem;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: normal;
+}
+
+.agenda__grid tbody :is(th, td) {
+  height: 3.5rem;
+  padding: 0.4rem;
+  vertical-align: top;
+}
+
+.agenda__grid .agenda__hour {
+  width: 5rem;
+  padding: 0.75rem;
+}
+
+.agenda__grid tbody .agenda__hour {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
+  font-weight: 400;
+}
+
+.agenda__grid td > * + * {
+  margin-block-start: 0.4rem;
+}
+
+.agenda__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block-start: 0.5rem;
 }
 
 .agenda__day::first-letter {
