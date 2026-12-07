@@ -377,6 +377,7 @@ El registro de asistencia y revisiones previo a la separación está en el READM
 
 | Parte | Asistente | Qué generó la IA | Qué verificó el equipo |
 |---|---|---|---|
+| Mis avisos y mis datos ([#19](https://github.com/JAguilar4k/ArchivumParfums-Web/issues/19)) | Claude Code | El listado de avisos, la descarga y la corrección de los datos, la eliminación de la cuenta y sus pruebas con la API simulada. | Revisión del equipo pendiente. |
 | Compra y canje de paquetes de decants (Web #14) | Codex | Oferta pública, compra con llave de idempotencia, confirmación del pago, Mis paquetes, canje en el carrito y pruebas con API simulada. | Revisión del equipo pendiente. |
 | Elección del método de pago del pedido (#9) | Codex | Selector de tarjeta, SINPE Móvil y PayPal, preselección según la tienda y pruebas de Vitest y Playwright con axe. | Revisión del equipo pendiente. |
 | Panel del dueño (Web #12) y paquetes de decants | Codex | Validación del motivo y la referencia antes de confirmar, vistas de ofertas y paquetes vendidos, y pruebas con la API simulada. | Revisión del equipo pendiente. |

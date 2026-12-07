@@ -76,6 +76,16 @@ export const useSessionStore = defineStore('session', () => {
     return null
   }
 
+  /** Reads the account again after the customer corrects it (#19). A failure keeps the one it had. */
+  async function reloadAccount(): Promise<void> {
+    const current = await callApi(() => api.GET('/cuenta'))
+
+    if (current.data) {
+      account.value = current.data.data
+      save()
+    }
+  }
+
   /** Revokes the token in the API and forgets the session in the browser. */
   async function signOut(): Promise<void> {
     if (token.value) {
@@ -202,6 +212,7 @@ export const useSessionStore = defineStore('session', () => {
     role,
     signIn,
     signOut,
+    reloadAccount,
     renew,
     restore,
     clear,

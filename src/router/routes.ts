@@ -1,8 +1,10 @@
 import type { RouteRecordRaw } from 'vue-router'
 
+import { accountDataRoutes } from '@/features/account-data/routes'
 import { appointmentRoutes } from '@/features/appointments/routes'
 import { errorRoutes } from '@/features/errors/routes'
 import { helpRoutes } from '@/features/help/routes'
+import { noticeRoutes } from '@/features/notices/routes'
 import { orderRoutes } from '@/features/orders/routes'
 import { myPacksRoute } from '@/features/packs/routes'
 import { panelRoutes } from '@/features/panel/routes'
@@ -18,6 +20,8 @@ export const routes: RouteRecordRaw[] = [
   ...orderRoutes,
   myPacksRoute,
   ...appointmentRoutes,
+  ...noticeRoutes,
+  ...accountDataRoutes,
   ...sessionRoutes,
   ...helpRoutes,
   ...registrationRoutes,
