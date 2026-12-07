@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import MlAmount from '@/shared/MlAmount.vue'
@@ -9,10 +10,12 @@ import { isClosed, lineStatusLabel, statusLabel, type Order } from './order'
  * An order with the amounts exactly as the API calculated them (#130): the client adds nothing up. The time to pay is
  * a rule of the store (R25), so the summary says until when the order waits for its payment. The lines of a cancelled
  * or expired order keep the state they had, such as "Pendiente", but none of them goes on: the status of the order
- * says it, so the lines leave out theirs.
+ * says it, so the lines leave out theirs. The deadline speaks of decants only when the order holds some.
  */
-defineProps<{ order: Order }>()
+const props = defineProps<{ order: Order }>()
 
+/** Only decants are held for the order while it waits for its payment: an order of bottles alone frees nothing. */
+const holdsDecants = computed(() => props.order.lineas.some((line) => line.tipo === 'decant'))
 const dateTime = new Intl.DateTimeFormat('es-CR', { dateStyle: 'long', timeStyle: 'short' })
 </script>
 
@@ -49,8 +52,9 @@ const dateTime = new Intl.DateTimeFormat('es-CR', { dateStyle: 'long', timeStyle
       Consulta en la ayuda <RouterLink to="/ayuda#ayuda-pedidos">qué significan los montos y los estados de un pedido</RouterLink>.
     </p>
     <p v-if="order.estado === 'pendiente_de_pago' && order.vence_en" class="order-summary__deadline">
-      Si no se paga antes del {{ dateTime.format(new Date(order.vence_en)) }}, el pedido vence y tus decants vuelven a
-      quedar disponibles para otras personas.
+      Si no se paga antes del {{ dateTime.format(new Date(order.vence_en)) }}, el pedido vence<template v-if="holdsDecants">
+        y tus decants vuelven a quedar disponibles para otras personas</template><template v-else> y tendrías que crearlo
+        de nuevo</template>.
     </p>
 
     <h3>Productos</h3>
