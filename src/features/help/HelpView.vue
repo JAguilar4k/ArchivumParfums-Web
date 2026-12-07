@@ -63,7 +63,7 @@ import { RouterLink } from 'vue-router'
       <p>
         Al crear el pedido, la tienda calcula el subtotal y lo que se cobra ahora: los decants completos y una parte de
         las botellas. Tienes un tiempo para pagarlo, y la página del pedido dice hasta cuándo. Si no lo pagas a tiempo, el
-        pedido vence y, si tiene decants, vuelven a quedar disponibles para otras personas.
+        pedido vence y, si tiene decants, sus decants vuelven a quedar disponibles para otras personas.
       </p>
       <p>
         «Pagar» abre la página segura de la pasarela de pago. Al volver, la tienda muestra el pago cuando la pasarela lo
