@@ -60,6 +60,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/panel/canales/autorizacion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Authorize one private channel of the agenda with the classes of routes/channels.php */
+        post: operations["scheduling.business.agenda-channels.authorize"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/": {
         parameters: {
             query?: never;
@@ -1507,6 +1524,14 @@ export interface components {
             ml: number;
             motivo: string;
         };
+        /**
+         * AuthorizeAgendaChannel
+         * @description What Echo sends to ask for a private channel; Pusher fixes the names of the fields.
+         */
+        AuthorizeAgendaChannel: {
+            socket_id: string;
+            channel_name: string;
+        };
         /** AvailableSlotResource */
         AvailableSlotResource: {
             inicia_en: string;
@@ -1635,6 +1660,8 @@ export interface components {
                 nombre: string;
                 slug: string;
             } | null;
+            /** @description The channel of the live agenda of this person carries it in its name (#167). */
+            persona_id: string | null;
         };
         /** CustomerAppointmentResource */
         CustomerAppointmentResource: {
@@ -2659,6 +2686,18 @@ export interface components {
                 };
             };
         };
+        /** @description Not found */
+        NotFoundHttpException: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    /** @description Error overview. */
+                    message: string;
+                };
+            };
+        };
     };
     parameters: never;
     requestBodies: never;
@@ -2937,6 +2976,67 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Error interno */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "scheduling.business.agenda-channels.authorize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuthorizeAgendaChannel"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        auth: string;
+                    };
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Acción no permitida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Datos inválidos */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemaDeValidacion"];
                 };
             };
             /** @description Error interno */

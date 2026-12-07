@@ -100,6 +100,7 @@ export const customer: Schemas['CurrentAccountResource'] = {
   correo: 'cliente@example.test',
   rol: 'cliente',
   tienda: null,
+  persona_id: null,
 }
 
 export const demoStore = { id: '0193b0d4-0000-7000-8000-000000000030', slug: storeSlug, nombre: storeProfile.nombre }
@@ -109,6 +110,7 @@ export const owner: Schemas['CurrentAccountResource'] = {
   correo: 'duena@example.test',
   rol: 'dueno',
   tienda: demoStore,
+  persona_id: '0193b0d4-0000-7000-8000-000000000020',
 }
 
 // The administrator of the platform (#347) belongs to no store.
