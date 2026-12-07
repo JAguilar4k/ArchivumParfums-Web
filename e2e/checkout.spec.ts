@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 import { customer, demoOrder, featuredPerfume, ordersPath, owner, perfumePath, storePath } from './demo'
 import { mockApi } from './mockApi'
@@ -47,7 +48,7 @@ test('keeps bottle quantities and decants in the drawer across reloads and isola
 
 for (const gateway of ['onvo', 'paypal'] as const) {
   test(`creates, pays through ${gateway}, and cancels an order with API state`, async ({ page }) => {
-    const api = await mockApi(page, { gateway, soldOutOnFirstCheckout: true })
+    const api = await mockApi(page, { soldOutOnFirstCheckout: true })
     await page.goto(perfumePath())
 
     const add = page.getByRole('button', { name: /^Agregar al carrito (la botella|el decant)/ })
@@ -74,10 +75,39 @@ for (const gateway of ['onvo', 'paypal'] as const) {
     await expect(page).toHaveURL(`${ordersPath}/${demoOrder.id}`)
     await expect(page.getByText('Pendiente de pago', { exact: true })).toBeVisible()
 
-    await page.getByRole('button', { name: /^Pagar/ }).click()
+    const methods = page.getByRole('group', { name: 'Métodos de pago' })
+    const card = methods.getByRole('radio', { name: 'Tarjeta' })
+    await expect(card).toBeChecked()
+    const pay = page.getByRole('button', { name: gateway === 'paypal' ? /^Pagar .* con PayPal$/ : /^Pagar .* con tarjeta$/ })
+
+    if (gateway === 'paypal') {
+      await card.focus()
+      await page.keyboard.press('ArrowDown')
+      await expect(methods.getByRole('radio', { name: 'SINPE Móvil' })).toBeChecked()
+      await page.keyboard.press('ArrowDown')
+      const paypal = methods.getByRole('radio', { name: 'PayPal' })
+      await expect(paypal).toBeChecked()
+      await expect(paypal).toBeFocused()
+      await expect(pay).toHaveAccessibleDescription('Se abre la página segura de PayPal. El cobro es en dólares.')
+      const { violations } = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag2aaa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
+        .analyze()
+      expect(violations).toEqual([])
+      await paypal.focus()
+      await page.keyboard.press('Tab')
+      await expect(pay).toBeFocused()
+    }
+
+    const started = page.waitForRequest((request) => request.method() === 'POST'
+      && new URL(request.url()).pathname === `/api/v1${ordersPath}/${demoOrder.id}/pagos`)
+    await pay.press('Enter')
+    expect((await started).postDataJSON()).toEqual({ medio: 'tarjeta', pasarela: gateway })
+
     if (gateway === 'paypal') {
       await expect(page.getByText(/se te cobrarán USD/)).toBeVisible()
-      await page.getByRole('button', { name: /Continuar al pago/ }).click()
+      const continuePayment = page.getByRole('button', { name: 'Continuar al pago' })
+      await expect(continuePayment).toBeFocused()
+      await continuePayment.click()
     }
     await expect(page).toHaveURL('/pagos/procesando?estado=exito')
     await expect(page.getByRole('status').filter({ hasText: 'Procesando tu pago…' })).toBeVisible()
@@ -111,7 +141,7 @@ test('reports an API-declined payment while the order still awaits payment', asy
 
   await page.getByRole('link', { name: 'Ver mis pedidos' }).click()
   await expect(page.getByText('Pendiente de pago', { exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: /^Pagar/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: /^Elegir cómo pagar/ })).toBeVisible()
 })
 
 test('registers after accepting privacy and keeps session and role guards functional', async ({ page }) => {

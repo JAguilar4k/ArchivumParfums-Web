@@ -11,8 +11,7 @@ import { defaultBusinessSlug } from '@/shared/config'
 import { formatColones } from '@/shared/money'
 import { useApiData } from '@/shared/useApiData'
 import CancelOrderButton from './CancelOrderButton.vue'
-import { canCancel, canPay, isClosed, orderTitle, statusLabel } from './order'
-import PayButton from './PayButton.vue'
+import { amountToPay, canCancel, canPay, isClosed, orderTitle, statusLabel } from './order'
 import UnfinishedPaymentNotice from './UnfinishedPaymentNotice.vue'
 
 /**
@@ -100,7 +99,15 @@ watch(page, (current, previous) => {
               <dd>{{ formatColones(order.saldo) }}</dd>
             </div>
           </dl>
-          <PayButton v-if="canPay(order)" :order="order" :described-by="`pedido-${order.id}`" />
+          <RouterLink
+            v-if="canPay(order)"
+            :id="`pagar-${order.id}`"
+            :to="{ name: 'order', params: { pedido: order.id } }"
+            :aria-labelledby="`pagar-${order.id} pedido-${order.id}`"
+            class="action-link"
+          >
+            Elegir cómo pagar {{ formatColones(amountToPay(order)) }}
+          </RouterLink>
           <CancelOrderButton
             v-if="canCancel(order)"
             :order="order"

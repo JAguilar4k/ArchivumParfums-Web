@@ -4,6 +4,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import { api } from '@/api/client'
 import { callApi, type ApiProblem } from '@/api/problem'
+import { rememberOrderStore } from '@/features/orders/orderStore'
 import { useSessionStore } from '@/features/session/store'
 import EmptyState from '@/shared/EmptyState.vue'
 import MlAmount from '@/shared/MlAmount.vue'
@@ -114,11 +115,12 @@ async function placeOrder(): Promise<void> {
   problem.value = null
   soldOut.value = new Set()
   notice.value = ''
+  const storeSlug = tienda.value
 
   const outcome = await callApi(() =>
     api.POST('/tiendas/{tienda}/pedidos', {
-      params: { path: { tienda: tienda.value } },
-      body: { lineas: cart.orderLines(tienda.value) },
+      params: { path: { tienda: storeSlug } },
+      body: { lineas: cart.orderLines(storeSlug) },
     }),
   )
 
@@ -134,8 +136,10 @@ async function placeOrder(): Promise<void> {
     return
   }
 
-  cart.clear(tienda.value)
-  await router.push({ name: 'order', params: { pedido: outcome.data.data.id } })
+  const order = outcome.data.data
+  rememberOrderStore(order.tienda, storeSlug)
+  cart.clear(storeSlug)
+  await router.push({ name: 'order', params: { pedido: order.id } })
 }
 </script>
 

@@ -2,8 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 
 import { fakeApi, json, problem } from '@/api/__tests__/fakeApi'
-import { cleanUp, open, page, plain } from '@/features/storefront/__tests__/fixtures'
+import { cleanUp, open, page, plain, profile, STORE } from '@/features/storefront/__tests__/fixtures'
 import { leaveTo } from '@/shared/navigation'
+import { rememberOrderStore } from '../orderStore'
 import { PENDING_PAYMENT_KEY } from '../pendingPayment'
 import { ORDER_ID, PAYMENT_ID, orderOf, paymentOf } from './fixtures'
 
@@ -15,6 +16,7 @@ afterEach(() => {
 })
 
 const ORDER_PATH = `/cuenta/pedidos/${ORDER_ID}`
+const PROFILE_PATH = `GET /tiendas/${STORE}`
 
 describe('an order', () => {
   it('shows an order with nothing to charge now as confirmed, without going to the gateway', async () => {
@@ -60,13 +62,14 @@ describe('an order', () => {
   it('sends one payment request for a double click on "Pagar" and goes to the checkout', async () => {
     let answer: (response: Response) => void = () => {}
     const { requests } = fakeApi({
+      [PROFILE_PATH]: () => json(200, { data: profile }),
       [`GET ${ORDER_PATH}`]: () => json(200, { data: orderOf() }),
       [`POST ${ORDER_PATH}/pagos`]: () => new Promise<Response>((resolve) => (answer = resolve)),
     })
     const { wrapper } = await open(ORDER_PATH, 'cliente')
     const button = wrapper.get('.pay-order > button')
 
-    expect(plain(button.text())).toBe('Pagar ₡72 000')
+    expect(plain(button.text())).toBe('Pagar ₡72 000 con tarjeta')
 
     await button.trigger('click')
     await button.trigger('click')
@@ -85,8 +88,71 @@ describe('an order', () => {
     })
   })
 
+  it.each([
+    ['card', 'tarjeta', 'tarjeta', 'onvo', 'ONVO'],
+    ['sinpe', 'SINPE Móvil', 'sinpe_movil', 'onvo', 'ONVO'],
+    ['paypal', 'PayPal', 'tarjeta', 'paypal', 'PayPal'],
+  ] as const)('sends the %s method and describes the checkout', async (id, label, medio, pasarela, gateway) => {
+    const { requests } = fakeApi({
+      [PROFILE_PATH]: () => json(200, { data: profile }),
+      [`GET ${ORDER_PATH}`]: () => json(200, { data: orderOf() }),
+      [`POST ${ORDER_PATH}/pagos`]: () => json(201, { data: paymentOf({ medio, pasarela }) }),
+    })
+    const { wrapper } = await open(ORDER_PATH, 'cliente')
+    const method = wrapper.get<HTMLInputElement>(`input[type="radio"][value="${id}"]`)
+    const button = wrapper.get('.pay-order > button')
+    await method.setValue(true)
+
+    expect(method.element.checked).toBe(true)
+    expect(plain(button.text())).toBe(`Pagar ₡72 000 con ${label}`)
+    expect(wrapper.get(`#${button.attributes('aria-describedby')}`).text()).toContain(`página segura de ${gateway}`)
+
+    await button.trigger('click')
+    await flushPromises()
+
+    const paymentRequest = requests.find((request) => request.method === 'POST')
+    expect(await paymentRequest?.json()).toEqual({ medio, pasarela })
+  })
+
+  it.each([['onvo', 'card'], ['paypal', 'paypal']] as const)(
+    'preselects the %s default of the store that sold the order', async (gateway, selected) => {
+      const order = orderOf({ tienda: { id: 't-2', nombre: 'Esencias del Norte' } })
+      const slug = 'esencias-del-norte'
+      rememberOrderStore(order.tienda, slug)
+      fakeApi({
+        [PROFILE_PATH]: () => json(200, { data: { ...profile, pasarela_por_defecto: gateway === 'onvo' ? 'paypal' : 'onvo' } }),
+        [`GET /tiendas/${slug}`]: () => json(200, { data: { ...profile, slug, nombre: order.tienda.nombre, pasarela_por_defecto: gateway } }),
+        [`GET ${ORDER_PATH}`]: () => json(200, { data: order }),
+      })
+
+      const { wrapper } = await open(ORDER_PATH, 'cliente')
+
+      expect(wrapper.get<HTMLInputElement>('.pay-order input:checked').element.value).toBe(selected)
+    },
+  )
+
+  it('lets the browser handle keyboard navigation within a named radio group', async () => {
+    fakeApi({
+      [PROFILE_PATH]: () => json(200, { data: profile }),
+      [`GET ${ORDER_PATH}`]: () => json(200, { data: orderOf() }),
+    })
+    const { wrapper } = await open(ORDER_PATH, 'cliente')
+    const group = wrapper.get('.pay-order fieldset')
+    const radios = group.findAll<HTMLInputElement>('input[type="radio"]')
+    const active = group.get<HTMLInputElement>('input:checked').element
+
+    expect(group.get('legend').text()).toBe('Métodos de pago')
+    expect(radios).toHaveLength(3)
+    expect(new Set(radios.map(({ element }) => element.name)).size).toBe(1)
+    expect(radios.map(({ element }) => element.tabIndex)).toEqual([0, 0, 0])
+    active.focus()
+    expect(document.activeElement).toBe(active)
+    expect(active.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }))).toBe(true)
+  })
+
   it('shows the amount in dollars of PayPal before going to the checkout', async () => {
     fakeApi({
+      [PROFILE_PATH]: () => json(200, { data: { ...profile, pasarela_por_defecto: 'paypal' } }),
       [`GET ${ORDER_PATH}`]: () => json(200, { data: orderOf() }),
       [`POST ${ORDER_PATH}/pagos`]: () =>
         json(201, {
@@ -100,15 +166,57 @@ describe('an order', () => {
     })
     const { wrapper } = await open(ORDER_PATH, 'cliente')
 
+    expect(wrapper.get<HTMLInputElement>('.pay-order input:checked').element.value).toBe('paypal')
     await wrapper.get('.pay-order > button').trigger('click')
     await flushPromises()
 
     expect(plain(wrapper.get('.pay-order__foreign').text())).toContain('se te cobrarán USD 141,18 por ₡72 000')
+    expect(document.activeElement).toBe(wrapper.get('.pay-order__foreign button').element)
     expect(leaveTo).not.toHaveBeenCalled()
 
     await wrapper.get('.pay-order__foreign button').trigger('click')
 
     expect(leaveTo).toHaveBeenCalledWith('https://www.sandbox.paypal.com/checkoutnow?token=5O190127TN364715T')
+  })
+
+  it('lets the customer choose another method after seeing the amount in dollars', async () => {
+    fakeApi({
+      [PROFILE_PATH]: () => json(200, { data: { ...profile, pasarela_por_defecto: 'paypal' } }),
+      [`GET ${ORDER_PATH}`]: () => json(200, { data: orderOf() }),
+      [`POST ${ORDER_PATH}/pagos`]: () =>
+        json(201, { data: paymentOf({ pasarela: 'paypal', moneda_cobrada: 'USD', monto_cobrado: 14118 }) }),
+    })
+    const { wrapper } = await open(ORDER_PATH, 'cliente')
+    await wrapper.get('.pay-order > button').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('.pay-order__foreign').exists()).toBe(true)
+
+    await wrapper.get('input[value="card"]').setValue(true)
+
+    expect(wrapper.find('.pay-order__foreign').exists()).toBe(false)
+    expect(plain(wrapper.get('.pay-order > button').text())).toBe('Pagar ₡72 000 con tarjeta')
+  })
+
+  it('goes to processing if the previous payment was confirmed before a gateway switch', async () => {
+    let charged = false
+    fakeApi({
+      [PROFILE_PATH]: () => json(200, { data: profile }),
+      [`GET ${ORDER_PATH}`]: () => json(200, { data: orderOf(charged ? { estado: 'confirmado', pagado: 72000 } : {}) }),
+      [`POST ${ORDER_PATH}/pagos`]: () => {
+        charged = true
+        return json(200, { data: paymentOf({ estado: 'confirmado' }) })
+      },
+    })
+    const { wrapper, router } = await open(ORDER_PATH, 'cliente')
+    await wrapper.get('input[value="paypal"]').setValue(true)
+    await wrapper.get('.pay-order > button').trigger('click')
+
+    // The route loads its view on demand.
+    await vi.waitFor(() => {
+      expect(router.currentRoute.value.name).toBe('payment-processing')
+      expect(wrapper.get('.payment-processing__status').text()).toBe('Pago confirmado.')
+    })
+    expect(leaveTo).not.toHaveBeenCalled()
   })
 
   it('shows why the API refuses the payment and lets the customer try again', async () => {
@@ -145,13 +253,15 @@ describe('"Mis pedidos"', () => {
     const [first, second] = wrapper.findAll('.orders__item')
 
     expect(plain(first?.text() ?? '')).toContain('EstadoListo para entregarPagado₡72 000Saldo₡62 500')
-    expect(plain(first?.get('.pay-order > button').text() ?? '')).toBe('Pagar ₡62 500')
+    expect(plain(first?.get('#pagar-o-2').text() ?? '')).toBe('Elegir cómo pagar ₡62 500')
     expect(first?.find('.cancel-order').exists()).toBe(false)
     expect(plain(second?.text() ?? '')).toContain('EstadoEntregadoPagado₡134 500Saldo₡0')
     // Each order is named by its date and time, so two links never say the same (WCAG 2.4.9).
     expect(first?.get('h2 a').text()).toMatch(/^Pedido del /)
-    expect(first?.get('.pay-order > button').attributes('aria-describedby')).toBe('pedido-o-2 pista-pago-o-2')
-    expect(second?.find('.pay-order').exists()).toBe(false)
+    expect(first?.get('#pagar-o-2').attributes('aria-labelledby')).toBe('pagar-o-2 pedido-o-2')
+    expect(first?.get('#pagar-o-2').attributes('href')).toBe('/cuenta/pedidos/o-2')
+    expect(second?.find('#pagar-o-3').exists()).toBe(false)
+    expect(wrapper.find('input[type="radio"]').exists()).toBe(false)
   })
 
   it('shows what a pending order charges now, which is the amount of its "Pagar"', async () => {
@@ -161,7 +271,7 @@ describe('"Mis pedidos"', () => {
     const item = wrapper.get('.orders__item')
 
     expect(plain(item.text())).toContain('EstadoPendiente de pagoPor cobrar ahora₡72 000Pagado₡0Saldo')
-    expect(plain(item.get('.pay-order > button').text())).toBe('Pagar ₡72 000')
+    expect(plain(item.get(`#pagar-${ORDER_ID}`).text())).toBe('Elegir cómo pagar ₡72 000')
   })
 
   it('cancels an order after the customer confirms, and reads the list again', async () => {

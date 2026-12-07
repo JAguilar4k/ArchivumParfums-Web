@@ -31,7 +31,6 @@ type Schemas = components['schemas']
 type Perfume = Schemas['ShowcasePerfumeDetail']
 
 interface Options {
-  gateway?: 'onvo' | 'paypal'
   refreshDelayMs?: number
   slowSearch?: { text: string; delayMs: number }
   firstSlotTaken?: boolean
@@ -104,7 +103,6 @@ function filteredPerfumes(catalog: Perfume[], query: URLSearchParams): Perfume[]
 export async function mockApi(page: Page, options: Options = {}) {
   const requests: Request[] = []
   const previouslyServed = new Set<string>()
-  const gateway = options.gateway ?? 'onvo'
   const featuredPhoto = options.featuredPhoto
   const storePerfumes = featuredPhoto
     ? perfumes.map((perfume) => perfume.id === featuredPerfume.id ? { ...perfume, ...featuredPhoto } : perfume)
@@ -258,16 +256,23 @@ export async function mockApi(page: Page, options: Options = {}) {
 
       if (parts[1] === 'pedidos' && parts[2] === order.id) {
         if (parts[3] === 'pagos' && method === 'POST') {
+          const { medio = 'tarjeta', pasarela = storeProfile.pasarela_por_defecto } = (body ?? {}) as Schemas['StorePayment']
+          if (pasarela === 'paypal' && medio === 'sinpe_movil') {
+            return problem(route, 422, 'datos-invalidos', 'Elige una pasarela compatible con el medio de pago.', {
+              pasarela: ['PayPal no admite SINPE Móvil.'],
+            })
+          }
+
           payment = {
             id: '0193b0d4-0000-7000-8000-0000000000b1',
             proposito: 'deposito',
             monto: order.por_cobrar_ahora,
-            moneda_cobrada: gateway === 'paypal' ? 'USD' : 'CRC',
-            monto_cobrado: gateway === 'paypal' ? 19_870 : order.por_cobrar_ahora,
-            pasarela: gateway,
+            moneda_cobrada: pasarela === 'paypal' ? 'USD' : 'CRC',
+            monto_cobrado: pasarela === 'paypal' ? 19_870 : order.por_cobrar_ahora,
+            pasarela,
             estado: 'pendiente',
             url_pago: `${url.origin}/sandbox-pago`,
-            medio: 'tarjeta',
+            medio,
             consulta_pendiente: false,
           }
           return json(route, { data: payment }, 201)
