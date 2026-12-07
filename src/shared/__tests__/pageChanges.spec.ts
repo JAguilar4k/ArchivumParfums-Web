@@ -8,6 +8,7 @@ import { fakeApi, json } from '@/api/__tests__/fakeApi'
 import App from '@/App.vue'
 import { appointmentRoutes } from '@/features/appointments/routes'
 import { orderRoutes } from '@/features/orders/routes'
+import { myPacksRoute } from '@/features/packs/routes'
 import { registrationRoutes } from '@/features/registration/routes'
 import { storefrontRoutes } from '@/features/storefront/routes'
 import { page, profile, STORE } from '@/features/storefront/__tests__/fixtures'
@@ -41,6 +42,7 @@ const routes: RouteRecordRaw[] = [
   ...storefrontRoutes.filter(({ name }) => name !== 'home'),
   ...registrationRoutes,
   ...orderRoutes,
+  myPacksRoute,
   ...appointmentRoutes,
 ]
 

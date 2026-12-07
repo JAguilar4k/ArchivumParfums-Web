@@ -2,6 +2,7 @@ import type { RouteRecordRaw } from 'vue-router'
 
 import { bookingRoute } from '@/features/appointments/routes'
 import { cartRoute } from '@/features/cart/routes'
+import { storePacksRoute } from '@/features/packs/routes'
 import { recommendationRoute } from '@/features/recommendations/routes'
 import { defaultBusinessSlug } from '@/shared/config'
 import { importPerfume, importShowcase } from './storeViews'
@@ -42,6 +43,7 @@ export const storefrontRoutes: RouteRecordRaw[] = [
         meta: { title: 'Perfume' },
       },
       recommendationRoute,
+      storePacksRoute,
       cartRoute,
       bookingRoute,
     ],

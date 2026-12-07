@@ -56,6 +56,9 @@ function preload(family?: string): void {
         </RouterLink>
       </li>
       <li>
+        <RouterLink :to="{ name: 'store-packs', params: { tienda } }" @click="emit('navigate')">Paquetes de decants</RouterLink>
+      </li>
+      <li>
         <RouterLink :to="{ name: 'book-appointment', params: { tienda } }" @click="emit('navigate')">Cita de prueba</RouterLink>
       </li>
       <li>

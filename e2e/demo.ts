@@ -18,6 +18,27 @@ const storeProfileData = {
 }
 export const storeProfile: Schemas['PublicBusiness'] = storeProfileData
 
+export const packPlan: Schemas['PublicPackPlan'] = {
+  id: '0193b0d4-0000-7000-8000-000000000041',
+  nombre: 'Cinco decants de 5 ml',
+  cantidad_decants: 5,
+  ml_por_decant: 5,
+  precio: 30_000,
+  vigencia_dias: 180,
+  precio_maximo_por_ml: 2_500,
+}
+
+export const customerPack: Schemas['CustomerPack'] = {
+  id: '0193b0d4-0000-7000-8000-000000000042',
+  tienda: { id: '0193b0d4-0000-7000-8000-000000000031', nombre: storeProfile.nombre, slug: storeSlug },
+  oferta: { id: packPlan.id, nombre: packPlan.nombre },
+  decants_totales: 5,
+  decants_restantes: 3,
+  ml_por_decant: 5,
+  estado: 'activo',
+  vence_en: '2027-06-01T12:00:00-06:00',
+}
+
 function perfumeId(number: number): string {
   return `0193b0d4-0000-7000-8000-${number.toString(16).padStart(12, '0')}`
 }

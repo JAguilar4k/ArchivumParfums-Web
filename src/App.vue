@@ -146,6 +146,7 @@ function skipToContent(event: MouseEvent): void {
         <p class="app-footer__label">Tienda</p>
         <ul>
           <li><RouterLink :to="shopLink" @pointerenter="preloadShowcase" @focusin="preloadShowcase">Vitrina</RouterLink></li>
+          <li><RouterLink :to="{ name: 'store-packs', params: { tienda } }">Paquetes de decants</RouterLink></li>
           <li><RouterLink :to="{ name: 'book-appointment', params: { tienda } }">Reservar una cita</RouterLink></li>
           <li><RouterLink :to="{ name: 'recommendations', params: { tienda } }">Recomendador</RouterLink></li>
         </ul>
@@ -157,6 +158,7 @@ function skipToContent(event: MouseEvent): void {
           <template v-if="session.isSignedIn">
             <template v-if="session.role === 'cliente'">
               <li><RouterLink :to="{ name: 'orders' }">Mis pedidos</RouterLink></li>
+              <li><RouterLink :to="{ name: 'my-packs' }">Mis paquetes</RouterLink></li>
               <li><RouterLink :to="{ name: 'appointments' }">Mis citas</RouterLink></li>
             </template>
             <li v-if="session.role === 'dueno'"><RouterLink :to="{ name: 'panel' }">Panel de la tienda</RouterLink></li>
@@ -168,6 +170,7 @@ function skipToContent(event: MouseEvent): void {
             <li><RouterLink :to="{ name: 'sign-in' }">Iniciar sesión</RouterLink></li>
             <li><RouterLink :to="{ name: 'register' }">Crear una cuenta</RouterLink></li>
             <li><RouterLink :to="{ name: 'orders' }">Mis pedidos</RouterLink></li>
+            <li><RouterLink :to="{ name: 'my-packs' }">Mis paquetes</RouterLink></li>
             <li><RouterLink :to="{ name: 'appointments' }">Mis citas</RouterLink></li>
           </template>
         </ul>

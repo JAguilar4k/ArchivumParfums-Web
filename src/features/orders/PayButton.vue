@@ -1,14 +1,16 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { api } from '@/api/client'
 import { callApi, type ApiProblem } from '@/api/problem'
-import type { components } from '@/api/schema'
+import ForeignChargeNotice from '@/shared/ForeignChargeNotice.vue'
 import LoadingState from '@/shared/LoadingState.vue'
+import PaymentMethods from '@/shared/PaymentMethods.vue'
 import ProblemNotice from '@/shared/ProblemNotice.vue'
-import { formatCharge, formatColones } from '@/shared/money'
+import { formatColones } from '@/shared/money'
 import { leaveTo } from '@/shared/navigation'
+import { defaultPaymentMethod, paymentMethods, type PaymentMethodId } from '@/shared/paymentMethods'
 import { amountToPay, type Order, type Payment } from './order'
 import { loadOrderStore } from './orderStore'
 import { savePendingPayment } from './pendingPayment'
@@ -23,49 +25,15 @@ import { savePendingPayment } from './pendingPayment'
  */
 const props = defineProps<{ order: Order }>()
 
-interface PaymentMethod {
-  label: string
-  description: string
-  buttonLabel: string
-  hint: string
-  body: Required<components['schemas']['StorePayment']>
-}
-
-const methods = {
-  card: {
-    label: 'Tarjeta',
-    description: 'Visa o Mastercard, en la página segura de ONVO.',
-    buttonLabel: 'tarjeta',
-    hint: 'Se abre la página segura de ONVO para pagar con tarjeta.',
-    body: { medio: 'tarjeta', pasarela: 'onvo' },
-  },
-  sinpe: {
-    label: 'SINPE Móvil',
-    description: 'Pagas desde la app de tu banco con el número que te muestra ONVO.',
-    buttonLabel: 'SINPE Móvil',
-    hint: 'Se abre la página segura de ONVO con el número y el monto para tu SINPE Móvil.',
-    body: { medio: 'sinpe_movil', pasarela: 'onvo' },
-  },
-  paypal: {
-    label: 'PayPal',
-    description: 'Con tu cuenta de PayPal. Se cobra en dólares, al tipo de cambio del día.',
-    buttonLabel: 'PayPal',
-    hint: 'Se abre la página segura de PayPal. El cobro es en dólares.',
-    body: { medio: 'tarjeta', pasarela: 'paypal' },
-  },
-} satisfies Record<string, PaymentMethod>
-
 const router = useRouter()
-const methodId = ref<keyof typeof methods | null>(null)
-const selected = computed(() => methodId.value ? methods[methodId.value] : null)
+const methodId = ref<PaymentMethodId | null>(null)
+const selected = computed(() => methodId.value ? paymentMethods[methodId.value] : null)
 const paying = ref(false)
 const problem = ref<ApiProblem | null>(null)
 const foreignCharge = ref<Payment | null>(null)
-const continueButton = useTemplateRef<HTMLButtonElement>('continueButton')
-
 onMounted(async () => {
   const store = await loadOrderStore(props.order.tienda)
-  methodId.value = store?.pasarela_por_defecto === 'paypal' ? 'paypal' : 'card'
+  methodId.value = defaultPaymentMethod(store?.pasarela_por_defecto)
 })
 
 // The amount in dollars belongs to the PayPal payment: choosing another method discards it.
@@ -105,8 +73,6 @@ async function pay(): Promise<void> {
   if (payment.url_pago && payment.moneda_cobrada !== 'CRC') {
     foreignCharge.value = payment
     paying.value = false
-    await nextTick()
-    continueButton.value?.focus()
 
     return
   }
@@ -125,26 +91,7 @@ async function goToGateway(payment: Payment): Promise<void> {
 <template>
   <LoadingState v-if="!selected" message="Cargando los métodos de pago…" />
   <div v-else class="pay-order">
-    <fieldset class="choice-group" :disabled="paying" :aria-describedby="`metodos-intro-${order.id}`">
-      <legend>Métodos de pago</legend>
-      <p :id="`metodos-intro-${order.id}`" class="field-hint">Elige cómo quieres pagar. Todos están en modo de prueba.</p>
-      <div class="choice-group__options">
-        <label v-for="(method, id) in methods" :key="id" class="choice">
-          <input
-            v-model="methodId"
-            type="radio"
-            :name="`metodo-${order.id}`"
-            :value="id"
-            :aria-labelledby="`metodo-${order.id}-${id}`"
-            :aria-describedby="`detalle-${order.id}-${id}`"
-          />
-          <span class="choice__text">
-            <strong :id="`metodo-${order.id}-${id}`">{{ method.label }}</strong>
-            <span :id="`detalle-${order.id}-${id}`" class="choice__detail">{{ method.description }}</span>
-          </span>
-        </label>
-      </div>
-    </fieldset>
+    <PaymentMethods v-model="methodId" :disabled="paying" />
     <button
       type="button"
       :aria-disabled="paying ? 'true' : undefined"
@@ -154,21 +101,7 @@ async function goToGateway(payment: Payment): Promise<void> {
       Pagar {{ formatColones(amountToPay(order)) }} con {{ selected.buttonLabel }}
     </button>
     <p :id="`pista-pago-${order.id}`" class="field-hint">{{ selected.hint }}</p>
-    <div v-if="foreignCharge" class="pay-order__foreign">
-      <p :id="`cobro-${order.id}`">
-        Esta pasarela cobra en dólares: se te cobrarán
-        <strong>{{ formatCharge(foreignCharge.monto_cobrado, foreignCharge.moneda_cobrada) }}</strong>
-        por {{ formatColones(foreignCharge.monto) }}.
-      </p>
-      <button
-        ref="continueButton"
-        type="button"
-        :aria-describedby="`cobro-${order.id}`"
-        @click="goToGateway(foreignCharge)"
-      >
-        Continuar al pago
-      </button>
-    </div>
+    <ForeignChargeNotice v-if="foreignCharge" :payment="foreignCharge" @continue="goToGateway(foreignCharge)" />
     <ProblemNotice v-if="problem" :problem="problem" />
   </div>
 </template>
