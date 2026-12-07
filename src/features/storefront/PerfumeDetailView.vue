@@ -17,6 +17,7 @@ import { showcaseQuery } from './filters'
 import { concentrationLabel, tagLabel } from './labels'
 import PerfumeArt from './PerfumeArt.vue'
 import PerfumeCard from './PerfumeCard.vue'
+import { perfumeName } from './perfumeName'
 import { cachedPerfume, cachedShowcase, loadPerfume, loadShowcase, prefetchShowcase } from './publicStore'
 
 type Bottle = components['schemas']['ShowcaseVariantResource']
@@ -33,7 +34,7 @@ const detail = useApiData(
   { cached: () => cachedPerfume(slug.value, perfumeId.value) },
 )
 const perfume = computed(() => detail.data.value?.data ?? null)
-const fullName = computed(() => perfume.value ? `${perfume.value.marca} ${perfume.value.nombre}` : '')
+const fullName = computed(() => perfume.value ? perfumeName(perfume.value.marca, perfume.value.nombre) : '')
 usePageTitle(() => perfume.value?.nombre)
 
 const layers = computed(() => perfume.value ? [
@@ -273,7 +274,7 @@ function preloadShowcase(): void {
           </RouterLink>
 
           <ul class="catalog-list detail-benefits" aria-label="Opciones para probar y comprar">
-            <li><CatalogIcon name="decant" /> <span>Pruébelo en un decant</span></li>
+            <li v-if="perfume.decants.length > 0"><CatalogIcon name="decant" /> <span>Pruébalo en un decant</span></li>
             <li><CatalogIcon name="payment" /> <span>Pago en línea con ONVO o PayPal</span></li>
             <li v-if="whatsapp">
               <CatalogIcon name="message" />

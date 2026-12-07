@@ -52,6 +52,25 @@ describe('store frame', () => {
     wrapper.unmount()
   })
 
+  it('offers to sign in from the footer only to a visitor', async () => {
+    const { wrapper } = await openFrame()
+    const visitor = wrapper.get('nav[aria-label="Cuenta, pie de página"]').findAll('a').map((link) => link.text())
+
+    expect(visitor).toEqual(['Iniciar sesión', 'Crear una cuenta', 'Mis pedidos', 'Mis citas'])
+    wrapper.unmount()
+    cleanUp()
+
+    fakeApi({
+      [`GET /tiendas/${STORE}`]: () => json(200, { data: profile }),
+      [`GET /tiendas/${STORE}/perfumes`]: () => json(200, page([])),
+    })
+    const { wrapper: signedIn } = await open('/ayuda', 'cliente')
+    const customer = signedIn.get('nav[aria-label="Cuenta, pie de página"]').findAll('a').map((link) => link.text())
+
+    expect(customer).toEqual(['Mis pedidos', 'Mis citas'])
+    signedIn.unmount()
+  })
+
   it('omits both WhatsApp links when no number is set', async () => {
     vi.stubEnv('VITE_STORE_WHATSAPP', '')
     const { wrapper } = await openFrame()
