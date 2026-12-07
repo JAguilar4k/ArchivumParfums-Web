@@ -137,7 +137,7 @@ export const demoAppointment: Schemas['CustomerAppointmentResource'] = {
 export const ordersPath = '/cuenta/pedidos'
 export const demoOrder: Schemas['OrderResource'] = {
   id: '0193b0d4-0000-7000-8000-0000000000a1',
-  tienda: demoStore,
+  tienda: { id: demoStore.id, nombre: demoStore.nombre },
   cliente: customer,
   estado: 'pendiente_de_pago',
   subtotal: 194_500,
