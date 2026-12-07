@@ -16,13 +16,17 @@ export const STORE = 'archivumparfums'
 
 enableAutoUnmount(afterEach)
 
-export const profile: components['schemas']['PublicBusiness'] = {
+// Built apart and then typed, so the same data compiles with the contract before and after the API publishes
+// pasarela_por_defecto (Hexagonal #371): only an object literal is checked for properties the type does not have.
+const profileData = {
   nombre: 'ArchivumParfums',
   slug: STORE,
   logo_url: 'https://archivum.test/logo.png',
   lugar_cita: 'Escazú, San Rafael, 200 m norte del parque central',
   zona_horaria: 'America/Costa_Rica',
+  pasarela_por_defecto: 'onvo' as const,
 }
+export const profile: components['schemas']['PublicBusiness'] = profileData
 
 export function showcasePerfume(id: string, nombre: string, prices: Array<[number, number]>) {
   return {
