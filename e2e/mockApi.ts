@@ -2,6 +2,7 @@ import type { Page, Request, Route } from '@playwright/test'
 import { setTimeout as delay } from 'node:timers/promises'
 import type { components } from '../src/api/schema'
 import {
+  appointmentDay,
   customer,
   customerPack,
   demoAppointment,
@@ -365,7 +366,8 @@ export async function mockApi(page: Page, options: Options = {}) {
     }
 
     if (parts[2] === 'disponibilidad') {
-      return json(route, { data: slotTaken ? [slot('10'), slot('11')] : [slot('09'), slot('10')] })
+      const hours = slotTaken ? [slot('10'), slot('11')] : [slot('09'), slot('10')]
+      return json(route, { data: url.searchParams.get('fecha') === appointmentDay ? hours : [] })
     }
 
     if (parts[2] === 'citas' && method === 'POST') {

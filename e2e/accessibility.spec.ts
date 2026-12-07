@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
-import { featuredPerfume, packPlan, perfumePath, platformAdmin, showcasePath, storePath } from './demo'
+import { appointmentDay, featuredPerfume, packPlan, perfumePath, platformAdmin, showcasePath, storePath } from './demo'
 import { mockApi } from './mockApi'
 import { signIn } from './signIn'
 
@@ -84,7 +84,6 @@ for (const colorScheme of ['light', 'dark'] as const) {
       for (const [path, label] of [
         ['/iniciar-sesion', /^Iniciar sesión$/],
         ['/crear-cuenta', /^Crear (una )?cuenta$/],
-        [`${storePath}/citas/nueva`, /^Reservar una cita de prueba$/],
         [`${storePath}/recomendaciones?texto=Un+perfume+con+oud`, /^Cuéntanos qué te gusta$/],
       ] as const) {
         await page.goto(path)
@@ -97,6 +96,17 @@ for (const colorScheme of ['light', 'dark'] as const) {
         }
         await audit(page, await h1.innerText())
       }
+
+      await page.goto(`${storePath}/citas/nueva?fecha=${appointmentDay}`)
+      const booking = page.getByRole('main')
+      await expect(booking.getByRole('grid')).toBeVisible()
+      const time = booking.getByRole('radio', { name: /09:00 a 09:45/ })
+      await expect(time).toBeVisible()
+      await audit(page, 'Calendario de citas y horas libres')
+      await time.check()
+      await expect(booking.getByRole('group', { name: 'Con quién' })).toBeVisible()
+      await capture(page, info, `cita-calendario-${colorScheme}-${width}`)
+      await audit(page, 'Calendario con hora elegida y personas disponibles')
 
       // The administrator of the platform (#347) lands on its page after signing in.
       await page.goto('/iniciar-sesion')
@@ -177,6 +187,7 @@ test('does not overflow horizontally at 320 px in pages or drawers', async ({ pa
     if (path.includes('/recomendaciones')) {
       await expect(page.getByRole('heading', { name: 'Te sugerimos 2 perfumes' })).toBeVisible()
     }
+    if (path.endsWith('/citas/nueva')) await expect(page.getByRole('grid')).toBeVisible()
 
     const overflows = await page.evaluate(() => {
       const width = document.documentElement.clientWidth
@@ -233,6 +244,12 @@ test('keeps the accessibility options across pages and passes axe with the large
   await expect(html).toHaveAttribute('data-contraste', 'alto')
   await expect(page.getByRole('main').getByRole('link', { name: /Oud Nocturno/ })).toBeVisible()
   await audit(page, 'Vitrina con letra AAA, contraste alto y colores claros')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
+
+  await page.goto(`${storePath}/citas/nueva?fecha=${appointmentDay}`)
+  await expect(page.getByRole('grid')).toBeVisible()
+  await page.getByRole('radio', { name: /09:00 a 09:45/ }).check()
+  await audit(page, 'Calendario de citas con letra AAA y contraste alto')
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
 
   await page.getByRole('button', { name: 'Accesibilidad' }).click()

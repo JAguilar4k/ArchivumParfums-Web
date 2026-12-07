@@ -68,17 +68,12 @@ describe('joining the waiting list from the booking', () => {
     })
   }
 
-  async function chooseDay(wrapper: Wrapper): Promise<void> {
-    await wrapper.get('#fecha').setValue(DAY)
-    await click(wrapper, 'Ver los horarios libres')
-  }
+  const bookingPath = `/tiendas/${STORE}/citas/nueva?fecha=${DAY}`
 
   it('joins a day without free slots with the preferred time', async () => {
     const { requests } = bookingApi()
-    const { wrapper } = await open(`/tiendas/${STORE}/citas/nueva`, 'cliente')
-    expect(wrapper.find('.join-waitlist').exists()).toBe(false)
+    const { wrapper } = await open(bookingPath, 'cliente')
 
-    await chooseDay(wrapper)
     await wrapper.get('#franja').setValue('tarde')
     await click(wrapper, 'Anotarme en la lista de espera')
 
@@ -92,9 +87,8 @@ describe('joining the waiting list from the booking', () => {
 
   it('explains the conflict of an entry that already exists', async () => {
     bookingApi(() => problem(409, 'conflicto', 'Ya tienes una entrada activa para ese servicio y esa fecha.'))
-    const { wrapper } = await open(`/tiendas/${STORE}/citas/nueva`, 'cliente')
+    const { wrapper } = await open(bookingPath, 'cliente')
 
-    await chooseDay(wrapper)
     await click(wrapper, 'Anotarme en la lista de espera')
 
     expect(wrapper.get('.join-waitlist [role="alert"]').text()).toContain('Ya tienes una entrada activa')
@@ -102,9 +96,7 @@ describe('joining the waiting list from the booking', () => {
 
   it('asks a visitor to sign in and comes back to the same day', async () => {
     bookingApi()
-    const { wrapper } = await open(`/tiendas/${STORE}/citas/nueva`)
-
-    await chooseDay(wrapper)
+    const { wrapper } = await open(bookingPath)
 
     expect(decodeURIComponent(wrapper.get('.join-waitlist a').attributes('href') ?? '')).toContain(`fecha=${DAY}`)
   })

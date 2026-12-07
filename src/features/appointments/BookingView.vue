@@ -16,10 +16,11 @@ import ProblemNotice from '@/shared/ProblemNotice.vue'
 import { formatColones } from '@/shared/money'
 import { useApiData } from '@/shared/useApiData'
 import { namedItems, type Named, type Service } from './appointment'
+import MonthCalendar from './MonthCalendar.vue'
 import { leaveNotice } from './notice'
 import PerfumePicker from './PerfumePicker.vue'
 import SlotList from './SlotList.vue'
-import { todayIn } from './time'
+import { dayClock, formatCalendarDay, formatHours, shiftCalendarDay, todayIn } from './time'
 import { useSlots } from './useSlots'
 
 /**
@@ -42,18 +43,23 @@ const services = useApiData(
 )
 const serviceList = computed<Service[]>(() => services.data.value?.data ?? [])
 
-const form = reactive({ servicio: '', fecha: '', inicio: null as string | null, persona: '' })
+const today = computed(() => todayIn(profile?.value?.zona_horaria))
+const form = reactive({ servicio: '', fecha: today.value, inicio: null as string | null, persona: '' })
 const perfumes = ref<Named[]>([])
 const slots = useSlots()
 const problem = ref<ApiProblem | null>(null)
 const sending = ref(false)
 const formElement = useTemplateRef<HTMLFormElement>('formElement')
-const dayField = useTemplateRef<HTMLInputElement>('dayField')
+const dayHeading = useTemplateRef<HTMLElement>('dayHeading')
+let dayChoice = 0
 
-const today = computed(() => todayIn(profile?.value?.zona_horaria))
 const service = computed(() => serviceList.value.find((item) => item.id === form.servicio) ?? null)
 const chosenSlot = computed(() => slots.slots.value.find((slot) => slot.inicia_en === form.inicio) ?? null)
 const people = computed(() => (chosenSlot.value ? namedItems(chosenSlot.value.personas) : []))
+const chosenPerson = computed(() =>
+  people.value.find((person) => person.id === form.persona)?.nombre
+  ?? (people.value.length === 1 ? people.value[0]?.nombre : 'Cualquier persona'),
+)
 const isCustomer = computed(() => session.role === 'cliente')
 
 /** The choice in the address, so that the sign-in returns to it. */
@@ -95,31 +101,27 @@ async function showProblem(found: ApiProblem): Promise<void> {
   problem.value = found
   await nextTick()
 
-  if (formElement.value) {
-    focusFirstInvalidField(formElement.value, found)
+  if (formElement.value && !focusFirstInvalidField(formElement.value, found) && found.fieldErrors.fecha) {
+    dayHeading.value?.focus()
   }
 }
 
 async function showSlots(): Promise<void> {
-  const errors: Record<string, string[]> = {}
-
   if (!form.servicio) {
-    errors.servicio_id = ['Elige un servicio.']
-  }
-
-  if (!form.fecha) {
-    errors.fecha = ['Elige el día de la cita.']
-  }
-
-  if (Object.keys(errors).length > 0) {
-    await showProblem(localProblem(errors))
-
+    await showProblem(localProblem({ servicio_id: ['Elige un servicio.'] }))
     return
   }
 
   problem.value = null
-  form.inicio = null
   await slots.load({ tienda: tienda.value, servicio: form.servicio, fecha: form.fecha })
+}
+
+function selectDay(day: string): void {
+  if (day < today.value) return
+  if (day === form.fecha && form.servicio && (slots.loading.value || slots.day.value === day)) return
+
+  form.fecha = day
+  void showSlots()
 }
 
 async function book(): Promise<void> {
@@ -136,8 +138,8 @@ async function book(): Promise<void> {
 
     if (!form.inicio && slots.slots.value.length > 0) {
       errors.inicia_en = ['Elige una hora de la lista.']
-    } else if (!form.inicio) {
-      errors.fecha = ['Elige el día y pulsa «Ver los horarios libres» para escoger la hora.']
+    } else if (form.servicio && !form.inicio) {
+      errors.fecha = ['Elige un día con horas libres para escoger la hora.']
     }
 
     await showProblem(localProblem(errors))
@@ -157,6 +159,7 @@ async function book(): Promise<void> {
 
   sending.value = true
   problem.value = null
+  const submittedDay = dayChoice
 
   const outcome = await callApi(() =>
     api.POST('/tiendas/{tienda}/citas', {
@@ -175,7 +178,11 @@ async function book(): Promise<void> {
 
   if (outcome.problem) {
     if (outcome.problem.kind === 'conflict') {
-      await slotTaken(outcome.problem)
+      if (submittedDay === dayChoice) {
+        await slotTaken(outcome.problem, submittedDay)
+      } else {
+        problem.value = outcome.problem
+      }
     } else if (outcome.problem.kind === 'validation') {
       await showProblem(perfumeMessages(outcome.problem))
     } else {
@@ -206,14 +213,17 @@ function perfumeMessages(found: ApiProblem): ApiProblem {
  * Someone else took the slot first (R14): the message of the API stays, the slots of the same day load again and the
  * focus goes to the first of them, or to the day when none is left. The service, the day and the perfumes stay.
  */
-async function slotTaken(found: ApiProblem): Promise<void> {
+async function slotTaken(found: ApiProblem, submittedDay: number): Promise<void> {
   form.inicio = null
-  await slots.load({ tienda: tienda.value, servicio: form.servicio, fecha: form.fecha })
+  slots.clear()
   problem.value = found
+  await slots.load({ tienda: tienda.value, servicio: form.servicio, fecha: form.fecha })
   await nextTick()
+  if (submittedDay !== dayChoice) return
 
   const firstSlot = formElement.value?.querySelector<HTMLInputElement>('input[name="inicia_en"]')
-  const target = firstSlot ?? dayField.value
+  const selectedDay = formElement.value?.querySelector<HTMLButtonElement>('button[name="fecha"]')
+  const target = firstSlot ?? selectedDay ?? dayHeading.value
   target?.focus()
 }
 
@@ -238,24 +248,34 @@ async function restoreChoice(): Promise<void> {
   const onlyService = serviceList.value.length === 1 ? serviceList.value[0]?.id : undefined
 
   form.servicio = serviceList.value.some((item) => item.id === asked) ? asked : (onlyService ?? '')
-  form.fecha = /^\d{4}-\d{2}-\d{2}$/.test(text(query.fecha)) ? text(query.fecha) : ''
+  const requestedDay = text(query.fecha)
+  form.fecha = requestedDay >= today.value && dayClock(requestedDay) ? requestedDay : today.value
 
   const ids = text(query.perfumes).split(',').filter(Boolean).slice(0, 20)
-  perfumes.value = ids.length > 0 ? await perfumesOf(ids) : []
+  const previousPerfumes = perfumes.value
+  const restoredPerfumes = perfumesOf(ids).then((found) => {
+    if (perfumes.value === previousPerfumes) perfumes.value = found
+  })
 
-  if (form.servicio && form.fecha) {
-    await slots.load({ tienda: tienda.value, servicio: form.servicio, fecha: form.fecha })
+  if (form.servicio) {
+    const restoringDay = dayChoice
+    await showSlots()
 
     const start = text(query.inicio)
-    form.inicio = slots.slots.value.some((slot) => slot.inicia_en === start) ? start : null
-    form.persona = people.value.some((person) => person.id === text(query.persona)) ? text(query.persona) : ''
+    if (restoringDay === dayChoice && !form.inicio && slots.slots.value.some((slot) => slot.inicia_en === start)) {
+      form.inicio = start
+      form.persona = people.value.some((person) => person.id === text(query.persona)) ? text(query.persona) : ''
+    }
   }
+
+  await restoredPerfumes
 }
 
 // Another service or another day makes the slots of the list useless: they belong to the previous choice.
 watch(
   [() => form.servicio, () => form.fecha],
   () => {
+    dayChoice++
     slots.clear()
     form.inicio = null
   },
@@ -269,13 +289,15 @@ watch(people, (current) => {
   }
 })
 
-onMounted(async () => {
+async function loadServicesAndChoice(): Promise<void> {
   await services.reload()
 
   if (services.data.value) {
     await restoreChoice()
   }
-})
+}
+
+onMounted(loadServicesAndChoice)
 </script>
 
 <template>
@@ -283,13 +305,13 @@ onMounted(async () => {
     <h1>Reservar una cita de prueba</h1>
     <div class="prose">
       <p>
-        En la cita pruebas en la piel los perfumes que quieras, con la ayuda de una persona de la tienda. Las horas son las
-        de la tienda. Puedes leer antes <RouterLink to="/ayuda#ayuda-citas">cómo funcionan las citas de prueba</RouterLink>.
+        Elige el día en el calendario, toca una hora libre y completa tu cita. Puedes leer antes
+        <RouterLink to="/ayuda#ayuda-citas">cómo funcionan las citas de prueba</RouterLink>.
       </p>
     </div>
 
     <LoadingState v-if="services.loading.value" message="Cargando los servicios…" />
-    <ErrorState v-else-if="services.problem.value" :problem="services.problem.value" @retry="services.reload" />
+    <ErrorState v-else-if="services.problem.value" :problem="services.problem.value" @retry="loadServicesAndChoice" />
     <EmptyState v-else-if="services.empty.value" message="Esta tienda todavía no ofrece citas de prueba.">
       <RouterLink :to="{ name: 'storefront', params: { tienda } }" class="action-link">Ver la vitrina</RouterLink>
     </EmptyState>
@@ -298,7 +320,7 @@ onMounted(async () => {
         <legend>Servicio</legend>
         <div class="choice-group__options">
           <label v-for="item in serviceList" :key="item.id" class="choice">
-            <input v-model="form.servicio" type="radio" name="servicio_id" :value="item.id" />
+            <input v-model="form.servicio" type="radio" name="servicio_id" :value="item.id" @change="showSlots" />
             <span class="choice__text">
               {{ describe(item) }}
               <span class="choice__detail">Hasta {{ item.maximo_perfumes }} perfumes</span>
@@ -309,86 +331,239 @@ onMounted(async () => {
       </fieldset>
       <p v-else-if="service" class="booking__service">Servicio: {{ describe(service) }}.</p>
 
-      <div class="form-field">
-        <label for="fecha">Día de la cita</label>
-        <p id="pista-fecha" class="field-hint">Elige el día y pulsa «Ver los horarios libres».</p>
-        <input
-          id="fecha"
-          ref="dayField"
-          v-model="form.fecha"
-          type="date"
-          name="fecha"
-          :min="today"
-          v-bind="fieldAttributes(problem, 'fecha', 'pista-fecha')"
-          @keydown.enter.prevent="showSlots"
-        />
-        <FieldError :problem="problem" field="fecha" />
-      </div>
-      <div class="form-actions">
-        <button
-          type="button"
-          class="button--secondary"
-          :aria-disabled="slots.loading.value ? 'true' : undefined"
-          @click="showSlots"
-        >
-          Ver los horarios libres
-        </button>
-      </div>
-      <!-- Always in the page, so screen readers announce how many slots there are. -->
-      <p class="results-summary" role="status">{{ slots.loading.value ? 'Buscando horarios libres…' : slots.summary.value }}</p>
-      <ProblemNotice v-if="slots.problem.value" :problem="slots.problem.value" />
-      <ProblemNotice v-if="problem?.kind === 'conflict'" :problem="problem" />
+      <div class="booking__agenda">
+        <div class="booking__calendar">
+          <MonthCalendar :selected="form.fecha" :today="today" :problem="problem" @select="selectDay" />
 
-      <SlotList
-        v-if="slots.slots.value.length > 0"
-        v-model:start="form.inicio"
-        :slots="slots.slots.value"
-        :day="slots.day.value"
-        :problem="problem"
-      />
+          <fieldset
+            v-if="people.length > 1"
+            class="choice-group"
+            v-bind="groupAttributes(problem, 'persona_id', 'pista-persona')"
+          >
+            <legend>Con quién</legend>
+            <p id="pista-persona" class="field-hint">Si no eliges, te atiende quien tenga menos citas ese día.</p>
+            <div class="choice-group__options">
+              <label class="choice">
+                <input
+                  v-model="form.persona"
+                  type="radio"
+                  name="persona_id"
+                  value=""
+                  v-bind="fieldAttributes(problem, 'persona_id', 'pista-persona')"
+                />
+                <span>Cualquier persona</span>
+              </label>
+              <label v-for="person in people" :key="person.id" class="choice">
+                <input
+                  v-model="form.persona"
+                  type="radio"
+                  name="persona_id"
+                  :value="person.id"
+                  v-bind="fieldAttributes(problem, 'persona_id', 'pista-persona')"
+                />
+                <span>{{ person.nombre }}</span>
+              </label>
+            </div>
+            <FieldError :problem="problem" field="persona_id" />
+          </fieldset>
+          <FieldError v-else :problem="problem" field="persona_id" />
+        </div>
 
-      <JoinWaitlist
-        v-else-if="slots.day.value && !slots.loading.value"
-        :key="`${form.servicio} ${slots.day.value}`"
-        :tienda="tienda"
-        :servicio="form.servicio"
-        :fecha="slots.day.value"
-        :return-path="choicePath"
-      />
+        <section class="booking__day" aria-labelledby="booking-day">
+          <div class="booking__day-header">
+            <button
+              type="button"
+              class="icon-button"
+              aria-label="Día anterior"
+              :aria-disabled="form.fecha <= today || undefined"
+              @click="selectDay(shiftCalendarDay(form.fecha, -1))"
+            ><span aria-hidden="true">‹</span></button>
+            <h2 id="booking-day" ref="dayHeading" tabindex="-1" v-bind="groupAttributes(problem, 'fecha')">
+              {{ formatCalendarDay(form.fecha) }}
+            </h2>
+            <button
+              type="button"
+              class="icon-button"
+              aria-label="Día siguiente"
+              @click="selectDay(shiftCalendarDay(form.fecha, 1))"
+            ><span aria-hidden="true">›</span></button>
+          </div>
+          <p class="field-hint">Hora de la tienda. Toca una hora libre para elegirla.</p>
+          <FieldError :problem="problem" field="fecha" />
+          <p class="results-summary" role="status">{{ slots.loading.value ? 'Buscando horarios libres…' : slots.summary.value }}</p>
+          <ProblemNotice v-if="slots.problem.value" :problem="slots.problem.value" />
+          <ProblemNotice v-if="problem?.kind === 'conflict'" :problem="problem" />
 
-      <div v-if="people.length > 1" class="form-field">
-        <label for="persona">Persona que te atiende</label>
-        <p id="pista-persona" class="field-hint">Si no eliges, te atiende quien tenga menos citas ese día.</p>
-        <select id="persona" v-model="form.persona" name="persona_id" v-bind="fieldAttributes(problem, 'persona_id', 'pista-persona')">
-          <option value="">Cualquiera de las personas disponibles</option>
-          <option v-for="person in people" :key="person.id" :value="person.id">{{ person.nombre }}</option>
-        </select>
-        <FieldError :problem="problem" field="persona_id" />
-      </div>
+          <SlotList
+            v-if="slots.slots.value.length > 0"
+            v-model:start="form.inicio"
+            :slots="slots.slots.value"
+            :day="slots.day.value"
+            :problem="problem"
+            :chosen-person="chosenPerson"
+            agenda
+          />
 
-      <PerfumePicker
-        v-if="service && service.maximo_perfumes > 0"
-        v-model:chosen="perfumes"
-        :tienda="tienda"
-        :max="service.maximo_perfumes"
-        :problem="problem"
-      />
+          <JoinWaitlist
+            v-else-if="slots.day.value && !slots.loading.value"
+            :key="form.servicio + ' ' + slots.day.value"
+            :tienda="tienda"
+            :servicio="form.servicio"
+            :fecha="slots.day.value"
+            :return-path="choicePath"
+          />
+        </section>
 
-      <ProblemNotice v-if="problem && problem.kind !== 'validation' && problem.kind !== 'conflict'" :problem="problem" />
-      <div class="form-actions">
-        <!-- aria-disabled and not disabled: the button keeps the focus while the appointment is booked. -->
-        <button v-if="isCustomer" type="submit" :aria-disabled="sending ? 'true' : undefined">
-          {{ sending ? 'Reservando la cita…' : 'Reservar la cita' }}
-        </button>
-        <RouterLink
-          v-else-if="!session.isSignedIn"
-          :to="{ name: 'sign-in', query: { redirect: choicePath } }"
-          class="button"
-        >
-          Inicia sesión para reservar
-        </RouterLink>
-        <p v-else class="booking__staff">Las citas de prueba se reservan con una cuenta de cliente.</p>
+        <aside class="booking__summary" aria-labelledby="booking-summary">
+          <h2 id="booking-summary">Nueva cita</h2>
+          <dl class="booking__details">
+            <div>
+              <dt>Día</dt>
+              <dd>{{ formatCalendarDay(form.fecha) }}</dd>
+            </div>
+            <div>
+              <dt>Hora de la tienda</dt>
+              <dd>{{ chosenSlot ? formatHours(chosenSlot.inicia_en, chosenSlot.termina_en, true) : 'Elige una hora libre.' }}</dd>
+            </div>
+            <div v-if="chosenSlot">
+              <dt>Con quién</dt>
+              <dd>{{ chosenPerson }}</dd>
+            </div>
+            <div v-if="profile?.lugar_cita">
+              <dt>Lugar</dt>
+              <dd>{{ profile.lugar_cita }}</dd>
+            </div>
+          </dl>
+          <p v-if="!service" class="field-hint">Elige un servicio para ver las horas libres.</p>
+
+          <PerfumePicker
+            v-if="service && service.maximo_perfumes > 0"
+            v-model:chosen="perfumes"
+            :tienda="tienda"
+            :max="service.maximo_perfumes"
+            :problem="problem"
+          />
+
+          <ProblemNotice v-if="problem && problem.kind !== 'validation' && problem.kind !== 'conflict'" :problem="problem" />
+          <div class="form-actions">
+            <button v-if="isCustomer" type="submit" :aria-disabled="sending ? 'true' : undefined">
+              {{ sending ? 'Reservando la cita…' : 'Reservar la cita' }}
+            </button>
+            <RouterLink
+              v-else-if="!session.isSignedIn"
+              :to="{ name: 'sign-in', query: { redirect: choicePath } }"
+              class="button"
+            >
+              Inicia sesión para reservar
+            </RouterLink>
+            <p v-else class="booking__staff">Las citas de prueba se reservan con una cuenta de cliente.</p>
+          </div>
+          <p class="field-hint">
+            Puedes cambiar la hora o cancelarla desde <RouterLink :to="{ name: 'appointments' }">«Mis citas»</RouterLink>.
+          </p>
+        </aside>
       </div>
     </form>
   </div>
 </template>
+
+<style scoped>
+.booking__form {
+  max-width: none;
+}
+
+.booking__agenda,
+.booking__calendar,
+.booking__day,
+.booking__summary {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  gap: 1rem;
+}
+
+.booking__agenda {
+  align-items: start;
+}
+
+.booking__day,
+.booking__summary {
+  background: var(--color-surface);
+  border: 1px solid var(--color-divider);
+  padding: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.booking__day-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  border-block-end: 1px solid var(--color-divider);
+  padding-block-end: 0.5rem;
+}
+
+.booking__day-header h2,
+.booking__summary h2 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.booking__day-header h2::first-letter {
+  text-transform: uppercase;
+}
+
+.booking__day-header button {
+  font-size: 1.5rem;
+}
+
+.booking__day-header button[aria-disabled='true'] {
+  color: var(--color-text-muted);
+  cursor: default;
+}
+
+.booking__day .results-summary:empty {
+  margin: 0;
+}
+
+.booking__summary {
+  border-color: var(--color-gold);
+}
+
+.booking__details {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.booking__details dt {
+  color: var(--color-text-muted);
+  font-weight: 700;
+}
+
+.booking__details dd {
+  margin: 0;
+}
+
+.booking__summary .form-actions > :is(button, .button) {
+  width: 100%;
+}
+
+.booking__summary .perfume-picker {
+  max-width: none;
+  padding-inline: 0.75rem;
+}
+
+@media (min-width: 66rem) {
+  .booking__agenda {
+    grid-template-columns: minmax(308px, 1fr) minmax(0, 1.3fr) minmax(17rem, 1fr);
+  }
+
+  .booking__summary {
+    position: sticky;
+    top: calc(var(--header-block-size, 7rem) + 1rem);
+    max-height: max(12rem, calc(100dvh - var(--header-block-size, 7rem) - 2rem));
+    overflow: auto;
+  }
+}
+</style>
