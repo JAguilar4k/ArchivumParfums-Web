@@ -1453,23 +1453,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/tiendas/{tienda}/notas": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List the distinct notes of the perfumes in the store showcase */
-        get: operations["catalog.showcase.notes"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/tiendas/{tienda}/perfumes/{perfume}": {
         parameters: {
             query?: never;
@@ -1479,6 +1462,23 @@ export interface paths {
         };
         /** Show a perfume of the showcase of the store of the address with its notes, tags and the presentations that can be sold */
         get: operations["catalog.showcase.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tiendas/{tienda}/notas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the notes available for filtering the store's showcase */
+        get: operations["catalog.showcase.notes"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2298,8 +2298,8 @@ export interface components {
             id: string;
             marca: string;
             nombre: string;
-            familia?: string | null;
-            foto_url?: string | null;
+            familia: string | null;
+            foto_url: string | null;
             foto_variantes?: {
                 ancho: number;
                 url: string;
@@ -2369,6 +2369,10 @@ export interface components {
             presentacion_ml: number;
             ml: number;
             precio: number;
+        };
+        /** ShowcaseNotes */
+        ShowcaseNotes: {
+            data: string[];
         };
         /** ShowcasePerfume */
         ShowcasePerfume: {
@@ -9767,25 +9771,26 @@ export interface operations {
             };
         };
     };
-    "catalog.showcase.notes": {
+    "catalog.showcase.show": {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 tienda: string;
+                perfume: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description The distinct notes of the store showcase in alphabetical order */
+            /** @description `ShowcasePerfumeDetail` */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        data: string[];
+                        data: components["schemas"]["ShowcasePerfumeDetail"];
                     };
                 };
             };
@@ -9809,27 +9814,24 @@ export interface operations {
             };
         };
     };
-    "catalog.showcase.show": {
+    "catalog.showcase.notes": {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 tienda: string;
-                perfume: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description `ShowcasePerfumeDetail` */
+            /** @description `ShowcaseNotes` */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        data: components["schemas"]["ShowcasePerfumeDetail"];
-                    };
+                    "application/json": components["schemas"]["ShowcaseNotes"];
                 };
             };
             /** @description Recurso no encontrado */
