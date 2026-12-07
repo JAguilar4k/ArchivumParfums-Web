@@ -6,13 +6,17 @@ type Perfume = Schemas['ShowcasePerfumeDetail']
 export const storeSlug = 'archivumparfums'
 export const storePath = `/tiendas/${storeSlug}`
 export const showcasePath = `${storePath}/vitrina`
-export const storeProfile: Schemas['PublicBusiness'] = {
+// Built apart and then typed, so the same data compiles with the contract before and after the API publishes
+// pasarela_por_defecto (Hexagonal #371): only an object literal is checked for properties the type does not have.
+const storeProfileData = {
   slug: storeSlug,
   nombre: 'ArchivumParfums',
   logo_url: null,
   lugar_cita: 'San Carlos, Costa Rica',
   zona_horaria: 'America/Costa_Rica',
+  pasarela_por_defecto: 'onvo' as const,
 }
+export const storeProfile: Schemas['PublicBusiness'] = storeProfileData
 
 function perfumeId(number: number): string {
   return `0193b0d4-0000-7000-8000-${number.toString(16).padStart(12, '0')}`
