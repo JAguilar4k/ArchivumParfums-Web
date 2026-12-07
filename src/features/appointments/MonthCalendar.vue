@@ -180,7 +180,7 @@ async function moveFocus(event: KeyboardEvent, day: string): Promise<void> {
   font-weight: 500;
 }
 
-.month-calendar__day:hover:not(:disabled) {
+.month-calendar__day:hover:not(:disabled, [aria-pressed='true']) {
   background: var(--color-surface-alt);
   color: var(--color-text);
 }

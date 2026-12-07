@@ -120,6 +120,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await form.getByLabel('Dirección de la vitrina').fill('archivumparfums')
       await form.getByRole('button', { name: 'Registrar la tienda' }).click()
       await expect(form.getByLabel('Dirección de la vitrina')).toBeFocused()
+      // Back to the top: the sticky header must not cover part of a link while axe measures it.
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
       await audit(page, 'Tiendas de la plataforma con errores')
 
       await page.getByRole('button', { name: 'Menú de mi cuenta' }).click()

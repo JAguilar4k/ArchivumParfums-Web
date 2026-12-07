@@ -246,6 +246,13 @@ async function submit(): Promise<void> {
   white-space: normal;
 }
 
+/* As tall as a button (2.5.5), also when the address takes two lines. */
+.platform-businesses__table td a {
+  display: inline-block;
+  min-height: var(--target-size);
+  padding-block: 0.6rem;
+}
+
 .platform-businesses__form .form-field + .form-field {
   margin-block-start: 1.25rem;
 }
