@@ -15,13 +15,21 @@ const session = useSessionStore()
 const route = useRoute()
 
 const groups = [
-  { id: 'ventas', label: 'Ventas', links: [{ name: 'panel-orders', label: 'Pedidos', under: ['panel-order'] }] },
+  {
+    id: 'ventas',
+    label: 'Ventas',
+    links: [
+      { name: 'panel-orders', label: 'Pedidos', under: ['panel-order'] },
+      { name: 'panel-sold-packs', label: 'Paquetes vendidos', under: [] },
+    ],
+  },
   {
     id: 'catalogo',
     label: 'Catálogo',
     links: [
       { name: 'panel-perfumes', label: 'Perfumes', under: ['panel-perfume', 'panel-perfume-new'] },
       { name: 'panel-bottles', label: 'Botellas para decants', under: ['panel-bottle'] },
+      { name: 'panel-packs', label: 'Paquetes de decants', under: [] },
     ],
   },
   {

@@ -56,6 +56,18 @@ export const panelRoutes: RouteRecordRaw[] = [
         meta: { title: 'Botella para decants' },
       },
       {
+        path: 'paquetes',
+        name: 'panel-packs',
+        component: () => import('./packs/PanelPacksView.vue'),
+        meta: { title: 'Paquetes de decants' },
+      },
+      {
+        path: 'paquetes-vendidos',
+        name: 'panel-sold-packs',
+        component: () => import('./packs/PanelSoldPacksView.vue'),
+        meta: { title: 'Paquetes vendidos' },
+      },
+      {
         path: 'tienda',
         name: 'panel-store',
         component: () => import('./settings/PanelStoreView.vue'),
