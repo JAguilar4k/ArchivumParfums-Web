@@ -66,7 +66,7 @@ watch(
     </template>
     <!-- Always in the page, so screen readers announce a cancellation. -->
     <p class="results-summary status-message" role="status">{{ notice }}</p>
-    <UnfinishedPaymentNotice :order-id="orderId" />
+    <UnfinishedPaymentNotice :order-id="orderId" :order="order" />
     <template v-if="!detail.loading.value && !detail.problem.value && order">
       <OrderSummary :order="order" />
       <p v-if="order.estado === 'confirmado' && order.por_cobrar_ahora === 0" class="order-view__free">

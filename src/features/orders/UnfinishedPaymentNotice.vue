@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import { api } from '@/api/client'
@@ -13,51 +13,75 @@ import { clearPendingPayment, readPendingPayment } from './pendingPayment'
  * going through "procesando": the gateway's cancel address ("Mis pedidos") or the back button (the order). The API
  * decides: the order says whether it was credited and the payment whether it failed, expired or still waits. A
  * payment that still waits was not confirmed, so the customer reads that nothing was charged if they left the
- * gateway without paying, and that "Pagar" opens it again. `orderId` limits the notice to one order.
+ * gateway without paying, and that "Pagar" opens it again. `orderId` limits the notice to one order; the view of
+ * that order passes the `order` it already loaded, so the notice does not ask for it again.
  */
-const props = defineProps<{ orderId?: string }>()
+const props = defineProps<{ orderId?: string; order?: Order | null }>()
 
 type Outcome = 'unfinished' | 'declined' | 'expired' | 'confirmed'
 
 const outcome = ref<Outcome | null>(null)
-const order = ref<Order | null>(null)
+const shownOrder = ref<Order | null>(null)
 const amount = ref(0)
 
-onMounted(async () => {
+// Each evaluation has a number, so an answer that arrives after the customer moved to another order is dropped.
+let evaluation = 0
+
+async function evaluate(): Promise<void> {
+  const current = ++evaluation
+  outcome.value = null
+  shownOrder.value = null
+  amount.value = 0
+
   const pending = readPendingPayment()
 
   if (!pending || (props.orderId && pending.orderId !== props.orderId)) {
     return
   }
 
-  const orderOutcome = await callApi(() =>
-    api.GET('/cuenta/pedidos/{pedido}', { params: { path: { pedido: pending.orderId } } }),
-  )
+  let loaded: Order
 
-  if (orderOutcome.problem) {
-    if (['not-found', 'forbidden'].includes(orderOutcome.problem.kind)) {
-      clearPendingPayment()
+  if (props.order?.id === pending.orderId) {
+    loaded = props.order
+  } else if (props.orderId) {
+    // The view of the order is still loading it; the watch runs again when it arrives.
+    return
+  } else {
+    const orderOutcome = await callApi(() =>
+      api.GET('/cuenta/pedidos/{pedido}', { params: { path: { pedido: pending.orderId } } }),
+    )
+
+    if (current !== evaluation) {
+      return
     }
 
-    return
+    if (orderOutcome.problem) {
+      if (['not-found', 'forbidden'].includes(orderOutcome.problem.kind)) {
+        clearPendingPayment()
+      }
+
+      return
+    }
+
+    loaded = orderOutcome.data.data
   }
 
-  order.value = orderOutcome.data.data
-
-  if (order.value.pagado > pending.paidBefore) {
+  if (loaded.pagado > pending.paidBefore) {
+    shownOrder.value = loaded
     outcome.value = 'confirmed'
     clearPendingPayment()
 
     return
   }
 
-  if (isClosed(order.value)) {
+  if (isClosed(loaded)) {
     clearPendingPayment()
 
     return
   }
 
   if (!pending.paymentId) {
+    shownOrder.value = loaded
     outcome.value = 'unfinished'
 
     return
@@ -65,6 +89,12 @@ onMounted(async () => {
 
   const paymentId = pending.paymentId
   const payment = await callApi(() => api.GET('/cuenta/pagos/{pago}', { params: { path: { pago: paymentId } } }))
+
+  if (current !== evaluation) {
+    return
+  }
+
+  shownOrder.value = loaded
 
   if (payment.problem) {
     outcome.value = 'unfinished'
@@ -86,23 +116,29 @@ onMounted(async () => {
       outcome.value = 'expired'
       clearPendingPayment()
       break
-    default:
+    case 'confirmado':
       outcome.value = 'confirmed'
       clearPendingPayment()
+      break
+    default:
+      // A refund is not news about this attempt: no notice, and the tab forgets the payment.
+      clearPendingPayment()
   }
-})
+}
+
+watch(() => [props.orderId, props.order?.id], evaluate, { immediate: true })
 </script>
 
 <template>
   <!-- Always in the page, so screen readers announce the outcome once the API answers. -->
   <div class="unfinished-payment" role="status">
-    <div v-if="outcome && order" class="unfinished-payment__box" :class="`unfinished-payment__box--${outcome}`">
+    <div v-if="outcome && shownOrder" class="unfinished-payment__box" :class="`unfinished-payment__box--${outcome}`">
       <template v-if="outcome === 'unfinished'">
         <p class="unfinished-payment__title"><strong>El pago no se completó.</strong></p>
         <p>
           La pasarela todavía no confirma ningún cobro<template v-if="amount"> de {{ formatColones(amount) }}</template>
-          para el <RouterLink v-if="!orderId" :to="{ name: 'order', params: { pedido: order.id } }" class="action-link">{{
-            orderTitle(order).toLowerCase() }}</RouterLink><template v-else>{{ orderTitle(order).toLowerCase() }}</template>.
+          para el <RouterLink v-if="!orderId" :to="{ name: 'order', params: { pedido: shownOrder.id } }" class="action-link">{{
+            orderTitle(shownOrder).toLowerCase() }}</RouterLink><template v-else>{{ orderTitle(shownOrder).toLowerCase() }}</template>.
           Si saliste de la página de pago sin pagar, no se te cobró nada: puedes volver a intentarlo con «Pagar». Si sí
           pagaste, la confirmación puede tardar unos minutos en aparecer aquí.
         </p>

@@ -1,3 +1,4 @@
+import { flushPromises } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { fakeApi, json, problem } from '@/api/__tests__/fakeApi'
@@ -69,6 +70,49 @@ describe('back from the gateway without paying', () => {
 
     expect(plain(wrapper.get('.unfinished-payment').text())).toBe('Pago confirmado. La tienda ya lo registró en tu pedido.')
     expect(sessionStorage.getItem(PENDING_PAYMENT_KEY)).toBeNull()
+  })
+
+  it('asks for the order only once on its own page, since the view already loaded it', async () => {
+    savePendingPayment({ orderId: ORDER_ID, paidBefore: 0, paymentId: PAYMENT_ID })
+    const { requests } = fakeApi({
+      [`GET ${ORDER_PATH}`]: () => json(200, { data: orderOf() }),
+      [PAYMENT_PATH]: () => json(200, { data: paymentOf() }),
+    })
+
+    await open(ORDER_PATH, 'cliente')
+
+    expect(requests.filter(({ url }) => new URL(url).pathname === `/api/v1${ORDER_PATH}`)).toHaveLength(1)
+  })
+
+  it('says nothing about a refunded payment and forgets it', async () => {
+    savePendingPayment({ orderId: ORDER_ID, paidBefore: 0, paymentId: PAYMENT_ID })
+    fakeApi({
+      [`GET ${ORDER_PATH}`]: () => json(200, { data: orderOf() }),
+      [PAYMENT_PATH]: () => json(200, { data: paymentOf({ estado: 'reembolsado' }) }),
+    })
+
+    const { wrapper } = await open(ORDER_PATH, 'cliente')
+
+    expect(wrapper.get('.unfinished-payment').text()).toBe('')
+    expect(sessionStorage.getItem(PENDING_PAYMENT_KEY)).toBeNull()
+  })
+
+  it('looks again when the customer moves from another order to the one that was paid', async () => {
+    const OTHER_ID = '0193b0d4-0000-7000-8000-0000000000b2'
+    savePendingPayment({ orderId: ORDER_ID, paidBefore: 0, paymentId: PAYMENT_ID })
+    fakeApi({
+      [`GET /cuenta/pedidos/${OTHER_ID}`]: () => json(200, { data: orderOf({ id: OTHER_ID }) }),
+      [`GET ${ORDER_PATH}`]: () => json(200, { data: orderOf() }),
+      [PAYMENT_PATH]: () => json(200, { data: paymentOf() }),
+    })
+
+    const { wrapper, router } = await open(`/cuenta/pedidos/${OTHER_ID}`, 'cliente')
+    expect(wrapper.get('.unfinished-payment').text()).toBe('')
+
+    await router.push(ORDER_PATH)
+    await flushPromises()
+
+    expect(plain(wrapper.get('.unfinished-payment').text())).toContain('El pago no se completó.')
   })
 
   it('says nothing on another order, nor when no payment left this tab', async () => {
