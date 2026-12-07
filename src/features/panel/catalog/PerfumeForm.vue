@@ -108,7 +108,7 @@ async function submit(): Promise<void> {
         <textarea id="perfume-descripcion" v-model="descripcion" name="descripcion" rows="4" v-bind="fieldAttributes(problem, 'descripcion')" />
         <FieldError :problem="problem" field="descripcion" />
       </div>
-      <!-- The hint names the three layers, so it sits with them in their own group (F8 of the audit of 06/12). -->
+      <!-- The hint names the three layers, so it sits with them in their own group. -->
       <fieldset class="panel-form__full">
         <legend>Notas</legend>
         <p id="pista-perfume-notas" class="field-hint">
