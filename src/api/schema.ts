@@ -379,6 +379,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tiendas/{tienda}/lista-de-espera": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Join the waiting list for a date with no matching free slots */
+        post: operations["scheduling.customer.waitlist.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cuenta/lista-de-espera": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the customer's waiting list entries, one business at a time */
+        get: operations["scheduling.customer.waitlist.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cuenta/lista-de-espera/{entrada}/aceptacion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept the open offer of an entry of the customer, which confirms its held appointment */
+        post: operations["scheduling.customer.waitlist.accept"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cuenta/lista-de-espera/{entrada}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Cancel a waiting entry owned by the customer of the session */
+        delete: operations["scheduling.customer.waitlist.destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/panel/botellas": {
         parameters: {
             query?: never;
@@ -740,7 +808,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Receive a notice of ONVO Pay, whose origin is the secret ONVO sends in `X-Webhook-Secret` */
+        /** Receive a notice of ONVO Pay, whose origin is the signature ONVO sends in `X-Onvo-Signature` */
         post: operations["payments.webhooks.onvo"];
         delete?: never;
         options?: never;
@@ -1256,6 +1324,39 @@ export interface components {
             ml_por_decant: number;
             estado: string;
             vence_en: string;
+        };
+        /** CustomerWaitlistEntry */
+        CustomerWaitlistEntry: {
+            id: string;
+            tienda: {
+                id: string;
+                nombre: string;
+                slug: string;
+            };
+            servicio: {
+                id: string;
+                nombre: string;
+            };
+            fecha: string;
+            /** @enum {string|null} */
+            franja: "manana" | "tarde" | "noche" | null;
+            persona: {
+                id: string | null;
+                nombre: string;
+            } | null;
+            /** @enum {string} */
+            estado: "en_espera" | "ofrecida" | "aceptada" | "vencida" | "cancelada";
+            oferta_vence_en: string | null;
+            cita: {
+                id: string;
+                estado: string;
+                inicia_en: string;
+                termina_en: string;
+                persona: {
+                    id: string;
+                    nombre: string;
+                };
+            } | null;
         };
         /** ManualPaymentResource */
         ManualPaymentResource: {
@@ -1944,6 +2045,17 @@ export interface components {
             correo: string;
             contrasena: string;
             dispositivo: string;
+        };
+        /** StoreWaitlistEntry */
+        StoreWaitlistEntry: {
+            /** Format: uuid */
+            servicio_id: string;
+            /** Format: date */
+            fecha: string;
+            /** @enum {string|null} */
+            franja?: "manana" | "tarde" | "noche" | null;
+            /** Format: uuid */
+            persona_id?: string | null;
         };
         /** UpdateBusinessProfileRequest */
         UpdateBusinessProfileRequest: {
@@ -3643,6 +3755,271 @@ export interface operations {
             };
             /** @description Acción no permitida */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Error interno */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "scheduling.customer.waitlist.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tienda: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoreWaitlistEntry"];
+            };
+        };
+        responses: {
+            /** @description `CustomerWaitlistEntry` */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["CustomerWaitlistEntry"];
+                    };
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Acción no permitida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso no encontrado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Conflicto */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Datos inválidos */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemaDeValidacion"];
+                };
+            };
+            /** @description Error interno */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "scheduling.customer.waitlist.index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Array of `CustomerWaitlistEntry` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["CustomerWaitlistEntry"][];
+                    };
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Acción no permitida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Error interno */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "scheduling.customer.waitlist.accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entrada: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `CustomerWaitlistEntry` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["CustomerWaitlistEntry"];
+                    };
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Acción no permitida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso no encontrado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Conflicto */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Error interno */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "scheduling.customer.waitlist.destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entrada: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Acción no permitida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso no encontrado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Conflicto */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7053,6 +7430,7 @@ export interface operations {
                 clima?: "calido" | "templado" | "frio" | null;
                 ocasion?: string | null;
                 precio_maximo?: number | null;
+                con_decants?: boolean | null;
                 pagina?: number;
                 por_pagina?: number;
             };

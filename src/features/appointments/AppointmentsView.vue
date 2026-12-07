@@ -9,6 +9,7 @@ import EmptyState from '@/shared/EmptyState.vue'
 import ErrorState from '@/shared/ErrorState.vue'
 import LoadingState from '@/shared/LoadingState.vue'
 import { useApiData } from '@/shared/useApiData'
+import AppointmentsNav from './AppointmentsNav.vue'
 import { appointmentLinkText, namedItems, statusLabel } from './appointment'
 import { formatHours } from './time'
 
@@ -62,12 +63,7 @@ watch(
 <template>
   <div class="page appointments">
     <h1 ref="heading" tabindex="-1">{{ title }}</h1>
-    <nav class="sub-nav" aria-label="Tus citas">
-      <ul>
-        <li><RouterLink :to="{ name: 'appointments' }">Próximas</RouterLink></li>
-        <li><RouterLink :to="{ name: 'past-appointments' }">Pasadas</RouterLink></li>
-      </ul>
-    </nav>
+    <AppointmentsNav />
     <!-- Always in the page, so screen readers announce a new page of results. -->
     <p class="results-summary" role="status">{{ notice }}</p>
 
