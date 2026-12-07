@@ -40,6 +40,14 @@ const all = [
     ],
   },
   {
+    id: 'compras',
+    label: 'Compras',
+    links: [
+      { name: 'panel-suppliers', label: 'Proveedores', under: [] },
+      { name: 'panel-purchase-orders', label: 'Órdenes de compra', under: ['panel-purchase-order'] },
+    ],
+  },
+  {
     id: 'tienda',
     label: 'Tienda',
     links: [

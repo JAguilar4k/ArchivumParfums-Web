@@ -20,7 +20,31 @@ const exported = {
   cuenta: { id: '0193b0d4-0000-7000-8000-000000000020', nombre: 'Ana Cliente', correo: 'ana@example.test', privacidad_aceptada_en: null, version_aviso_privacidad: null },
   tiendas: [{ id: store.id, nombre: store.nombre, telefono: '8888-0001', ...history }],
 }
-const supplier = { id: '0193b0d4-0000-7000-8000-000000000041', nombre: 'Distribuidora Aroma', telefono: null, correo: null, notas: null, activo: true }
+const supplier = {
+  id: '0193b0d4-0000-7000-8000-000000000041', nombre: 'Distribuidora Aroma', contacto: 'Ana Proveedora',
+  telefono: null, correo: null, notas: null, activo: true, dias_de_entrega: 21, por_llegar: 2, pagado: 45000, por_pagar: 45000,
+}
+const purchase = {
+  id: '0193b0d4-0000-7000-8000-000000000042', estado: 'pagada',
+  proveedor: { id: supplier.id, nombre: supplier.nombre }, costo_total: 45000, pagado: 45000, referencia: 'Factura 810',
+  notas: null, creada_en: '2026-12-01T16:00:00Z', enviada_en: '2026-12-02T16:00:00Z',
+  esperada_en: '2026-12-23T16:00:00Z', recibida_en: null,
+  lineas: [{
+    id: '0193b0d4-0000-7000-8000-000000000043', presentacion_id: '0193b0d4-0000-7000-8000-000000000044',
+    perfume: 'Noche de Cedro', ml: 100, cantidad: 1, costo_unitario: 45000, cantidad_recibida: 0, lineas_de_pedido: [],
+  }],
+}
+const sentPurchase = {
+  ...purchase, id: '0193b0d4-0000-7000-8000-000000000045', estado: 'enviada', pagado: 0, referencia: null,
+}
+const confirmedOrder = {
+  id: '0193b0d4-0000-7000-8000-000000000046', cliente: { nombre: 'Ana Cliente' },
+  creado_en: '2026-11-30T16:00:00Z', estado: 'confirmado',
+  lineas: [{
+    id: '0193b0d4-0000-7000-8000-000000000047', tipo: 'botella', estado: 'pendiente',
+    perfume: 'Bosque de ámbar', presentacion_ml: 100, cantidad: 1,
+  }],
+}
 const catalogImport = { id: '0193b0d4-0000-7000-8000-000000000040', proveedor: { id: supplier.id, nombre: supplier.nombre }, estado: 'previewed', creada_en: '2026-12-01T16:00:00Z' }
 const preview = {
   ...catalogImport,
@@ -66,6 +90,9 @@ async function mockViews(page: Page) {
     ['/cuenta/lista-de-espera', paginated([waiting])],
     ['/cuenta/datos', exported],
     ['/panel/proveedores', paginated([supplier])],
+    ['/panel/ordenes-de-compra', paginated([purchase, sentPurchase])],
+    [`/panel/ordenes-de-compra/${purchase.id}`, { data: purchase }],
+    [`/panel/ordenes-de-compra/${sentPurchase.id}`, { data: sentPurchase }],
     ['/panel/importaciones', paginated([catalogImport])],
     [`/panel/importaciones/${catalogImport.id}`, { data: preview }],
     ['/panel/paquetes', { data: [plan] }],
@@ -81,6 +108,10 @@ async function mockViews(page: Page) {
   ] as const) {
     await page.route((url) => url.pathname === `/api/v1${path}`, (route) => route.fulfill({ json: body }))
   }
+  await page.route(
+    (url) => url.pathname === '/api/v1/panel/pedidos' && url.searchParams.get('estado') === 'confirmado',
+    (route) => route.fulfill({ json: paginated([confirmedOrder]) }),
+  )
 }
 
 async function audit(page: Page, name: string) {
@@ -109,6 +140,10 @@ const ownerViews = [
   ['/panel/paquetes', 'Paquetes de decants', plan.nombre],
   ['/panel/paquetes-vendidos', 'Paquetes vendidos', soldPack.cliente.nombre],
   ['/panel/reportes?desde=2026-12-01&hasta=2026-12-07', 'Reportes', bestSeller.perfume.nombre],
+  ['/panel/proveedores', 'Proveedores', supplier.contacto],
+  ['/panel/ordenes-de-compra', 'Órdenes de compra', confirmedOrder.lineas[0]!.perfume],
+  [`/panel/ordenes-de-compra/${purchase.id}`, 'Orden de compra', 'Recepción de la orden'],
+  [`/panel/ordenes-de-compra/${sentPurchase.id}`, 'Orden de compra', 'Pago al proveedor'],
 ] as const
 
 for (const colorScheme of ['light', 'dark'] as const) {

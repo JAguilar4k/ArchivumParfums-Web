@@ -89,6 +89,24 @@ export const panelRoutes: RouteRecordRaw[] = [
         meta: { title: 'Reportes' },
       },
       {
+        path: 'proveedores',
+        name: 'panel-suppliers',
+        component: () => import('./suppliers/PanelSuppliersView.vue'),
+        meta: { title: 'Proveedores' },
+      },
+      {
+        path: 'ordenes-de-compra',
+        name: 'panel-purchase-orders',
+        component: () => import('./suppliers/PanelPurchaseOrdersView.vue'),
+        meta: { title: 'Órdenes de compra' },
+      },
+      {
+        path: 'ordenes-de-compra/:orden',
+        name: 'panel-purchase-order',
+        component: () => import('./suppliers/PanelPurchaseOrderView.vue'),
+        meta: { title: 'Orden de compra' },
+      },
+      {
         path: 'tienda',
         name: 'panel-store',
         component: () => import('./settings/PanelStoreView.vue'),
