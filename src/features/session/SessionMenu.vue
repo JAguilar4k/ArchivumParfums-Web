@@ -56,6 +56,7 @@ async function signOut(): Promise<void> {
       <div v-show="open" id="session-menu-links" class="session-menu__panel">
         <p class="session-menu__name">{{ session.account?.nombre }}</p>
         <RouterLink v-if="session.role === 'cliente'" :to="{ name: 'orders' }">Mis pedidos</RouterLink>
+        <RouterLink v-if="session.role === 'cliente'" :to="{ name: 'my-packs' }">Mis paquetes</RouterLink>
         <RouterLink v-if="session.role === 'cliente'" :to="{ name: 'appointments' }">Mis citas</RouterLink>
         <RouterLink v-if="session.role === 'dueno'" :to="{ name: 'panel' }">Panel de la tienda</RouterLink>
         <RouterLink v-if="session.role === 'administrador_plataforma'" :to="{ name: 'platform-businesses' }">

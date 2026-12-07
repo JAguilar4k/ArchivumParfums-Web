@@ -4,6 +4,8 @@ import { RouterLink } from 'vue-router'
 
 import { api } from '@/api/client'
 import { callApi, type ApiProblem } from '@/api/problem'
+import { loadCustomerPacks } from '@/features/packs/customerPacks'
+import { usePageTitle } from '@/shared/pageChanges'
 import { statusLabel, type Order } from './order'
 import OrderSummary from './OrderSummary.vue'
 import { clearPendingPayment, POLL_DURATION_MS, POLL_INTERVAL_MS, readPendingPayment } from './pendingPayment'
@@ -19,8 +21,13 @@ import { clearPendingPayment, POLL_DURATION_MS, POLL_INTERVAL_MS, readPendingPay
 type State = 'waiting' | 'confirmed' | 'closed' | 'declined' | 'expired' | 'timeout' | 'missing' | 'failed'
 
 const pending = readPendingPayment()
+const isPackPayment = pending !== null && 'packId' in pending
+const heading = isPackPayment ? 'Pago del paquete' : 'Pago del pedido'
+usePageTitle(() => heading)
+
 const state = ref<State>(pending ? 'waiting' : 'missing')
 const order = ref<Order | null>(null)
+const closedPack = ref('')
 const problem = ref<ApiProblem | null>(null)
 let timer: ReturnType<typeof setTimeout> | null = null
 let elapsed = 0
@@ -42,15 +49,18 @@ const statusText = computed(() => {
     case 'waiting':
       return 'Procesando tu pago…'
     case 'confirmed':
-      return 'Pago confirmado.'
+      return isPackPayment ? 'Pago confirmado. Tu paquete está activo.' : 'Pago confirmado.'
     case 'closed':
+      if (isPackPayment) return closedPack.value
       return order.value ? `El pedido está «${statusLabel(order.value.estado)}», así que el pago no se aplicó.` : ''
     case 'declined':
+      if (isPackPayment) return 'El pago del paquete fue rechazado. Puedes volver a comprarlo en la tienda.'
       return 'El pago fue rechazado. Consulta el pedido para volver a intentarlo.'
     case 'expired':
+      if (isPackPayment) return 'El intento de pago del paquete venció. Puedes volver a comprarlo en la tienda.'
       return 'El intento de pago venció. Consulta el pedido para volver a intentarlo.'
     case 'timeout':
-      return 'Tu pago sigue en proceso. Verás su estado en «Mis pedidos» cuando la pasarela lo confirme.'
+      return `Tu pago sigue en proceso. Verás su estado en «${isPackPayment ? 'Mis paquetes' : 'Mis pedidos'}» cuando la pasarela lo confirme.`
     case 'missing':
       return 'No hay un pago en curso en esta pestaña. Revisa el estado de tus pedidos en «Mis pedidos».'
     case 'failed':
@@ -62,6 +72,8 @@ const statusText = computed(() => {
 
 /** The problem of the order in one sentence: "No encontrado" and "Sin permiso" have no page of their own here. */
 function failureText(found: ApiProblem | null): string {
+  if (isPackPayment) return found?.message ?? ''
+
   if (found?.kind === 'not-found') {
     return 'No encontramos el pedido de este pago. Revisa tus pedidos en «Mis pedidos».'
   }
@@ -78,38 +90,56 @@ async function check(): Promise<void> {
     return
   }
 
-  const outcome = await callApi(() =>
-    api.GET('/cuenta/pedidos/{pedido}', { params: { path: { pedido: pending.orderId } } }),
-  )
+  let lookupProblem: ApiProblem | null
+  if ('packId' in pending) {
+    const outcome = await loadCustomerPacks()
+    if (stopped) return
 
-  if (stopped) {
-    return
-  }
+    lookupProblem = outcome.problem
+    const pack = outcome.data?.data.find(({ id }) => id === pending.packId)
 
-  if (outcome.problem) {
-    // The order is gone or not this account's: asking again changes nothing. Any other failure may pass.
-    if (['not-found', 'forbidden', 'unauthenticated'].includes(outcome.problem.kind)) {
-      problem.value = outcome.problem
-      state.value = 'failed'
-
-      return
-    }
-  } else {
-    order.value = outcome.data.data
-
-    if (order.value.pagado > pending.paidBefore) {
+    if (pack?.estado === 'activo') {
       state.value = 'confirmed'
       clearPendingPayment()
 
       return
     }
 
-    if (order.value.estado === 'cancelado' || order.value.estado === 'vencido') {
+    if (pack?.estado === 'vencido' || pack?.estado === 'agotado') {
       state.value = 'closed'
+      closedPack.value = pack.estado === 'vencido' ? 'El paquete venció.' : 'Ya usaste todos los decants de este paquete.'
       clearPendingPayment()
 
       return
     }
+  } else {
+    const outcome = await callApi(() =>
+      api.GET('/cuenta/pedidos/{pedido}', { params: { path: { pedido: pending.orderId } } }),
+    )
+    if (stopped) return
+
+    lookupProblem = outcome.problem
+    if (outcome.data) {
+      order.value = outcome.data.data
+
+      if (order.value.pagado > pending.paidBefore) {
+        state.value = 'confirmed'
+        clearPendingPayment()
+        return
+      }
+
+      if (order.value.estado === 'cancelado' || order.value.estado === 'vencido') {
+        state.value = 'closed'
+        clearPendingPayment()
+        return
+      }
+    }
+  }
+
+  if (lookupProblem && ['not-found', 'forbidden', 'unauthenticated'].includes(lookupProblem.kind)) {
+    problem.value = lookupProblem
+    state.value = 'failed'
+    return
   }
 
   const paymentId = pending.paymentId
@@ -154,12 +184,13 @@ onUnmounted(() => {
 
 <template>
   <div class="page payment-processing">
-    <h1>Pago del pedido</h1>
+    <h1>{{ heading }}</h1>
     <p class="payment-processing__status" :class="STATE_CLASSES[state]" role="status">{{ statusText }}</p>
     <p v-if="state === 'waiting'" class="payment-processing__hint">
       Esta página se actualiza sola cuando la pasarela confirme el pago a la tienda. Puede tardar hasta 2 minutos.
     </p>
     <OrderSummary v-if="state === 'confirmed' && order" :order="order" />
-    <RouterLink :to="{ name: 'orders' }" class="action-link">Ver mis pedidos</RouterLink>
+    <RouterLink v-if="isPackPayment" :to="{ name: 'my-packs' }" class="action-link">Ver mis paquetes</RouterLink>
+    <RouterLink v-else :to="{ name: 'orders' }" class="action-link">Ver mis pedidos</RouterLink>
   </div>
 </template>

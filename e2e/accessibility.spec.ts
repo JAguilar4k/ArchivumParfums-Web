@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
-import { featuredPerfume, perfumePath, platformAdmin, showcasePath, storePath } from './demo'
+import { featuredPerfume, packPlan, perfumePath, platformAdmin, showcasePath, storePath } from './demo'
 import { mockApi } from './mockApi'
 import { signIn } from './signIn'
 
@@ -100,6 +100,40 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await form.getByRole('button', { name: 'Registrar la tienda' }).click()
       await expect(form.getByLabel('Dirección de la vitrina')).toBeFocused()
       await audit(page, 'Tiendas de la plataforma con errores')
+
+      await page.getByRole('button', { name: 'Menú de mi cuenta' }).click()
+      await page.getByRole('button', { name: 'Cerrar sesión' }).click()
+      await expect(page.getByRole('heading', { level: 1, name: 'Inicio' })).toBeVisible()
+      await page.goto(`${storePath}/paquetes`)
+      await expect(page.getByRole('heading', { level: 2, name: packPlan.nombre })).toBeVisible()
+      await audit(page, 'Paquetes de decants para visitantes')
+      await page.getByRole('link', { name: `Inicia sesión para comprar ${packPlan.nombre}` }).click()
+      await signIn(page)
+
+      const methods = page.getByRole('group', { name: 'Métodos de pago' })
+      await expect(methods.getByRole('radio', { name: 'Tarjeta' })).toBeChecked()
+      await audit(page, 'Paquetes de decants con métodos de pago')
+      await methods.getByRole('radio', { name: 'PayPal' }).check()
+      await page.getByRole('button', { name: /^Pagar .+ con PayPal/ }).click()
+      const continuePayment = page.getByRole('button', { name: 'Continuar al pago' })
+      await expect(continuePayment).toBeFocused()
+      await audit(page, 'Paquetes de decants con cobro en dólares')
+      await continuePayment.click()
+
+      await expect(page.getByRole('heading', { level: 1, name: 'Pago del paquete' })).toBeVisible()
+      await expect(page.locator('.payment-processing [role="status"]')).toHaveText('Procesando tu pago…')
+      await audit(page, 'Pago del paquete en proceso')
+      await page.getByRole('link', { name: 'Ver mis paquetes' }).click()
+      await expect(page.getByRole('heading', { level: 1, name: 'Mis paquetes' })).toBeVisible()
+      await expect(page.getByRole('main').getByText('Pendiente de pago')).toBeVisible()
+      await audit(page, 'Mis paquetes')
+
+      await page.goto(perfumePath())
+      await page.getByRole('radio', { name: /^Decant de 5/ }).check()
+      await page.getByRole('button', { name: 'Agregar al carrito el decant de 5 mililitros' }).click()
+      await page.getByRole('dialog', { name: /^Tu carrito/ }).getByRole('link', { name: 'Hacer el pedido' }).click()
+      await page.getByLabel('Cómo pagar este decant').selectOption({ label: `${packPlan.nombre} (3 de saldo)` })
+      await audit(page, 'Carrito con canje de paquete')
     })
   }
 }
@@ -115,6 +149,7 @@ test('does not overflow horizontally at 320 px in pages or drawers', async ({ pa
     ['/crear-cuenta', /^Crear (una )?cuenta$/],
     [`${storePath}/citas/nueva`, 'Reservar una cita de prueba'],
     [`${storePath}/recomendaciones`, 'Pedir una recomendación'],
+    [`${storePath}/paquetes`, 'Paquetes de decants'],
   ] as const) {
     await page.goto(path)
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()

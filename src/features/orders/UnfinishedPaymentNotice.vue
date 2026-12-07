@@ -35,7 +35,7 @@ async function evaluate(): Promise<void> {
 
   const pending = readPendingPayment()
 
-  if (!pending || (props.orderId && pending.orderId !== props.orderId)) {
+  if (!pending || !('orderId' in pending) || (props.orderId && pending.orderId !== props.orderId)) {
     return
   }
 

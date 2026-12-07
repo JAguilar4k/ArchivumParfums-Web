@@ -116,12 +116,15 @@ export const useCartStore = defineStore('cart', () => {
   }
 
   /** The body of the order: identities and quantities only, never a price. */
-  function orderLines(tienda: string): OrderLineInput[] {
-    return linesOf(tienda).map((line) =>
-      line.kind === 'bottle'
-        ? { presentacion_id: line.presentationId, cantidad: line.quantity }
-        : { botella_id: line.bottleId, ml: line.ml },
-    )
+  function orderLines(tienda: string, packs?: ReadonlyMap<CartLine, string>): OrderLineInput[] {
+    return linesOf(tienda).map((line) => {
+      if (line.kind === 'bottle') {
+        return { presentacion_id: line.presentationId, cantidad: line.quantity }
+      }
+
+      const packId = packs?.get(line)
+      return { botella_id: line.bottleId, ml: line.ml, ...(packId ? { paquete_id: packId } : {}) }
+    })
   }
 
   function save(tienda: string): void {
