@@ -205,7 +205,7 @@ async function submit(): Promise<void> {
             </fieldset>
             <div class="form-field">
               <label for="ajuste-cambio">Tipo de cambio del dólar (opcional)</label>
-              <p id="pista-ajuste-cambio" class="field-hint">Colones por dólar para cobrar con PayPal. Vacío: lo decide el sistema.</p>
+              <p id="pista-ajuste-cambio" class="field-hint">Colones por dólar para cobrar con PayPal. Si lo dejas vacío, tus clientes no pueden pagar con PayPal.</p>
               <input id="ajuste-cambio" v-model="cambio" name="ajustes.tipo_cambio_usd" type="text" inputmode="decimal" autocomplete="off" v-bind="fieldAttributes(problem, 'ajustes.tipo_cambio_usd', 'pista-ajuste-cambio')" />
               <FieldError :problem="problem" field="ajustes.tipo_cambio_usd" />
             </div>
