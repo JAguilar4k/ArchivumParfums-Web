@@ -29,6 +29,21 @@ test('opens Inicio, redirects old filters, and preserves the catalog URL and pag
   await expect(page.getByRole('main').getByRole('status').filter({ hasText: /Mostrando 1–14 de 14 perfumes/ })).toBeVisible()
 })
 
+test('opens the perfume from any part of its card, except from the button of the cart', async ({ page }) => {
+  await mockApi(page)
+  await page.goto(showcasePath)
+  const link = page.getByRole('link', { name: `${featuredPerfume.marca} ${featuredPerfume.nombre}`, exact: true })
+  const card = page.locator('.perfume-card').filter({ has: link })
+
+  await card.getByRole('button', { name: /^Agregar al carrito/ }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await expect(page).toHaveURL(showcasePath)
+  await page.keyboard.press('Escape')
+
+  await card.click({ position: { x: 40, y: 80 } })
+  await expect(page).toHaveURL(perfumePath())
+})
+
 test('requests a smaller photo for a catalog card than for the perfume detail', async ({ page }) => {
   const media = 'https://media.archivum.test'
   const variant = (width: number) => `${media}/cdn-cgi/image/width=${width},fit=contain/perfume.jpg`
