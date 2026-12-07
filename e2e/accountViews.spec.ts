@@ -37,6 +37,14 @@ const soldPack = {
   decants_totales: 5, decants_restantes: 2, ml_por_decant: 5, estado: 'vencido', vence_en: '2026-11-30T21:00:00Z',
 }
 
+const agendaDay = '2035-12-12'
+const appointment = {
+  id: '0193b0d4-0000-7000-8000-0000000000f1', estado: 'confirmada', cliente: { id: '0193b0d4-0000-7000-8000-0000000000f2', nombre: 'Ana Cliente' },
+  servicio: waiting.servicio, persona: { id: '0193b0d4-0000-7000-8000-0000000000f3', nombre: 'Leo Colaborador' },
+  inicia_en: `${agendaDay}T09:00:00-06:00`, termina_en: `${agendaDay}T09:45:00-06:00`,
+  perfumes: [{ id: '0193b0d4-0000-7000-8000-0000000000f4', marca: 'Maison Noctis', nombre: 'Oud Nocturno' }],
+}
+
 function paginated(data: unknown[]) {
   return {
     data,
@@ -57,6 +65,7 @@ async function mockViews(page: Page) {
     ['/panel/importaciones', paginated([catalogImport])],
     [`/panel/importaciones/${catalogImport.id}`, { data: preview }],
     ['/panel/paquetes', { data: [plan] }],
+    ['/panel/citas', { data: [appointment] }],
     ['/panel/paquetes-vendidos', paginated([soldPack])],
   ] as const) {
     await page.route((url) => url.pathname === `/api/v1${path}`, (route) => route.fulfill({ json: body }))
@@ -82,6 +91,8 @@ const customerViews = [
 ] as const
 
 const ownerViews = [
+  [`/panel/agenda?fecha=${agendaDay}`, 'Agenda', appointment.cliente.nombre],
+  [`/panel/agenda?vista=semana&fecha=${agendaDay}`, 'Agenda', 'Sin citas.'],
   ['/panel/importaciones', 'Importar catálogo', supplier.nombre],
   [`/panel/importaciones/${catalogImport.id}`, 'Vista previa de la importación', 'Falta el nombre.'],
   ['/panel/paquetes', 'Paquetes de decants', plan.nombre],

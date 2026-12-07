@@ -777,7 +777,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * List the agenda of the store of the session (#137): the owner sees every appointment and may narrow it to one
+         *     person, and a collaborator sees only its own even when the query names another person, because the person comes
+         *     from the session and never from the request
+         */
+        get: operations["scheduling.business.appointments.index"];
         put?: never;
         /**
          * Book a trial appointment for a customer of the store of the session. The route carries the ability the matrix of
@@ -785,6 +790,27 @@ export interface paths {
          *     named in the body never changes the store of the appointment
          */
         post: operations["scheduling.business.appointments.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/panel/citas/{cita}/asistencia": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a confirmed appointment of the store of the session as attended or as not attended (#138). The route carries
+         *     the ability the matrix of #102 gives to the owner and to the staff, and the use case keeps a collaborator to its
+         *     own appointments: one of another person answers as one that does not exist
+         */
+        post: operations["scheduling.business.appointments.attendance"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1524,6 +1550,10 @@ export interface components {
             ml: number;
             motivo: string;
         };
+        /** AgendaChannelResource */
+        AgendaChannelResource: {
+            auth: string;
+        };
         /**
          * AuthorizeAgendaChannel
          * @description What Echo sends to ask for a private channel; Pusher fixes the names of the fields.
@@ -2260,6 +2290,10 @@ export interface components {
             ml: number;
             precio_venta: number;
         };
+        /** RecordAttendanceRequest */
+        RecordAttendanceRequest: {
+            asistio: boolean;
+        };
         /** RefundResource */
         RefundResource: {
             id: string;
@@ -2366,6 +2400,26 @@ export interface components {
             id: string;
             ml: number;
             precio_venta: number;
+        };
+        /** StaffAppointmentResource */
+        StaffAppointmentResource: {
+            id: string;
+            estado: string;
+            cliente: {
+                id: string;
+                nombre: string;
+            };
+            servicio: {
+                id: string;
+                nombre: string;
+            };
+            persona: {
+                id: string;
+                nombre: string;
+            };
+            inicia_en: string;
+            termina_en: string;
+            perfumes: unknown[];
         };
         /** StoreAccountRequest */
         StoreAccountRequest: {
@@ -3002,14 +3056,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description `AgendaChannelResource` */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        auth: string;
-                    };
+                    "application/json": components["schemas"]["AgendaChannelResource"];
                 };
             };
             /** @description No autenticado */
@@ -6507,6 +6560,70 @@ export interface operations {
             };
         };
     };
+    "scheduling.business.appointments.index": {
+        parameters: {
+            query?: {
+                fecha?: string | null;
+                desde?: string | null;
+                hasta?: string | null;
+                persona?: string | null;
+                estado?: "confirmada" | "apartada" | "cancelada" | "atendida" | "no_asistio" | "vencida" | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Array of `StaffAppointmentResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["StaffAppointmentResource"][];
+                    };
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Acción no permitida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Datos inválidos */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemaDeValidacion"];
+                };
+            };
+            /** @description Error interno */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
     "scheduling.business.appointments.store": {
         parameters: {
             query?: never;
@@ -6542,6 +6659,79 @@ export interface operations {
             };
             /** @description Acción no permitida */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Datos inválidos */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemaDeValidacion"];
+                };
+            };
+            /** @description Error interno */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "scheduling.business.appointments.attendance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cita: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordAttendanceRequest"];
+            };
+        };
+        responses: {
+            /** @description `CustomerAppointmentResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["CustomerAppointmentResource"];
+                    };
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Acción no permitida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso no encontrado */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

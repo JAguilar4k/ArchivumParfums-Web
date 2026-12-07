@@ -11,7 +11,7 @@ Playwright abre cada vista contra la API simulada y axe-core busca violaciones d
 | Inicio, vitrina con filtros, detalle del perfume, carrito, iniciar sesión, crear cuenta, reserva, recomendador, paquetes, pago del paquete y tiendas de la plataforma | `e2e/accessibility.spec.ts` | 1280 y 390 px |
 | Métodos de pago del pedido, con teclado | `e2e/checkout.spec.ts` | 1280 px |
 | Ayuda, mis citas, mis pedidos, mis avisos, mi lista de espera y mis datos | `e2e/accountViews.spec.ts` | 1280 y 320 px |
-| Panel: importar catálogo, vista previa de la importación, paquetes y paquetes vendidos | `e2e/accountViews.spec.ts` | 1280 y 320 px |
+| Panel: agenda por día y por semana, importar catálogo, vista previa de la importación, paquetes y paquetes vendidos | `e2e/accountViews.spec.ts` | 1280 y 320 px |
 | Panel: pedidos, perfumes, botellas, servicios y horario, bloqueos, personal, datos y ajustes | `e2e/panel.spec.ts` | 1280 y 390 px |
 
 Las mismas pruebas revisan que estas páginas no se desborden a 320 px de ancho, y que la vitrina con la letra más grande y el contraste alto no tenga hallazgos. Las pruebas de Vitest y de Playwright comprueban adónde va el foco al navegar, al abrir y cerrar un diálogo, al recibir un error y al desaparecer un botón.
@@ -28,4 +28,3 @@ Al sumar las vistas de la importación, axe encontró dos regiones con el mismo 
 
 - Recorrido manual con un lector de pantalla (NVDA o VoiceOver): lo hace una persona del equipo y lo anota aquí con la fecha, el navegador y lo que encontró.
 - Recorrido manual de todas las vistas solo con el teclado y con la página al 200 %.
-- La agenda del personal ([#13](https://github.com/JAguilar4k/ArchivumParfums-Web/issues/13)), que todavía no tiene vista.

@@ -61,6 +61,7 @@ async function signOut(): Promise<void> {
         <RouterLink v-if="session.role === 'cliente'" :to="{ name: 'notices' }">Mis avisos</RouterLink>
         <RouterLink v-if="session.role === 'cliente'" :to="{ name: 'account-data' }">Mis datos</RouterLink>
         <RouterLink v-if="session.role === 'dueno'" :to="{ name: 'panel' }">Panel de la tienda</RouterLink>
+        <RouterLink v-if="session.role === 'colaborador'" :to="{ name: 'agenda' }">Mi agenda</RouterLink>
         <RouterLink v-if="session.role === 'administrador_plataforma'" :to="{ name: 'platform-businesses' }">
           Tiendas de la plataforma
         </RouterLink>

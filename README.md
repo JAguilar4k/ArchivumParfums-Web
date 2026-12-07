@@ -59,6 +59,8 @@ Vite solo expone al navegador las variables que empiezan con `VITE_`. Todas se d
 | `VITE_API_URL` | `http://localhost:8000/api/v1` | Dirección base de la API, con el prefijo `/api/v1`. |
 | `VITE_DEFAULT_BUSINESS_SLUG` | `archivumparfums` | Tienda que abre la raíz del cliente (`/`); `archivumparfums` es la tienda piloto de los seeders. |
 | `VITE_STORE_WHATSAPP` | Vacío | Número público de WhatsApp de la tienda, incluido el código del país. Se admite un `+` inicial. El enlace se oculta si la variable está vacía o el formato es inválido. |
+| `VITE_REVERB_APP_KEY` | Vacío | Clave pública de Reverb para la agenda en vivo. Vacía, la agenda funciona sin actualizarse sola. |
+| `VITE_REVERB_HOST`, `VITE_REVERB_PORT` y `VITE_REVERB_SCHEME` | `127.0.0.1`, `8080` y `http` | Dirección de Reverb. En producción son el dominio, `443` y `https`. |
 
 Las variables se leen al compilar: después de cambiar `.env`, se reinicia `npm run dev` o se vuelve a ejecutar `npm run build`.
 
@@ -158,6 +160,7 @@ La vista "Tiendas de la plataforma" (`/plataforma/tiendas`, `src/features/platfo
 
 El panel (`/panel`, `src/features/panel`, [#12](https://github.com/JAguilar4k/ArchivumParfums-Web/issues/12)) es solo del rol `dueno`, que llega ahí al iniciar sesión sin otra ruta de regreso y lo encuentra en el menú de la sesión como "Panel de la tienda". Un colaborador que abre una de sus rutas ve "Sin permiso", y la API responde 403 de todos modos.
 
+- **Agenda** (`/panel/agenda`, `src/features/agenda`, [#13](https://github.com/JAguilar4k/ArchivumParfums-Web/issues/13)): las citas del día o de la semana con la hora de la tienda, y la asistencia tras una confirmación. La abren el dueño, que filtra por persona, y el colaborador, que llega ahí al iniciar sesión y solo recibe las suyas. Con Reverb configurado cambia sola (`src/shared/realtime`, [#16](https://github.com/JAguilar4k/ArchivumParfums-Web/issues/16)): al volver la conexión pide de nuevo los días en pantalla.
 - **Pedidos** (`/panel/pedidos`): la lista de `GET /panel/pedidos` con filtro por estado y página en la dirección, y el detalle con los pasos, los productos, el cobro y las acciones que admite su estado: preparar los decants, marcar no disponible una botella encargada, marcar como listo, entregar, registrar el pago en la tienda (SINPE o efectivo, con referencia) y revisar los reembolsos.
 - **Perfumes** (`/panel/perfumes`): búsqueda por marca o nombre, alta y edición con notas por capa y etiquetas, activar o desactivar, la foto y las presentaciones con el precio de venta que calcula la API y el precio manual opcional.
 - **Botellas para decants** (`/panel/botellas`): registrar una botella abierta, ver sus ml totales, restantes, reservados y disponibles, ajustarlos con motivo obligatorio y ver el historial de movimientos.
@@ -349,6 +352,7 @@ ArchivumParfums-Web/
 │   │   ├── help/         "Ayuda y glosario"
 │   │   ├── session/      store de la sesión, guardias por rol, "Iniciar sesión" y menú
 │   │   ├── platform/     "Tiendas de la plataforma", para quien la administra (#347)
+│   │   ├── agenda/       agenda del personal (#13) y en vivo (#16)
 │   │   ├── panel/        panel del dueño: pedidos, perfumes, botellas (#12) y tienda (#11)
 │   │   ├── registration/ "Crear cuenta" con el aviso de privacidad
 │   │   └── errors/       rutas de "Sin permiso" y "No encontrado"
@@ -377,6 +381,7 @@ El registro de asistencia y revisiones previo a la separación está en el READM
 
 | Parte | Asistente | Qué generó la IA | Qué verificó el equipo |
 |---|---|---|---|
+| Agenda del personal ([#13](https://github.com/JAguilar4k/ArchivumParfums-Web/issues/13)) y en vivo ([#16](https://github.com/JAguilar4k/ArchivumParfums-Web/issues/16)) | Claude Code | La vista «Agenda» por día y por semana, la asistencia, la conexión a Reverb con Laravel Echo y sus pruebas con la API y Echo simulados. | Revisión del equipo pendiente. |
 | Registro de accesibilidad ([#15](https://github.com/JAguilar4k/ArchivumParfums-Web/issues/15)) | Claude Code | `docs/accessibility.md` y la revisión con axe de las vistas de la cuenta, la importación y los paquetes. | Las 8 pruebas nuevas de Playwright pasan en local a 1280 y 320 px en los dos temas, sin hallazgos. Falta el recorrido manual con lector de pantalla y la revisión de otra persona del equipo. |
 | Importar el catálogo de un proveedor ([#18](https://github.com/JAguilar4k/ArchivumParfums-Web/issues/18)) | Claude Code | Las vistas «Importar catálogo» y «Vista previa de la importación» del panel: la hoja revisada antes de enviarla, las columnas con los encabezados del CSV, los errores de cada fila y la confirmación con lo que cambió. | Lint, tipos, 326 pruebas de Vitest y build en local; CI del pull request. Pendiente de la revisión de otra persona del equipo. |
 | Mis avisos y mis datos ([#19](https://github.com/JAguilar4k/ArchivumParfums-Web/issues/19)) | Claude Code | El listado de avisos, la descarga y la corrección de los datos, la eliminación de la cuenta y sus pruebas con la API simulada. | Revisión del equipo pendiente. |

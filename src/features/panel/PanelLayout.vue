@@ -14,7 +14,12 @@ import './panel.css'
 const session = useSessionStore()
 const route = useRoute()
 
-const groups = [
+const all = [
+  {
+    id: 'citas',
+    label: 'Citas',
+    links: [{ name: 'agenda', label: 'Agenda', under: [] }],
+  },
   {
     id: 'ventas',
     label: 'Ventas',
@@ -45,6 +50,9 @@ const groups = [
   },
 ] as const
 
+// A collaborator only opens the agenda (#13); the API decides the permissions all the same.
+const groups = computed(() => all.filter((group) => session.role === 'dueno' || group.id === 'citas'))
+
 const current = computed(() => String(route.name ?? ''))
 
 function isCurrent(link: { name: string; under: readonly string[] }): boolean {
@@ -57,7 +65,7 @@ function isCurrent(link: { name: string; under: readonly string[] }): boolean {
     <div class="panel__side">
       <p class="panel__store">
         <span class="panel__store-name">{{ session.account?.tienda?.nombre ?? 'Tu tienda' }}</span>
-        <span class="panel__store-role">Panel de la tienda</span>
+        <span class="panel__store-role">{{ session.role === 'dueno' ? 'Panel de la tienda' : 'Agenda del personal' }}</span>
       </p>
       <nav aria-label="Secciones del panel">
         <div class="panel__groups">

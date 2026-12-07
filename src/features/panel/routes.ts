@@ -1,8 +1,10 @@
 import type { RouteRecordRaw } from 'vue-router'
 
+import { agendaRoute } from '@/features/agenda/routes'
+
 /**
  * The panel of the store (#12), for its owner. Every view asks for a session with the role `dueno`, which the children
- * inherit; a collaborator who opens one by its address sees "Sin permiso", and the API answers 403 all the same
+ * inherit, except the agenda (#13), which also opens for a collaborator; a collaborator who opens one by its address sees "Sin permiso", and the API answers 403 all the same
  * (abilities `orders:manage`, `payments:record`, `catalog:manage` and `business:configure`).
  */
 export const panelRoutes: RouteRecordRaw[] = [
@@ -12,6 +14,7 @@ export const panelRoutes: RouteRecordRaw[] = [
     meta: { roles: ['dueno'] },
     children: [
       { path: '', name: 'panel', redirect: { name: 'panel-orders' } },
+      agendaRoute,
       {
         path: 'pedidos',
         name: 'panel-orders',
