@@ -623,3 +623,8 @@
   font-size: 1.25rem;
   font-weight: 500;
 }
+
+/* The fields of a group keep the grid of the form inside their fieldset. */
+.panel-form fieldset > .panel-form {
+  margin-block-start: 0.75rem;
+}
