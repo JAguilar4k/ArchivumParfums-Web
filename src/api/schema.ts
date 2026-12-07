@@ -21,6 +21,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/cuenta": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Answer the data and the role of the account that owns the token */
+        get: operations["accounts.current.show"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete the account of the customer of the session, who proves the password. Their orders and payments stay without
+         *     personal data. A wrong password answers 422 in its field, and an order in progress or an appointment to come, 409
+         */
+        delete: operations["accounts.users.destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/": {
         parameters: {
             query?: never;
@@ -47,6 +68,26 @@ export interface paths {
         };
         /** List the free slots of one service on one day of the store of the address, without a session */
         get: operations["scheduling.availability.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/panel/reportes/mas-vendidos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the perfumes that the business of the session sold the most between two local days, both included, with the
+         *     bottles, the decants and the ml of those decants. An order counts on the day it was placed, once it was paid
+         */
+        get: operations["reporting.best-sellers.index"];
         put?: never;
         post?: never;
         delete?: never;
@@ -202,23 +243,6 @@ export interface paths {
         head?: never;
         /** Change the profile fields and settings sent for the business of the session */
         patch: operations["businesses.profile.update"];
-        trace?: never;
-    };
-    "/cuenta": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Answer the data and the role of the account that owns the token */
-        get: operations["accounts.current.show"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
         trace?: never;
     };
     "/tiendas/{tienda}/citas": {
@@ -840,7 +864,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List the perfumes of the business of the session, active and inactive, one page at a time */
+        /** List the perfumes of the business of the session, active and inactive, with their presentations, one page at a time */
         get: operations["catalog.perfumes.index"];
         put?: never;
         /** Register a perfume in the business of the session */
@@ -1004,6 +1028,26 @@ export interface paths {
         put?: never;
         /** Recommend up to five perfumes of the showcase for what the customer describes, by the AI or, if it fails, by the rules */
         post: operations["recommendations.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/panel/reportes/ingresos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Report what the business of the session collected and refunded between two local days, both included, in total
+         *     and by gateway. Only confirmed payments and refunds count, each one on the day it was confirmed
+         */
+        get: operations["reporting.revenue.show"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1358,6 +1402,13 @@ export interface components {
                 };
             } | null;
         };
+        /** GatewayRevenueResource */
+        GatewayRevenueResource: {
+            pasarela: string;
+            cobrado: number;
+            reembolsado: number;
+            neto: number;
+        };
         /** ManualPaymentResource */
         ManualPaymentResource: {
             id: string;
@@ -1647,6 +1698,17 @@ export interface components {
             medio: "tarjeta" | "sinpe_movil" | null;
             consulta_pendiente: boolean;
         };
+        /** PerfumeSalesResource */
+        PerfumeSalesResource: {
+            perfume: {
+                id: string;
+                marca: string;
+                nombre: string;
+            };
+            botellas: number;
+            decants: number;
+            ml_decants: number;
+        };
         /** PlatformBusinessResource */
         PlatformBusinessResource: {
             id: string;
@@ -1799,6 +1861,15 @@ export interface components {
         /** RescheduleAppointmentRequest */
         RescheduleAppointmentRequest: {
             inicia_en: string;
+        };
+        /** RevenueResource */
+        RevenueResource: {
+            desde: string;
+            hasta: string;
+            cobrado: number;
+            reembolsado: number;
+            neto: number;
+            pasarelas: components["schemas"]["GatewayRevenueResource"][];
         };
         /** SessionTokenResource */
         SessionTokenResource: {
@@ -2177,6 +2248,97 @@ export interface operations {
             };
         };
     };
+    "accounts.current.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `CurrentAccountResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["CurrentAccountResource"];
+                    };
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Error interno */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "accounts.users.destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    contrasena_actual: string;
+                };
+            };
+        };
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Datos inválidos */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemaDeValidacion"];
+                };
+            };
+            /** @description Error interno */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
     index: {
         parameters: {
             query?: never;
@@ -2237,6 +2399,73 @@ export interface operations {
             };
             /** @description Recurso no encontrado */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Datos inválidos */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemaDeValidacion"];
+                };
+            };
+            /** @description Error interno */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "reporting.best-sellers.index": {
+        parameters: {
+            query: {
+                /** @description Primer día del período en la hora de la tienda, como `2026-12-01`. */
+                desde: string;
+                /** @description Último día del período, incluido. */
+                hasta: string;
+                /** @description Qué ventas ordenan la lista: `botellas` (por defecto) o `decants`. */
+                orden?: "botellas" | "decants";
+                /** @description Cuántos perfumes responde: 10 por defecto y hasta 50. */
+                limite?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Array of `PerfumeSalesResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["PerfumeSalesResource"][];
+                    };
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Acción no permitida */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3023,46 +3252,6 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemaDeValidacion"];
-                };
-            };
-            /** @description Error interno */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problema"];
-                };
-            };
-        };
-    };
-    "accounts.current.show": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description `CurrentAccountResource` */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        data: components["schemas"]["CurrentAccountResource"];
-                    };
-                };
-            };
-            /** @description No autenticado */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problema"];
                 };
             };
             /** @description Error interno */
@@ -6774,6 +6963,69 @@ export interface operations {
             };
             /** @description Recurso no encontrado */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Datos inválidos */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemaDeValidacion"];
+                };
+            };
+            /** @description Error interno */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "reporting.revenue.show": {
+        parameters: {
+            query: {
+                /** @description Primer día del período en la hora de la tienda, como `2026-12-01`. */
+                desde: string;
+                /** @description Último día del período, incluido. */
+                hasta: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `RevenueResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["RevenueResource"];
+                    };
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Acción no permitida */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

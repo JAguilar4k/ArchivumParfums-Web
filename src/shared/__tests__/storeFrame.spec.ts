@@ -56,7 +56,7 @@ describe('store frame', () => {
     const { wrapper } = await openFrame()
     const visitor = wrapper.get('nav[aria-label="Cuenta, pie de página"]').findAll('a').map((link) => link.text())
 
-    expect(visitor).toEqual(['Iniciar sesión', 'Crear una cuenta', 'Mis pedidos', 'Mis citas'])
+    expect(visitor).toEqual(['Iniciar sesión', 'Crear una cuenta', 'Mis pedidos', 'Mis paquetes', 'Mis citas'])
     wrapper.unmount()
     cleanUp()
 
@@ -67,7 +67,7 @@ describe('store frame', () => {
     const { wrapper: signedIn } = await open('/ayuda', 'cliente')
     const customer = signedIn.get('nav[aria-label="Cuenta, pie de página"]').findAll('a').map((link) => link.text())
 
-    expect(customer).toEqual(['Mis pedidos', 'Mis citas'])
+    expect(customer).toEqual(['Mis pedidos', 'Mis paquetes', 'Mis citas'])
     signedIn.unmount()
   })
 
