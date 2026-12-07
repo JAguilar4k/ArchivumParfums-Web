@@ -12,11 +12,13 @@ import CancelOrderButton from './CancelOrderButton.vue'
 import { canCancel, canPay, orderTitle, type Order } from './order'
 import OrderSummary from './OrderSummary.vue'
 import PayButton from './PayButton.vue'
+import UnfinishedPaymentNotice from './UnfinishedPaymentNotice.vue'
 
 /**
  * An order of the customer (#130), from `GET /cuenta/pedidos/{pedido}`: the view that opens after creating it. An
  * order of another account answers 404 and shows "No encontrado". After a cancellation the focus goes to the title,
- * because the button that was used disappears, and a line that screen readers announce says what happened.
+ * because the button that was used disappears, and a line that screen readers announce says what happened. Back from
+ * the gateway without paying, a notice says that the payment was not completed.
  */
 const route = useRoute()
 const orderId = computed(() => String(route.params.pedido))
@@ -64,6 +66,7 @@ watch(
     </template>
     <!-- Always in the page, so screen readers announce a cancellation. -->
     <p class="results-summary status-message" role="status">{{ notice }}</p>
+    <UnfinishedPaymentNotice :order-id="orderId" />
     <template v-if="!detail.loading.value && !detail.problem.value && order">
       <OrderSummary :order="order" />
       <p v-if="order.estado === 'confirmado' && order.por_cobrar_ahora === 0" class="order-view__free">
