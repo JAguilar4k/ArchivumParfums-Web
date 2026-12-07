@@ -263,6 +263,54 @@ export interface paths {
         patch: operations["businesses.profile.update"];
         trace?: never;
     };
+    "/panel/importaciones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["purchasing.catalog-imports.index"];
+        put?: never;
+        post: operations["purchasing.catalog-imports.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/panel/importaciones/{importacion}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["purchasing.catalog-imports.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/panel/importaciones/{importacion}/confirmacion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["purchasing.catalog-imports.confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tiendas/{tienda}/citas": {
         parameters: {
             query?: never;
@@ -951,7 +999,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Show a perfume of the business of the session with its notes, tags and presentations */
+        /** Show a perfume of the business of the session with its notes, tags and presentations, and what each supplier charges for them */
         get: operations["catalog.perfumes.show"];
         put?: never;
         post?: never;
@@ -1080,6 +1128,102 @@ export interface paths {
         get: operations["scheduling.public.services.index"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/panel/ordenes-de-compra": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["purchasing.purchase-orders.index"];
+        put?: never;
+        post: operations["purchasing.purchase-orders.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/panel/ordenes-de-compra/{orden}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["purchasing.purchase-orders.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["purchasing.purchase-orders.update"];
+        trace?: never;
+    };
+    "/panel/ordenes-de-compra/{orden}/envio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["purchasing.purchase-orders.send"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/panel/ordenes-de-compra/{orden}/pago": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["purchasing.purchase-orders.pay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/panel/ordenes-de-compra/{orden}/recepcion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["purchasing.purchase-orders.receive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/panel/ordenes-de-compra/{orden}/cancelacion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["purchasing.purchase-orders.cancel"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1410,6 +1554,68 @@ export interface components {
         CancelAppointmentRequest: {
             motivo?: string | null;
         };
+        /** CatalogImportPreviewResource */
+        CatalogImportPreviewResource: {
+            id: string;
+            proveedor: {
+                id: string;
+                nombre: string;
+            };
+            /** @enum {string} */
+            estado: "previewed" | "confirmed";
+            /** Format: date-time */
+            creada_en: string;
+            columnas: {
+                marca: unknown;
+                nombre: unknown;
+                ml: unknown;
+                costo: unknown;
+            };
+            filas: {
+                fila: number;
+                marca: string | null;
+                nombre: string | null;
+                ml: number | null;
+                costo: number | null;
+                /** @enum {string|null} */
+                perfume: "crear" | "actualizar" | null;
+                /** @enum {string|null} */
+                presentacion: "crear" | "actualizar" | null;
+                /** @enum {string|null} */
+                costo_proveedor: "crear" | "actualizar" | null;
+                errores: {
+                    [key: string]: string;
+                };
+            }[];
+            estadisticas: components["schemas"]["CatalogImportStatsResource"] | null;
+        };
+        /** CatalogImportResource */
+        CatalogImportResource: {
+            id: string;
+            proveedor: {
+                id: string;
+                nombre: string;
+            };
+            /** @enum {string} */
+            estado: "previewed" | "confirmed";
+            /** Format: date-time */
+            creada_en: string;
+        };
+        /** CatalogImportStatsResource */
+        CatalogImportStatsResource: {
+            perfumes: {
+                creados: number;
+                actualizados: number;
+            };
+            presentaciones: {
+                creados: number;
+                actualizados: number;
+            };
+            costos: {
+                creados: number;
+                actualizados: number;
+            };
+        };
         /** ConfirmPasswordReset */
         ConfirmPasswordReset: {
             /** Format: email */
@@ -1672,6 +1878,28 @@ export interface components {
             activo: boolean;
             presentaciones: unknown[];
         };
+        /** PanelPerfumeDetail */
+        PanelPerfumeDetail: {
+            id: string;
+            marca: string;
+            nombre: string;
+            concentracion: string | null;
+            genero: string | null;
+            familia: string | null;
+            descripcion: string | null;
+            notas: {
+                salida: unknown[];
+                corazon: unknown[];
+                fondo: unknown[];
+            };
+            etiquetas: {
+                momento: unknown[];
+                clima: unknown[];
+                ocasion: unknown[];
+            };
+            activo: boolean;
+            presentaciones: unknown[];
+        };
         /** PanelPerfumeVariant */
         PanelPerfumeVariant: {
             id: string;
@@ -1769,6 +1997,11 @@ export interface components {
             precio_manual?: number | null;
             activa?: boolean;
         };
+        /** PatchPurchaseOrder */
+        PatchPurchaseOrder: {
+            lineas_de_pedido?: string[];
+            notas?: string | null;
+        };
         /** PatchScheduleBlock */
         PatchScheduleBlock: {
             /** Format: uuid */
@@ -1798,6 +2031,11 @@ export interface components {
             dias_de_entrega?: number;
             notas?: string | null;
             activo?: boolean;
+        };
+        /** PayPurchaseOrder */
+        PayPurchaseOrder: {
+            monto: number;
+            referencia?: string | null;
         };
         /** PaymentNoticeResource */
         PaymentNoticeResource: {
@@ -1906,6 +2144,35 @@ export interface components {
             precio: number;
             maximo_perfumes: number;
         };
+        /** PurchaseOrderResource */
+        PurchaseOrderResource: {
+            id: string;
+            /** @enum {string} */
+            estado: "borrador" | "enviada" | "pagada" | "recibida" | "cancelada";
+            proveedor: {
+                id: string;
+                nombre: string;
+            };
+            lineas: {
+                id: string;
+                presentacion_id: string;
+                perfume: string;
+                ml: number;
+                cantidad: number;
+                costo_unitario: number;
+                cantidad_recibida: number;
+                lineas_de_pedido: string[];
+            }[];
+            costo_total: number;
+            pagado: number;
+            referencia: string | null;
+            notas: string | null;
+            /** Format: date-time */
+            creada_en: string;
+            enviada_en: string | null;
+            esperada_en: string | null;
+            recibida_en: string | null;
+        };
         /** PurchasedPackResource */
         PurchasedPackResource: {
             id: string;
@@ -1930,6 +2197,14 @@ export interface components {
                 medio: "sinpe_movil" | "tarjeta";
                 consulta_pendiente: boolean;
             } | null;
+        };
+        /** ReceivePurchaseOrderLines */
+        ReceivePurchaseOrderLines: {
+            lineas: {
+                /** Format: uuid */
+                id: string;
+                cantidad: number;
+            }[];
         };
         /** RecommendationResource */
         RecommendationResource: {
@@ -2091,6 +2366,22 @@ export interface components {
              */
             logo: string;
         };
+        /** StoreCatalogImport */
+        StoreCatalogImport: {
+            /** Format: uuid */
+            proveedor_id: string;
+            /**
+             * Format: binary
+             * @description Maximum file size: 5120 kilobytes.
+             */
+            archivo: string;
+            columnas: {
+                marca: string;
+                nombre: string;
+                ml: string;
+                costo: string;
+            };
+        };
         /** StoreDecantBottle */
         StoreDecantBottle: {
             /** Format: uuid */
@@ -2220,6 +2511,13 @@ export interface components {
             contrasena_dueno: string;
             dueno_atiende_citas?: boolean;
         };
+        /** StorePurchaseOrder */
+        StorePurchaseOrder: {
+            /** Format: uuid */
+            proveedor_id: string;
+            lineas_de_pedido: string[];
+            notas?: string | null;
+        };
         /** StoreRecommendation */
         StoreRecommendation: {
             texto: string;
@@ -2282,6 +2580,9 @@ export interface components {
             dias_de_entrega: number;
             notas: string | null;
             activo: boolean;
+            por_llegar: number;
+            pagado: number;
+            por_pagar: number;
         };
         /** UpdateBusinessProfileRequest */
         UpdateBusinessProfileRequest: {
@@ -2586,6 +2887,7 @@ export interface operations {
                         };
                         tiendas: {
                             id: string;
+                            nombre: string;
                             telefono: string | null;
                             citas: components["schemas"]["CustomerAppointmentResource"][];
                             lista_de_espera: components["schemas"]["CustomerWaitlistEntry"][];
@@ -3561,6 +3863,285 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemaDeValidacion"];
+                };
+            };
+            /** @description Error interno */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "purchasing.catalog-imports.index": {
+        parameters: {
+            query?: {
+                pagina?: number;
+                por_pagina?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paginated set of `CatalogImportResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["CatalogImportResource"][];
+                        links: {
+                            first: string | null;
+                            last: string | null;
+                            prev: string | null;
+                            next: string | null;
+                        };
+                        meta: {
+                            current_page: number;
+                            from: number | null;
+                            last_page: number;
+                            /** @description Generated paginator links. */
+                            links: {
+                                url: string | null;
+                                label: string;
+                                active: boolean;
+                            }[];
+                            /** @description Base path for paginator generated URLs. */
+                            path: string | null;
+                            /** @description Number of items shown per page. */
+                            per_page: number;
+                            /** @description Number of the last item in the slice. */
+                            to: number | null;
+                            /** @description Total number of items being paginated. */
+                            total: number;
+                        };
+                    };
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Acción no permitida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Datos inválidos */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemaDeValidacion"];
+                };
+            };
+            /** @description Error interno */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "purchasing.catalog-imports.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["StoreCatalogImport"];
+            };
+        };
+        responses: {
+            /** @description `CatalogImportPreviewResource` */
+            201: {
+                headers: {
+                    /** @description URL de la vista previa de la importación. */
+                    Location: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["CatalogImportPreviewResource"];
+                    };
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Acción no permitida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Datos inválidos */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemaDeValidacion"];
+                };
+            };
+            /** @description Error interno */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "purchasing.catalog-imports.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                importacion: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `CatalogImportPreviewResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["CatalogImportPreviewResource"];
+                    };
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Acción no permitida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso no encontrado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Error interno */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "purchasing.catalog-imports.confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                importacion: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `CatalogImportStatsResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["CatalogImportStatsResource"];
+                    };
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Acción no permitida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso no encontrado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Conflicto */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
                 };
             };
             /** @description Error interno */
@@ -6796,14 +7377,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description `PanelPerfume` */
+            /** @description `PanelPerfumeDetail` */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        data: components["schemas"]["PanelPerfume"];
+                        data: components["schemas"]["PanelPerfumeDetail"];
                     };
                 };
             };
@@ -7418,6 +7999,612 @@ export interface operations {
             };
             /** @description Recurso no encontrado */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Error interno */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "purchasing.purchase-orders.index": {
+        parameters: {
+            query?: {
+                pagina?: number;
+                por_pagina?: number;
+                proveedor_id?: string;
+                estado?: "borrador" | "enviada" | "pagada" | "recibida" | "cancelada";
+                por_llegar?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paginated set of `PurchaseOrderResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["PurchaseOrderResource"][];
+                        links: {
+                            first: string | null;
+                            last: string | null;
+                            prev: string | null;
+                            next: string | null;
+                        };
+                        meta: {
+                            current_page: number;
+                            from: number | null;
+                            last_page: number;
+                            /** @description Generated paginator links. */
+                            links: {
+                                url: string | null;
+                                label: string;
+                                active: boolean;
+                            }[];
+                            /** @description Base path for paginator generated URLs. */
+                            path: string | null;
+                            /** @description Number of items shown per page. */
+                            per_page: number;
+                            /** @description Number of the last item in the slice. */
+                            to: number | null;
+                            /** @description Total number of items being paginated. */
+                            total: number;
+                        };
+                    };
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Acción no permitida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Datos inválidos */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemaDeValidacion"];
+                };
+            };
+            /** @description Error interno */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "purchasing.purchase-orders.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StorePurchaseOrder"];
+            };
+        };
+        responses: {
+            /** @description `PurchaseOrderResource` */
+            201: {
+                headers: {
+                    /** @description URL de la orden de compra. */
+                    Location: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["PurchaseOrderResource"];
+                    };
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Acción no permitida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Datos inválidos */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemaDeValidacion"];
+                };
+            };
+            /** @description Error interno */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "purchasing.purchase-orders.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orden: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `PurchaseOrderResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["PurchaseOrderResource"];
+                    };
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Acción no permitida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso no encontrado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Conflicto */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Error interno */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "purchasing.purchase-orders.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orden: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchPurchaseOrder"];
+            };
+        };
+        responses: {
+            /** @description `PurchaseOrderResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["PurchaseOrderResource"];
+                    };
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Acción no permitida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso no encontrado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Conflicto */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Datos inválidos */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemaDeValidacion"];
+                };
+            };
+            /** @description Error interno */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "purchasing.purchase-orders.send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orden: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `PurchaseOrderResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["PurchaseOrderResource"];
+                    };
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Acción no permitida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso no encontrado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Conflicto */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Error interno */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "purchasing.purchase-orders.pay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orden: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayPurchaseOrder"];
+            };
+        };
+        responses: {
+            /** @description `PurchaseOrderResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["PurchaseOrderResource"];
+                    };
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Acción no permitida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso no encontrado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Conflicto */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Datos inválidos */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemaDeValidacion"];
+                };
+            };
+            /** @description Error interno */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "purchasing.purchase-orders.receive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orden: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReceivePurchaseOrderLines"];
+            };
+        };
+        responses: {
+            /** @description `PurchaseOrderResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["PurchaseOrderResource"];
+                    };
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Acción no permitida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso no encontrado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Conflicto */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Datos inválidos */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemaDeValidacion"];
+                };
+            };
+            /** @description Error interno */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "purchasing.purchase-orders.cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orden: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `PurchaseOrderResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["PurchaseOrderResource"];
+                    };
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Acción no permitida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso no encontrado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Conflicto */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
