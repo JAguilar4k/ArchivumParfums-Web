@@ -155,6 +155,46 @@ describe('booking an appointment', () => {
     expect(wrapper.get('.perfume-picker').attributes('aria-describedby')).toBe('pista-perfumes error-perfumes')
   })
 
+  it('names the perfume that the store cannot give to smell', async () => {
+    storeApi({
+      [`POST /tiendas/${STORE}/citas`]: () =>
+        problem(422, 'datos-invalidos', 'Los datos no son válidos.', {
+          errores: { 'perfumes.0': ['La tienda no tiene una botella abierta de este perfume para probarlo.'] },
+        }),
+    })
+    const { wrapper } = await open(BOOKING, 'cliente')
+
+    await chooseDay(wrapper)
+    await wrapper.get(`input[value="${slotAt('09:00').inicia_en}"]`).setValue()
+    await button(wrapper, 'Agregar').trigger('click')
+    await wrapper.get('form.booking__form').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.get('#error-perfumes').text()).toBe(
+      `${PERFUME.nombre}: La tienda no tiene una botella abierta de este perfume para probarlo.`,
+    )
+    expect(document.activeElement).toBe(wrapper.get('.perfume-picker').element)
+  })
+
+  it('asks to choose when the address brings more perfumes than the service lets try', async () => {
+    const { requests } = storeApi({
+      [`GET /tiendas/${STORE}/servicios`]: () => json(200, { data: [serviceOf({ maximo_perfumes: 1 })] }),
+      [`GET /tiendas/${STORE}/perfumes/${PERFUME.id}`]: () => json(200, { data: { ...PERFUME, marca: 'Maison Archivum' } }),
+      [`GET /tiendas/${STORE}/perfumes/${OTHER.id}`]: () => json(200, { data: { ...OTHER, marca: 'Maison Archivum' } }),
+    })
+    const { wrapper } = await open(`${BOOKING}?perfumes=${PERFUME.id},${OTHER.id}`, 'cliente')
+
+    await chooseDay(wrapper)
+    await wrapper.get(`input[value="${slotAt('09:00').inicia_en}"]`).setValue()
+    await wrapper.get('form.booking__form').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.get('#error-perfumes').text()).toBe(
+      'Este servicio permite probar hasta un perfume. Quita los que no quieras probar.',
+    )
+    expect(requests.some((request) => request.method === 'POST')).toBe(false)
+  })
+
   it('asks for the day before looking for slots, without asking the API', async () => {
     const { requests } = storeApi()
     const { wrapper } = await open(BOOKING, 'cliente')

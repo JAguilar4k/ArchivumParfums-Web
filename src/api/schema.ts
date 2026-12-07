@@ -1762,6 +1762,7 @@ export interface components {
             marca: string;
             nombre: string;
             razon: string;
+            disponible_para_prueba: boolean;
             presentaciones: components["schemas"]["RecommendedVariantResource"][];
         };
         /** RecommendedVariantResource */

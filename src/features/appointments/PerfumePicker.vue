@@ -125,7 +125,8 @@ onMounted(search)
 </script>
 
 <template>
-  <fieldset class="choice-group perfume-picker" v-bind="groupAttributes(problem, 'perfumes', 'pista-perfumes')">
+  <!-- The name and the tabindex let the focus come here when the perfumes have a problem. -->
+  <fieldset class="choice-group perfume-picker" name="perfumes" tabindex="-1" v-bind="groupAttributes(problem, 'perfumes', 'pista-perfumes')">
     <legend>Perfumes que quieres probar</legend>
     <p id="pista-perfumes" class="field-hint">
       Puedes elegir hasta {{ max }}, para que la tienda los tenga listos. Si no eliges ninguno, te ayudan a escoger en la
