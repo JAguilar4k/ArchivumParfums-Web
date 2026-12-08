@@ -67,7 +67,7 @@ export function page(data: unknown[], currentPage = 1, lastPage = 1) {
 export async function open(path: string, signedInAs?: Role) {
   if (signedInAs) {
     const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString()
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ token: '1|prueba', expiresAt, account: accountOf(signedInAs) }))
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ token: '1|prueba', expiresAt, account: accountOf(signedInAs) }))
   }
 
   const pinia = createPinia()

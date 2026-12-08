@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createPinia, setActivePinia } from 'pinia'
+import { createPinia, disposePinia, getActivePinia, setActivePinia } from 'pinia'
 
 import { fakeApi, json, pendingResponse, problem } from '@/api/__tests__/fakeApi'
 import { DEVICE_NAME, RENEW_BEFORE_MS, STORAGE_KEY, useSessionStore } from '../store'
@@ -11,17 +11,19 @@ const IN_ONE_HOUR = '2026-11-16T13:00:00Z'
 beforeEach(() => {
   vi.useFakeTimers({ now: NOW })
   setActivePinia(createPinia())
+  localStorage.clear()
   sessionStorage.clear()
 })
 
 afterEach(() => {
-  useSessionStore().clear()
+  disposePinia(getActivePinia()!)
   vi.useRealTimers()
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 
 describe('signIn', () => {
-  it('creates the token, loads the account and keeps them in sessionStorage without the password', async () => {
+  it('creates the token, loads the account and keeps them in localStorage without the password', async () => {
     const { requests } = fakeApi({
       'POST /sesiones': () => tokenResponse('1|primero', IN_ONE_HOUR),
       'GET /cuenta': () => json(200, { data: accountOf('dueno') }),
@@ -40,9 +42,10 @@ describe('signIn', () => {
     expect(session.role).toBe('dueno')
     expect(session.account?.tienda?.slug).toBe('archivum')
 
-    const stored = sessionStorage.getItem(STORAGE_KEY) ?? ''
+    const stored = localStorage.getItem(STORAGE_KEY) ?? ''
     expect(JSON.parse(stored)).toMatchObject({ token: '1|primero', expiresAt: IN_ONE_HOUR })
     expect(stored).not.toContain('secreto-largo')
+    expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull()
   })
 
   it('returns the message of wrong credentials and keeps nobody signed in', async () => {
@@ -55,7 +58,25 @@ describe('signIn', () => {
 
     expect(failure).toMatchObject({ kind: 'unauthenticated', message: 'El correo o la contraseña no son correctos.' })
     expect(session.isSignedIn).toBe(false)
-    expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull()
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
+  })
+
+  it('keeps the session in memory if storage is unavailable', async () => {
+    for (const method of ['getItem', 'setItem', 'removeItem'] as const) {
+      vi.spyOn(Storage.prototype, method).mockImplementation(() => { throw new DOMException('Storage unavailable') })
+    }
+    fakeApi({
+      'POST /sesiones': () => tokenResponse('1|primero', IN_ONE_HOUR),
+      'GET /cuenta': () => json(200, { data: accountOf('cliente') }),
+      'DELETE /sesiones/actual': () => new Response(null, { status: 204 }),
+    })
+    const session = useSessionStore()
+    session.restore()
+
+    expect(await session.signIn('ana@example.test', 'secreto-largo')).toBeNull()
+    expect(session.isSignedIn).toBe(true)
+    await session.signOut()
+    expect(session.isSignedIn).toBe(false)
   })
 
   it.each(['token', 'account'])('discards a late sign-in %s after signing out', async (stage) => {
@@ -77,7 +98,7 @@ describe('signIn', () => {
 
     expect(session.token).toBeNull()
     expect(session.account).toBeNull()
-    expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull()
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
   })
 })
 
@@ -114,7 +135,7 @@ describe('reloadAccount', () => {
 
     const expected = change === 'sign-out' ? null : change === 'other account' ? other : updated
     expect(session.account).toEqual(expected)
-    expect(JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? 'null')?.account ?? null).toEqual(expected)
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null')?.account ?? null).toEqual(expected)
   })
 })
 
@@ -135,11 +156,52 @@ describe('signOut', () => {
     expect(revoke?.headers.get('Authorization')).toBe('Bearer 1|primero')
     expect(session.token).toBeNull()
     expect(session.account).toBeNull()
-    expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull()
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
   })
 })
 
 describe('renewal', () => {
+  it('adopts the token rotated in another tab before a late renewal can overwrite it', async () => {
+    const response = pendingResponse()
+    const account = accountOf('cliente')
+    const { requests } = fakeApi({
+      'POST /sesiones': () => tokenResponse('1|primero', IN_ONE_HOUR),
+      'GET /cuenta': () => json(200, { data: account }),
+      'POST /sesiones/actual/renovacion': () => response.promise,
+    })
+    const session = useSessionStore()
+    await session.signIn('ana@example.test', 'secreto-largo')
+    const renewing = session.renew()
+    await vi.waitFor(() => expect(requests).toHaveLength(3))
+
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ token: '2|otra-pestana', expiresAt: IN_ONE_HOUR, account }))
+    response.respond(tokenResponse('3|tardio', IN_ONE_HOUR))
+    await renewing
+
+    expect(session.token).toBe('2|otra-pestana')
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '')).toMatchObject({ token: '2|otra-pestana' })
+  })
+
+  it('forgets an expired token while renewal is still waiting for a response', async () => {
+    const response = pendingResponse()
+    fakeApi({
+      'POST /sesiones': () => tokenResponse('1|primero', IN_ONE_HOUR),
+      'GET /cuenta': () => json(200, { data: accountOf('cliente') }),
+      'POST /sesiones/actual/renovacion': () => response.promise,
+    })
+    const session = useSessionStore()
+    await session.signIn('ana@example.test', 'secreto-largo')
+    const renewing = session.renew()
+
+    await vi.advanceTimersByTimeAsync(60 * 60 * 1000)
+    expect(session.isSignedIn).toBe(false)
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
+
+    response.respond(tokenResponse('2|tardio', '2026-11-16T14:00:00Z'))
+    await renewing
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
+  })
+
   it('never restores a token when renewal finishes after signing out', async () => {
     const response = pendingResponse()
     const { requests } = fakeApi({
@@ -158,7 +220,7 @@ describe('renewal', () => {
     await renewing
 
     expect(session.token).toBeNull()
-    expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull()
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
   })
 
   it('renews the token before vence_en and keeps the new one', async () => {
@@ -178,7 +240,7 @@ describe('renewal', () => {
     expect(requests[2]?.headers.get('Authorization')).toBe('Bearer 1|primero')
     expect(session.token).toBe('2|segundo')
     expect(session.expiresAt).toBe('2026-11-16T14:00:00Z')
-    expect(JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? '')).toMatchObject({ token: '2|segundo' })
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '')).toMatchObject({ token: '2|segundo' })
   })
 
   it('ends the session when the token can no longer be renewed', async () => {
@@ -193,7 +255,7 @@ describe('renewal', () => {
     await vi.advanceTimersByTimeAsync(60 * 60 * 1000)
 
     expect(session.isSignedIn).toBe(false)
-    expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull()
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
   })
 
   it('tries again when the renewal gets no response and the token is still valid', async () => {
@@ -223,8 +285,8 @@ describe('renewal', () => {
 })
 
 describe('restore', () => {
-  it('takes back the session of the tab after a reload', () => {
-    sessionStorage.setItem(
+  it('restores the saved session in a new store instance', () => {
+    localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({ token: '1|guardado', expiresAt: IN_ONE_HOUR, account: accountOf('colaborador') }),
     )
@@ -236,8 +298,22 @@ describe('restore', () => {
     expect(session.role).toBe('colaborador')
   })
 
-  it('forgets a stored session whose token already expired', () => {
+  it('removes the tab-only legacy token without starting a session from it', () => {
     sessionStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ token: '1|anterior', expiresAt: IN_ONE_HOUR, account: accountOf('cliente') }),
+    )
+    const session = useSessionStore()
+
+    session.restore()
+
+    expect(session.isSignedIn).toBe(false)
+    expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull()
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
+  })
+
+  it('forgets a stored session whose token already expired', () => {
+    localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({ token: '1|vencido', expiresAt: '2026-11-16T11:59:59Z', account: accountOf('cliente') }),
     )
@@ -246,6 +322,6 @@ describe('restore', () => {
     session.restore()
 
     expect(session.isSignedIn).toBe(false)
-    expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull()
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
   })
 })

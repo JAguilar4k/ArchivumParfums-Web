@@ -1,23 +1,5 @@
 /* Panel of the store (#12), Noir: the sections on one side, the views with their tables, states and forms. */
 
-.panel {
-  display: grid;
-  grid-template-columns: 16.5rem minmax(0, 1fr);
-  align-items: stretch;
-  min-height: 70vh;
-  border-block-start: 1px solid var(--color-divider);
-}
-
-.panel > * {
-  min-width: 0;
-}
-
-.panel__side {
-  padding-block: 1.75rem 2rem;
-  border-inline-end: 1px solid var(--color-divider);
-  background: var(--color-footer);
-}
-
 .panel__store {
   display: grid;
   gap: 0.5rem;
@@ -47,61 +29,15 @@
   overflow-wrap: anywhere;
 }
 
-.panel__store-role {
-  display: block;
-}
-
-.panel__store-role,
-.panel__group-label {
-  color: var(--color-text-muted);
-  font-size: 0.8125rem;
-}
-
-.panel__group-label {
-  margin: 1.25rem 1.5rem 0.4rem;
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-}
-
-.panel__group ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.panel__group a {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  min-height: var(--target-size);
-  padding: 0 1.5rem;
-  border-inline-start: 2px solid transparent;
-  color: var(--color-text);
-  font-size: 0.9375rem;
-  text-decoration: none;
-}
-
-.panel__side svg {
+.panel__identity svg,
+.panel__shop svg {
   flex: none;
 }
 
-.panel__group a:hover {
-  background: var(--color-surface);
-  text-decoration: underline;
-}
-
-.panel__group a[aria-current] {
-  border-inline-start-color: var(--color-accent);
-  background: var(--color-surface);
-  font-weight: 600;
-}
-
-.panel__main {
-  width: min(100%, 84rem);
-  padding: 2rem var(--page-gutter) 4rem;
-  overflow-wrap: anywhere;
+.panel__store-role {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
 }
 
 /* Heading of a view */
@@ -206,8 +142,7 @@
   font-weight: 600;
 }
 
-.panel-tabs a:focus-visible,
-.panel__group a:focus-visible {
+.panel-tabs a:focus-visible {
   outline-offset: -4px;
 }
 
@@ -341,11 +276,11 @@
   min-width: 0;
 }
 
-.panel__main :is(input, select, textarea, img, .button, button) {
+.panel .sidebar-layout__main :is(input, select, textarea, img, .button, button) {
   max-width: 100%;
 }
 
-.panel__main :is(input:not([type='checkbox'], [type='radio']), select, textarea) {
+.panel .sidebar-layout__main :is(input:not([type='checkbox'], [type='radio']), select, textarea) {
   min-width: 0;
 }
 
@@ -599,68 +534,7 @@
   }
 }
 
-@media (max-width: 66rem) {
-  .panel {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .panel__side {
-    padding-block: 0.75rem 0.25rem;
-    border-inline-end: 0;
-    border-block-end: 1px solid var(--color-divider);
-  }
-
-  .panel__store {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-    align-items: center;
-    margin-block-end: 0;
-    padding: 0 var(--page-gutter) 0.5rem;
-  }
-
-  .panel__group-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-
-  .panel__groups,
-  .panel__group ul {
-    display: flex;
-    flex-wrap: nowrap;
-  }
-
-  .panel__groups {
-    /* Holds the hidden labels, which would otherwise widen the page. */
-    position: relative;
-    overflow-x: auto;
-    scroll-padding-inline: var(--page-gutter);
-  }
-
-  .panel__group {
-    flex: none;
-  }
-
-  .panel__group a {
-    padding: 0 1rem;
-    border-inline-start: 0;
-    border-block-end: 2px solid transparent;
-    white-space: nowrap;
-  }
-
-  .panel__group a[aria-current] {
-    border-block-end-color: var(--color-accent);
-  }
-}
-
 @media (max-width: 48rem) {
-  .panel__main {
-    padding-block-start: 1.25rem;
-  }
-
   .panel-form {
     grid-template-columns: minmax(0, 1fr);
   }

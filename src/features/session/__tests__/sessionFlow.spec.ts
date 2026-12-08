@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
-import { createPinia, setActivePinia } from 'pinia'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { createPinia, disposePinia, getActivePinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { fakeApi, json, problem } from '@/api/__tests__/fakeApi'
@@ -13,6 +13,7 @@ import { STORAGE_KEY, useSessionStore } from '../store'
 import { accountOf, tokenResponse } from './accounts'
 
 const IN_ONE_HOUR = new Date(Date.now() + 60 * 60 * 1000).toISOString()
+enableAutoUnmount(afterEach)
 
 async function start(path: string) {
   const pinia = createPinia()
@@ -22,8 +23,7 @@ async function start(path: string) {
     history: createMemoryHistory(),
     routes: [
       { path: '/', name: 'home', component: { render: () => null } },
-      { path: '/cuenta/citas', name: 'appointments', component: { render: () => null }, meta: { roles: ['cliente'] } },
-      ...routes.filter((route) => route.name !== 'home' && route.name !== 'appointments'),
+      ...routes.filter((route) => route.name !== 'home'),
     ],
   })
   installSession(router)
@@ -41,13 +41,37 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  useSessionStore().clear()
+  disposePinia(getActivePinia()!)
   setUnauthenticatedHandler(() => {})
   vi.unstubAllGlobals()
   document.body.innerHTML = ''
 })
 
 describe('session flow', () => {
+  it('reflects another tab signing in and out while a protected route is open', async () => {
+    const { wrapper, router } = await start('/cuenta/citas')
+    expect(router.currentRoute.value.name).toBe('sign-in')
+
+    const saved = JSON.stringify({ token: '1|otra-pestana', expiresAt: IN_ONE_HOUR, account: accountOf('cliente') })
+    localStorage.setItem(STORAGE_KEY, saved)
+    window.dispatchEvent(new StorageEvent('storage', { key: STORAGE_KEY, newValue: saved, storageArea: localStorage }))
+    await flushPromises()
+
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('appointments'))
+    expect(wrapper.get('.session-menu').text()).toContain('Ana Cliente')
+
+    window.dispatchEvent(new StorageEvent('storage', { key: STORAGE_KEY, storageArea: sessionStorage }))
+    expect(useSessionStore().isSignedIn).toBe(true)
+
+    localStorage.removeItem(STORAGE_KEY)
+    window.dispatchEvent(new StorageEvent('storage', { key: STORAGE_KEY, oldValue: saved, storageArea: localStorage }))
+    await flushPromises()
+
+    expect(router.currentRoute.value.name).toBe('sign-in')
+    expect(router.currentRoute.value.query.redirect).toBe('/cuenta/citas')
+    expect(useSessionStore().account).toBeNull()
+  })
+
   it('signs in from the guard and returns to the route that the visitor asked for', async () => {
     fakeApi({
       'POST /sesiones': () => tokenResponse('1|primero', IN_ONE_HOUR),
@@ -104,7 +128,7 @@ describe('session flow', () => {
   it('ends the session on a 401 and sends the account to the sign-in, to come back afterwards', async () => {
     const cartKey = `${CART_STORAGE_PREFIX}archivum`
     localStorage.setItem(cartKey, '[]')
-    sessionStorage.setItem(
+    localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({ token: '1|revocado', expiresAt: IN_ONE_HOUR, account: accountOf('cliente') }),
     )
@@ -116,14 +140,14 @@ describe('session flow', () => {
     await flushPromises()
 
     expect(useSessionStore().isSignedIn).toBe(false)
-    expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull()
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
     expect(router.currentRoute.value.name).toBe('sign-in')
     expect(router.currentRoute.value.query.redirect).toBe('/cuenta/citas')
     expect(localStorage.getItem(cartKey)).toBe('[]')
   })
 
   it('signs out from the menu and clears loaded and persisted carts', async () => {
-    sessionStorage.setItem(
+    localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({ token: '1|guardado', expiresAt: IN_ONE_HOUR, account: accountOf('cliente') }),
     )

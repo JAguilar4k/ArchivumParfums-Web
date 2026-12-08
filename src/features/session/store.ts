@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, onScopeDispose, ref } from 'vue'
 
 import { api, setTokenProvider } from '@/api/client'
 import { callApi, type ApiProblem } from '@/api/problem'
@@ -10,7 +10,7 @@ export type Account = components['schemas']['CurrentAccountResource']
 
 export type Role = Account['rol']
 
-/** Key of the session in sessionStorage. */
+/** Key of the session in localStorage. */
 export const STORAGE_KEY = 'archivum.session'
 
 /** Name of this device in the tokens of the account. */
@@ -40,8 +40,8 @@ const SIGN_IN_INTERRUPTED: ApiProblem = {
 
 /**
  * The session of the browser (#126): the token, when it expires and the
- * account with its role and store. The token lives in sessionStorage, never in
- * the URL or in the logs, and it is renewed before it expires. The role only
+ * account with its role and store. The token lives in localStorage across tabs
+ * and browser restarts, never in the URL or logs. It is renewed before it expires. The role only
  * guides the navigation: the API decides the permissions (#102, #104).
  */
 export const useSessionStore = defineStore('session', () => {
@@ -49,7 +49,10 @@ export const useSessionStore = defineStore('session', () => {
   const expiresAt = ref<string | null>(null)
   const account = ref<Account | null>(null)
   let sessionVersion = 0
+  let storedToken: string | null = null
   let renewalTimer: ReturnType<typeof setTimeout> | null = null
+  let expiryTimer: ReturnType<typeof setTimeout> | null = null
+  let onSessionChange: (() => void) | undefined
   // The email of an account just created whose sign-in failed (#194). Only in memory: never in storage or the URL.
   let rememberedEmail: string | null = null
 
@@ -58,6 +61,11 @@ export const useSessionStore = defineStore('session', () => {
 
   // Every request of the api client carries the token of this session.
   setTokenProvider(() => token.value)
+  window.addEventListener('storage', handleStorage)
+  onScopeDispose(() => {
+    window.removeEventListener('storage', handleStorage)
+    stopTimers()
+  })
 
   /** Signs in and loads the account. Returns the problem when it fails. */
   async function signIn(correo: string, contrasena: string): Promise<ApiProblem | null> {
@@ -101,7 +109,7 @@ export const useSessionStore = defineStore('session', () => {
     const version = sessionVersion
     const current = await callApi(() => api.GET('/cuenta'))
 
-    if (version === sessionVersion && token.value && account.value?.id === id && current.data?.data.id === id) {
+    if (version === sessionVersion && !syncPersistedSession() && token.value && account.value?.id === id && current.data?.data.id === id) {
       account.value = current.data.data
       save()
     }
@@ -109,6 +117,7 @@ export const useSessionStore = defineStore('session', () => {
 
   /** Revokes the token in the API and forgets the session in the browser. */
   async function signOut(): Promise<void> {
+    syncPersistedSession()
     const revoked = token.value ? callApi(() => api.DELETE('/sesiones/actual')) : null
     clear()
     await revoked
@@ -117,30 +126,42 @@ export const useSessionStore = defineStore('session', () => {
   /** Swaps the token for a new one while it is still valid. */
   async function renew(): Promise<void> {
     const previousToken = token.value
-    if (!previousToken || !account.value) {
-      return
-    }
+    if (!previousToken || !account.value) return
 
     const version = sessionVersion
-    const renewed = await callApi(() => api.POST('/sesiones/actual/renovacion'))
+    const isCurrent = () => version === sessionVersion && token.value === previousToken
+    const renewCurrent = async () => {
+      if (!isCurrent() || syncPersistedSession() || hasExpired()) return
 
-    if (version !== sessionVersion || token.value !== previousToken) return
+      const renewed = await callApi(() => api.POST('/sesiones/actual/renovacion'))
+      if (!isCurrent() || syncPersistedSession()) return
 
-    if (renewed.problem) {
-      // An expired or revoked token cannot be renewed: the session is over.
-      if (renewed.problem.kind === 'unauthenticated' || hasExpired()) {
-        clear()
-      } else {
-        renewalTimer = setTimeout(() => void renew(), RENEW_RETRY_MS)
+      if (renewed.problem) {
+        if (renewed.problem.kind === 'unauthenticated' || hasExpired()) {
+          clear()
+          onSessionChange?.()
+        } else {
+          renewalTimer = setTimeout(() => void renew(), RENEW_RETRY_MS)
+        }
+        return
       }
 
-      return
+      token.value = renewed.data.data.token
+      expiresAt.value = renewed.data.data.vence_en
+      save()
+      scheduleRenewal()
     }
 
-    token.value = renewed.data.data.token
-    expiresAt.value = renewed.data.data.vence_en
-    save()
-    scheduleRenewal()
+    // The API swaps the old token. Only one tab should send it for renewal.
+    if (storedToken && navigator.locks) {
+      try {
+        await navigator.locks.request(STORAGE_KEY, renewCurrent)
+        return
+      } catch {
+        // Some browser contexts cannot use locks. Recheck storage before trying directly.
+      }
+    }
+    await renewCurrent()
   }
 
   /** Keeps an email for the sign-in to show, once, when a new account could not sign in by itself (#194). */
@@ -156,49 +177,54 @@ export const useSessionStore = defineStore('session', () => {
     return correo
   }
 
-  /** Takes back the session of this tab after a reload, unless it expired. */
+  /** Restores the browser's saved session and removes the legacy copy from this tab. */
   function restore(): void {
-    const stored = read()
-
-    if (!stored || Date.parse(stored.expiresAt) <= Date.now()) {
-      clear()
-
-      return
-    }
-
-    sessionVersion++
-    token.value = stored.token
-    expiresAt.value = stored.expiresAt
-    account.value = stored.account
-    scheduleRenewal()
-  }
-
-  /** Forgets the token and the account, in memory and in sessionStorage. */
-  function clear(): void {
-    sessionVersion++
-    if (renewalTimer) {
-      clearTimeout(renewalTimer)
-      renewalTimer = null
-    }
-
-    token.value = null
-    expiresAt.value = null
-    account.value = null
-
     try {
       sessionStorage.removeItem(STORAGE_KEY)
+    } catch {
+      // Storage may be unavailable (private mode).
+    }
+    const stored = read()
+    if (stored) applyStored(stored)
+    else clear()
+  }
+
+  /** Forgets the token and the account, in memory and in localStorage. */
+  function clear(): void {
+    reset()
+
+    try {
+      localStorage.removeItem(STORAGE_KEY)
     } catch {
       // Storage may be unavailable (private mode): there is nothing to remove.
     }
   }
 
-  function scheduleRenewal(): void {
-    if (renewalTimer) {
-      clearTimeout(renewalTimer)
-    }
+  function reset(): void {
+    sessionVersion++
+    stopTimers()
+    storedToken = null
+    token.value = null
+    expiresAt.value = null
+    account.value = null
+  }
 
-    const delay = Date.parse(expiresAt.value ?? '') - Date.now() - RENEW_BEFORE_MS
-    renewalTimer = setTimeout(() => void renew(), Math.max(0, delay))
+  function stopTimers(): void {
+    if (renewalTimer !== null) clearTimeout(renewalTimer)
+    if (expiryTimer !== null) clearTimeout(expiryTimer)
+    renewalTimer = null
+    expiryTimer = null
+  }
+
+  function scheduleRenewal(): void {
+    stopTimers()
+    const delay = Date.parse(expiresAt.value ?? '') - Date.now()
+    renewalTimer = setTimeout(() => void renew(), Math.max(0, delay - RENEW_BEFORE_MS))
+    expiryTimer = setTimeout(() => {
+      if (syncPersistedSession()) return
+      clear()
+      onSessionChange?.()
+    }, Math.max(0, delay))
   }
 
   function hasExpired(): boolean {
@@ -213,20 +239,72 @@ export const useSessionStore = defineStore('session', () => {
     const stored: StoredSession = { token: token.value, expiresAt: expiresAt.value, account: account.value }
 
     try {
-      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(stored))
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(stored))
+      storedToken = stored.token
     } catch {
       // Without storage the session lasts until the tab reloads.
     }
   }
 
-  function read(): StoredSession | null {
+  /** Undefined means storage is unavailable. Null means there is no valid saved session. */
+  function read(): StoredSession | null | undefined {
+    let raw: string | null
     try {
-      const raw = sessionStorage.getItem(STORAGE_KEY)
+      raw = localStorage.getItem(STORAGE_KEY)
+    } catch {
+      return undefined
+    }
 
-      return raw ? (JSON.parse(raw) as StoredSession) : null
+    if (!raw) return null
+    try {
+      const stored = JSON.parse(raw) as StoredSession | null
+      return stored?.token && stored.account?.id && Date.parse(stored.expiresAt) > Date.now() ? stored : null
     } catch {
       return null
     }
+  }
+
+  function applyStored(stored: StoredSession): void {
+    const changed = stored.token !== token.value || stored.expiresAt !== expiresAt.value
+    if (changed) sessionVersion++
+    storedToken = stored.token
+    token.value = stored.token
+    expiresAt.value = stored.expiresAt
+    account.value = stored.account
+    if (changed) scheduleRenewal()
+  }
+
+  /** Checks for a rotation or sign-out before the queued storage event arrives. */
+  function syncPersistedSession(): boolean {
+    if (!storedToken) return false
+    const stored = read()
+    if (stored === undefined || (stored?.token ?? null) === storedToken) return false
+    if (!stored && hasExpired()) return false
+
+    applyStorageChange(stored)
+    return true
+  }
+
+  function handleStorage(event: StorageEvent): void {
+    if (event.key !== STORAGE_KEY && event.key !== null) return
+    try {
+      if (event.storageArea !== localStorage) return
+    } catch {
+      return
+    }
+    // Read the latest value in case more than one change was queued.
+    const stored = read()
+    if (stored !== undefined) applyStorageChange(stored)
+  }
+
+  function applyStorageChange(stored: StoredSession | null): void {
+    if (stored) applyStored(stored)
+    else reset()
+    onSessionChange?.()
+  }
+
+  function onExternalChange(callback: () => void): void {
+    onSessionChange = callback
   }
 
   return {
@@ -241,6 +319,8 @@ export const useSessionStore = defineStore('session', () => {
     renew,
     restore,
     clear,
+    onExternalChange,
+    syncPersistedSession,
     rememberEmail,
     takeRememberedEmail,
   }

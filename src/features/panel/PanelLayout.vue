@@ -1,19 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { RouterLink, RouterView, useRoute } from 'vue-router'
+import { RouterLink, RouterView } from 'vue-router'
 
 import { useSessionStore } from '@/features/session/store'
+import SidebarLayout from '@/shared/SidebarLayout.vue'
 import StoreIcon from '@/shared/StoreIcon.vue'
 
 import './panel.css'
 
-/**
- * The frame of the panel of the store (#12): the sections on one side and the view on the other. A section is
- * marked as the current page in its own list and in the views under it, such as an order inside "Pedidos". The
- * names of the groups are not headings, so the first heading of the page stays the title of the view.
- */
 const session = useSessionStore()
-const route = useRoute()
 
 const all = [
   {
@@ -78,17 +73,16 @@ const roleLabel = computed(() => {
   if (isPlatform.value) return 'Administrador de la plataforma'
   return session.role === 'dueno' ? 'Dueño' : 'Colaborador'
 })
-
-const current = computed(() => String(route.name ?? ''))
-
-function isCurrent(link: { name: string; under: readonly string[] }): boolean {
-  return current.value === link.name || link.under.includes(current.value)
-}
 </script>
 
 <template>
-  <div class="panel">
-    <div class="panel__side">
+  <SidebarLayout
+    class="panel"
+    :label="isPlatform ? 'Secciones de la plataforma' : 'Secciones del panel'"
+    :menu-label="isPlatform ? 'Menú de la plataforma' : 'Menú del panel'"
+    :groups="groups"
+  >
+    <template #identity>
       <div class="panel__store">
         <p class="panel__store-name">{{ isPlatform ? 'Administración' : session.account?.tienda?.nombre ?? 'Tu tienda' }}</p>
         <RouterLink
@@ -106,24 +100,7 @@ function isCurrent(link: { name: string; under: readonly string[] }): boolean {
           </span>
         </p>
       </div>
-      <nav :aria-label="isPlatform ? 'Secciones de la plataforma' : 'Secciones del panel'">
-        <div class="panel__groups">
-          <div v-for="group in groups" :key="group.id" class="panel__group">
-            <p :id="`panel-grupo-${group.id}`" class="panel__group-label">{{ group.label }}</p>
-            <ul :aria-labelledby="`panel-grupo-${group.id}`">
-              <li v-for="link in group.links" :key="link.name">
-                <RouterLink :to="{ name: link.name }" :aria-current="isCurrent(link) ? 'page' : undefined">
-                  <StoreIcon :name="link.icon" :size="20" />
-                  {{ link.label }}
-                </RouterLink>
-              </li>
-            </ul>
-          </div>
-        </div>
-      </nav>
-    </div>
-    <div class="panel__main">
-      <RouterView />
-    </div>
-  </div>
+    </template>
+    <RouterView />
+  </SidebarLayout>
 </template>

@@ -209,7 +209,7 @@ describe('"Eliminar mi cuenta"', () => {
     })
     expect(requests.some((request) => request.url.includes('/sesiones'))).toBe(false)
     expect(useSessionStore().isSignedIn).toBe(false)
-    expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull()
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
     // The showcase is a module that loads when it opens.
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('storefront'))
   })

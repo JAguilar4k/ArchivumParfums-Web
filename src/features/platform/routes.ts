@@ -8,7 +8,7 @@ export const platformRoutes: RouteRecordRaw[] = [
   {
     path: '/plataforma/tiendas',
     component: () => import('@/features/panel/PanelLayout.vue'),
-    meta: { roles: ['administrador_plataforma'] },
+    meta: { roles: ['administrador_plataforma'], screenHelp: true },
     children: [{
       path: '',
       name: 'platform-businesses',

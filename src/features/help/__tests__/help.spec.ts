@@ -2,14 +2,36 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 
 import { fakeApi, json } from '@/api/__tests__/fakeApi'
-import { open, profile, STORE } from '@/features/storefront/__tests__/fixtures'
+import { cleanUp, open, profile, STORE } from '@/features/storefront/__tests__/fixtures'
 
-afterEach(() => {
-  vi.unstubAllGlobals()
-  document.body.innerHTML = ''
-})
+afterEach(cleanUp)
 
 describe('help and glossary', () => {
+  it('shows the section of a public screen and restores focus when the dialog is cancelled', async () => {
+    fakeApi({})
+    const { wrapper, router } = await open('/iniciar-sesion')
+    const trigger = wrapper.get('.app-header button[aria-label="Ayuda de esta pantalla"]')
+    await trigger.trigger('click')
+    const dialog = wrapper.get('dialog[open]')
+    expect(dialog.attributes('aria-modal')).toBe('true')
+    expect(dialog.get('h2').text()).toBe('Tu cuenta')
+    expect(document.activeElement).toBe(dialog.get('h2').element)
+    const drawerText = dialog.get('.help-section-body').text()
+
+    await dialog.trigger('cancel')
+    expect(wrapper.find('dialog[open]').exists()).toBe(false)
+    expect(document.activeElement).toBe(trigger.element)
+
+    await trigger.trigger('click')
+    await wrapper.get('dialog[open] a[href="/ayuda#ayuda-cuenta"]').trigger('click')
+    await flushPromises()
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/ayuda#ayuda-cuenta'))
+    expect(document.activeElement?.id).toBe('ayuda-cuenta')
+    expect(wrapper.get('section[aria-labelledby="ayuda-cuenta"] .help-section-body').text()).toBe(drawerText)
+
+    await wrapper.get('.app-header button[aria-label="Ayuda de esta pantalla"]').trigger('click')
+    expect(wrapper.get('dialog[open] h2').text()).toBe('Ayuda general')
+  })
   it('explains the words of perfumery that the pages use', async () => {
     fakeApi({ [`GET /tiendas/${STORE}`]: () => json(200, { data: profile }) })
 

@@ -175,6 +175,36 @@ for (const colorScheme of ['light', 'dark'] as const) {
           await expect(page.getByRole('main').getByText(text).first()).toBeAttached()
           await audit(page, title)
 
+          if (path === '/cuenta/pedidos') {
+            const sidebar = page.getByRole('navigation', { name: 'Secciones de mi cuenta' })
+            if (width === 320) {
+              const menu = page.getByRole('button', { name: 'Mi cuenta', exact: true })
+              await expect(menu).toHaveAttribute('aria-expanded', 'false')
+              await expect(sidebar).toBeHidden()
+              await menu.press('Enter')
+              await expect(menu).toHaveAttribute('aria-expanded', 'true')
+              await expect(sidebar.getByRole('link', { name: 'Mis citas pasadas' })).toBeVisible()
+              await audit(page, 'Menú de Mi cuenta abierto')
+              await menu.press('Enter')
+            } else {
+              await expect(sidebar.getByRole('link', { name: 'Mis pedidos' })).toHaveAttribute('aria-current', 'page')
+            }
+
+            const help = page.getByRole('main').getByRole('button', { name: 'Ayuda de esta pantalla' })
+            await expect(page.getByRole('banner').getByRole('button', { name: 'Ayuda de esta pantalla' })).toHaveCount(0)
+            await help.press('Enter')
+            const dialog = page.getByRole('dialog', { name: 'Pedidos y pagos' })
+            await expect(dialog.getByRole('heading', { name: 'Pedidos y pagos' })).toBeFocused()
+            await audit(page, 'Ayuda de Mis pedidos')
+            await page.keyboard.press('Escape')
+            await expect(dialog).toBeHidden()
+            await expect(help).toBeFocused()
+            await help.click()
+            await dialog.getByRole('link', { name: 'Ver toda la ayuda' }).click()
+            await expect(page).toHaveURL(/\/ayuda#ayuda-pedidos$/)
+            await expect(page.locator('#ayuda-pedidos')).toBeFocused()
+          }
+
           if (path === `/panel/agenda?fecha=${agendaDay}`) {
             const person = page.getByLabel('Quién atiende')
             const date = page.getByRole('navigation', { name: 'Cambiar de días' }).getByLabel('Día')
@@ -195,3 +225,21 @@ for (const colorScheme of ['light', 'dark'] as const) {
     }
   }
 }
+
+test('shares sign-in and sign-out across tabs and restores the session on reload', async ({ page, context }) => {
+  const other = await context.newPage()
+  await Promise.all([mockApi(page), mockApi(other)])
+  await Promise.all([page.goto('/cuenta/pedidos'), other.goto('/cuenta/pedidos')])
+  await expect(other).toHaveURL(/iniciar-sesion/)
+
+  await signIn(page)
+  await expect(page).toHaveURL(/\/cuenta\/pedidos$/)
+  await expect(other).toHaveURL(/\/cuenta\/pedidos$/)
+  await other.reload()
+  await expect(other.getByRole('heading', { level: 1, name: 'Mis pedidos' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Menú de mi cuenta' }).click()
+  await page.getByRole('button', { name: 'Cerrar sesión' }).click()
+  await expect(other).toHaveURL(/iniciar-sesion/)
+  await expect(other.getByRole('heading', { level: 1, name: 'Iniciar sesión' })).toBeVisible()
+})

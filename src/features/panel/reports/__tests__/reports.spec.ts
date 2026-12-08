@@ -56,7 +56,7 @@ describe('the reports of the owner', () => {
     expect(reportQueries(requests, BEST_SELLERS)).toEqual([{ ...period, orden: 'botellas', limite: '10' }])
     expect(wrapper.get<HTMLInputElement>('#reportes-desde').element.value).toBe(period.desde)
     expect(wrapper.get<HTMLInputElement>('#reportes-hasta').element.value).toBe(period.hasta)
-    expect(wrapper.get('ul[aria-labelledby="panel-grupo-ventas"] [aria-current="page"]').text()).toBe('Reportes')
+    expect(wrapper.get('ul[aria-labelledby$="-ventas"] [aria-current="page"]').text()).toBe('Reportes')
   })
 
   it('shows the amounts from the API and keeps its sales order', async () => {

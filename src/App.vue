@@ -7,6 +7,7 @@ import NoticeBar from '@/features/accessibility/NoticeBar.vue'
 import CartDrawer from '@/features/cart/CartDrawer.vue'
 import { openCartDrawer } from '@/features/cart/drawer'
 import { useCartStore } from '@/features/cart/store'
+import ScreenHelp from '@/features/help/ScreenHelp.vue'
 import SessionMenu from '@/features/session/SessionMenu.vue'
 import { useSessionStore } from '@/features/session/store'
 import { provideStoreFrame } from '@/features/storefront/profile'
@@ -94,7 +95,7 @@ function skipToContent(event: MouseEvent): void {
   <a class="skip-link" :href="`#${MAIN_CONTENT_ID}`" @click="skipToContent">Saltar al contenido</a>
   <NoticeBar :notices="notices" />
   <header ref="header" class="app-header">
-    <div class="frame-inner app-header__row">
+    <div class="frame-inner app-header__row" :class="{ 'app-header__row--with-help': !route.meta.screenHelp }">
       <div class="app-header__actions">
         <button ref="menuTrigger" type="button" class="icon-button app-header__menu" aria-label="Abrir el menú" aria-haspopup="dialog" @click="menuOpen = true">
           <StoreIcon name="menu" />
@@ -124,6 +125,7 @@ function skipToContent(event: MouseEvent): void {
           @click="toggleTheme"
         ><StoreIcon :name="dark ? 'sun' : 'moon'" :size="20" /></button>
         <AccessibilityMenu :dark="dark" @update:dark="setDark" />
+        <ScreenHelp v-if="!route.meta.screenHelp" />
         <SessionMenu />
         <button
           type="button"
@@ -140,7 +142,10 @@ function skipToContent(event: MouseEvent): void {
     <StoreCategories :tienda="tienda" :families="families" class="app-header__categories frame-inner" />
   </header>
   <main :id="MAIN_CONTENT_ID" tabindex="-1">
-    <RouterView />
+    <RouterView
+      v-if="!route.meta.roles || session.isSignedIn"
+      :key="route.meta.roles ? session.account?.id : undefined"
+    />
   </main>
   <footer class="app-footer">
     <div class="frame-inner app-footer__columns">

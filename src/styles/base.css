@@ -1483,6 +1483,16 @@ button.button--secondary:hover,
   :root:not([data-letra='a']) .app-header__row { padding-inline: 4px; gap: 0; }
 }
 
+@media (max-width: 23rem) {
+  .app-header__row--with-help {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .app-header__row--with-help .app-header__actions--right {
+    grid-column: 1 / -1;
+  }
+}
+
 /* Product photos: never cropped, with air around the bottle over a studio light. */
 .catalog-grid .perfume-card .perfume-art img,
 .perfume-detail .detail-figure .perfume-art img {

@@ -77,6 +77,12 @@ for (const colorScheme of ['light', 'dark'] as const) {
 
       await capture(page, info, `inicio-${colorScheme}-${width}`, true)
       await audit(page, 'Inicio')
+      const homeHelp = page.getByRole('banner').getByRole('button', { name: 'Ayuda de esta pantalla' })
+      await homeHelp.click()
+      await expect(page.getByRole('dialog', { name: 'Ayuda general' })).toBeVisible()
+      await audit(page, 'Inicio con ayuda lateral')
+      await page.keyboard.press('Escape')
+      await expect(homeHelp).toBeFocused()
 
       await page.goto(`${showcasePath}?precio_maximo=300000`)
       await expect(page.getByRole('main').getByRole('link', { name: /Oud Nocturno/ })).toBeVisible()
@@ -176,6 +182,10 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await expect(page.getByRole('heading', { level: 1, name: 'Mis paquetes' })).toBeVisible()
       await expect(page.getByRole('main').getByText('Pendiente de pago')).toBeVisible()
       await audit(page, 'Mis paquetes')
+      await page.getByRole('main').getByRole('button', { name: 'Ayuda de esta pantalla' }).click()
+      await expect(page.getByRole('dialog', { name: 'Ayuda general' })).toBeVisible()
+      await audit(page, 'Ayuda de Mis paquetes')
+      await page.keyboard.press('Escape')
 
       await page.goto(perfumePath())
       await page.getByRole('radio', { name: /^Decant de 5/ }).check()
