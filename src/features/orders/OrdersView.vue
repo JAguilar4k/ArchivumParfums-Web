@@ -11,14 +11,15 @@ import { defaultBusinessSlug } from '@/shared/config'
 import { formatColones } from '@/shared/money'
 import { useApiData } from '@/shared/useApiData'
 import CancelOrderButton from './CancelOrderButton.vue'
-import { canCancel, canPay, isClosed, orderTitle, statusLabel } from './order'
-import PayButton from './PayButton.vue'
+import { amountToPay, canCancel, canPay, isClosed, orderTitle, statusLabel } from './order'
+import UnfinishedPaymentNotice from './UnfinishedPaymentNotice.vue'
 
 /**
  * "Mis pedidos" (#130), from `GET /cuenta/pedidos`: each order with its status in Spanish, what is paid and the
  * balance, and the payment or the cancellation when the API admits them. The page lives in the URL (`?pagina=`).
  * After a cancellation or a change of page the list loads again, so the focus goes to the title and a line that
- * screen readers announce says what happened.
+ * screen readers announce says what happened. The gateway sends here a customer who leaves it without paying, so a
+ * notice says that the payment was not completed.
  */
 const route = useRoute()
 const tienda = defaultBusinessSlug()
@@ -60,6 +61,7 @@ watch(page, (current, previous) => {
     <h1 ref="heading" tabindex="-1">Mis pedidos</h1>
     <!-- Always in the page, so screen readers announce a cancellation or a new page. -->
     <p class="results-summary" role="status">{{ notice }}</p>
+    <UnfinishedPaymentNotice />
 
     <LoadingState v-if="orders.loading.value" message="Cargando tus pedidos…" />
     <ErrorState v-else-if="orders.problem.value" :problem="orders.problem.value" @retry="orders.reload" />
@@ -97,7 +99,15 @@ watch(page, (current, previous) => {
               <dd>{{ formatColones(order.saldo) }}</dd>
             </div>
           </dl>
-          <PayButton v-if="canPay(order)" :order="order" :described-by="`pedido-${order.id}`" />
+          <RouterLink
+            v-if="canPay(order)"
+            :id="`pagar-${order.id}`"
+            :to="{ name: 'order', params: { pedido: order.id } }"
+            :aria-labelledby="`pagar-${order.id} pedido-${order.id}`"
+            class="action-link"
+          >
+            Elegir cómo pagar {{ formatColones(amountToPay(order)) }}
+          </RouterLink>
           <CancelOrderButton
             v-if="canCancel(order)"
             :order="order"

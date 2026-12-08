@@ -2,11 +2,13 @@
 import { ref, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
+import { useCartStore } from '@/features/cart/store'
 import StoreIcon from '@/shared/StoreIcon.vue'
 
 import { useSessionStore } from './store'
 
 const session = useSessionStore()
+const cart = useCartStore()
 const route = useRoute()
 const router = useRouter()
 const open = ref(false)
@@ -33,6 +35,7 @@ async function signOut(): Promise<void> {
   signingOut.value = true
   try {
     await session.signOut()
+    cart.clearAll()
     await router.push({ name: 'home' })
   } finally {
     signingOut.value = false
@@ -56,8 +59,12 @@ async function signOut(): Promise<void> {
       <div v-show="open" id="session-menu-links" class="session-menu__panel">
         <p class="session-menu__name">{{ session.account?.nombre }}</p>
         <RouterLink v-if="session.role === 'cliente'" :to="{ name: 'orders' }">Mis pedidos</RouterLink>
+        <RouterLink v-if="session.role === 'cliente'" :to="{ name: 'my-packs' }">Mis paquetes</RouterLink>
         <RouterLink v-if="session.role === 'cliente'" :to="{ name: 'appointments' }">Mis citas</RouterLink>
+        <RouterLink v-if="session.role === 'cliente'" :to="{ name: 'notices' }">Mis avisos</RouterLink>
+        <RouterLink v-if="session.role === 'cliente'" :to="{ name: 'account-data' }">Mis datos</RouterLink>
         <RouterLink v-if="session.role === 'dueno'" :to="{ name: 'panel' }">Panel de la tienda</RouterLink>
+        <RouterLink v-if="session.role === 'colaborador'" :to="{ name: 'agenda' }">Mi agenda</RouterLink>
         <RouterLink v-if="session.role === 'administrador_plataforma'" :to="{ name: 'platform-businesses' }">
           Tiendas de la plataforma
         </RouterLink>

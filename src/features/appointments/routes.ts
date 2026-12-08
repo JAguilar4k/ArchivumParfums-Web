@@ -28,6 +28,12 @@ export const appointmentRoutes: RouteRecordRaw[] = [
     meta: { roles: ['cliente'], title: 'Mis citas pasadas' },
   },
   {
+    path: '/cuenta/lista-de-espera',
+    name: 'waitlist',
+    component: () => import('@/features/waitlist/WaitlistView.vue'),
+    meta: { roles: ['cliente'], title: 'Mi lista de espera' },
+  },
+  {
     path: '/cuenta/citas/:cita',
     name: 'appointment',
     component: () => import('./AppointmentView.vue'),

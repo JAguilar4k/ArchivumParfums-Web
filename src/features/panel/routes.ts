@@ -1,8 +1,10 @@
 import type { RouteRecordRaw } from 'vue-router'
 
+import { agendaRoute } from '@/features/agenda/routes'
+
 /**
  * The panel of the store (#12), for its owner. Every view asks for a session with the role `dueno`, which the children
- * inherit; a collaborator who opens one by its address sees "Sin permiso", and the API answers 403 all the same
+ * inherit, except the agenda (#13), which also opens for a collaborator; a collaborator who opens one by its address sees "Sin permiso", and the API answers 403 all the same
  * (abilities `orders:manage`, `payments:record`, `catalog:manage` and `business:configure`).
  */
 export const panelRoutes: RouteRecordRaw[] = [
@@ -12,6 +14,7 @@ export const panelRoutes: RouteRecordRaw[] = [
     meta: { roles: ['dueno'] },
     children: [
       { path: '', name: 'panel', redirect: { name: 'panel-orders' } },
+      agendaRoute,
       {
         path: 'pedidos',
         name: 'panel-orders',
@@ -44,6 +47,18 @@ export const panelRoutes: RouteRecordRaw[] = [
         meta: { title: 'Perfume de la tienda' },
       },
       {
+        path: 'importaciones',
+        name: 'panel-catalog-imports',
+        component: () => import('./catalog-imports/PanelCatalogImportsView.vue'),
+        meta: { title: 'Importar catálogo' },
+      },
+      {
+        path: 'importaciones/:importacion',
+        name: 'panel-catalog-import',
+        component: () => import('./catalog-imports/PanelCatalogImportView.vue'),
+        meta: { title: 'Vista previa de la importación' },
+      },
+      {
         path: 'botellas',
         name: 'panel-bottles',
         component: () => import('./bottles/PanelBottlesView.vue'),
@@ -54,6 +69,42 @@ export const panelRoutes: RouteRecordRaw[] = [
         name: 'panel-bottle',
         component: () => import('./bottles/PanelBottleView.vue'),
         meta: { title: 'Botella para decants' },
+      },
+      {
+        path: 'paquetes',
+        name: 'panel-packs',
+        component: () => import('./packs/PanelPacksView.vue'),
+        meta: { title: 'Paquetes de decants' },
+      },
+      {
+        path: 'paquetes-vendidos',
+        name: 'panel-sold-packs',
+        component: () => import('./packs/PanelSoldPacksView.vue'),
+        meta: { title: 'Paquetes vendidos' },
+      },
+      {
+        path: 'reportes',
+        name: 'panel-reports',
+        component: () => import('./reports/PanelReportsView.vue'),
+        meta: { title: 'Reportes' },
+      },
+      {
+        path: 'proveedores',
+        name: 'panel-suppliers',
+        component: () => import('./suppliers/PanelSuppliersView.vue'),
+        meta: { title: 'Proveedores' },
+      },
+      {
+        path: 'ordenes-de-compra',
+        name: 'panel-purchase-orders',
+        component: () => import('./suppliers/PanelPurchaseOrdersView.vue'),
+        meta: { title: 'Órdenes de compra' },
+      },
+      {
+        path: 'ordenes-de-compra/:orden',
+        name: 'panel-purchase-order',
+        component: () => import('./suppliers/PanelPurchaseOrderView.vue'),
+        meta: { title: 'Orden de compra' },
       },
       {
         path: 'tienda',

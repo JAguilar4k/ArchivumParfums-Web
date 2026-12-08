@@ -23,8 +23,11 @@ export function useSlots() {
   const loading = ref(false)
   const problem = ref<ApiProblem | null>(null)
   const summary = ref('')
+  let generation = 0
 
   function clear(): void {
+    generation++
+    loading.value = false
     slots.value = []
     day.value = ''
     problem.value = null
@@ -32,6 +35,7 @@ export function useSlots() {
   }
 
   async function load(query: SlotQuery): Promise<void> {
+    const current = ++generation
     loading.value = true
     problem.value = null
 
@@ -44,7 +48,7 @@ export function useSlots() {
       }),
     )
 
-    loading.value = false
+    if (current !== generation) return
 
     if (outcome.problem) {
       clear()
@@ -53,6 +57,7 @@ export function useSlots() {
       return
     }
 
+    loading.value = false
     slots.value = outcome.data.data
     day.value = query.fecha
     summary.value = summaryOf(slots.value.length, query.fecha)

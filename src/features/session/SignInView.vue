@@ -6,7 +6,7 @@ import { fieldAttributes, focusFirstInvalidField, type ApiProblem } from '@/api/
 import FieldError from '@/shared/FieldError.vue'
 import ProblemNotice from '@/shared/ProblemNotice.vue'
 import { redirectTarget } from './guards'
-import { useSessionStore } from './store'
+import { useSessionStore, type Role } from './store'
 
 const session = useSessionStore()
 const route = useRoute()
@@ -39,11 +39,16 @@ async function submit(): Promise<void> {
 
   if (!problem.value) {
     // Without a route to return to, the administrator of the platform goes to the businesses of the platform
-    // (#347), which has no store of its own, and the owner to the panel of the store (#12).
-    const landing = { administrador_plataforma: 'platform-businesses', dueno: 'panel-orders' } as const
-    const role = session.role === 'administrador_plataforma' || session.role === 'dueno' ? session.role : null
-    const home = role && route.query.redirect === undefined
-      ? { name: landing[role] }
+    // (#347), which has no store of its own, the owner to the panel of the store (#12) and a collaborator to their
+    // agenda (#13).
+    const landing: Partial<Record<Role, string>> = {
+      administrador_plataforma: 'platform-businesses',
+      dueno: 'panel-orders',
+      colaborador: 'agenda',
+    }
+    const name = session.role ? landing[session.role] : undefined
+    const home = name && route.query.redirect === undefined
+      ? { name }
       : redirectTarget(route.query.redirect)
     await router.replace(home)
 

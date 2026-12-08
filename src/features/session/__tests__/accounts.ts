@@ -17,5 +17,6 @@ export function accountOf(rol: Account['rol']): Account {
     tienda: rol === 'cliente' || rol === 'administrador_plataforma'
       ? null
       : { id: '0193b0d4-0000-7000-8000-000000000030', nombre: 'ArchivumParfums', slug: 'archivum' },
+    persona_id: rol === 'dueno' || rol === 'colaborador' ? '0193b0d4-0000-7000-8000-000000000031' : null,
   }
 }

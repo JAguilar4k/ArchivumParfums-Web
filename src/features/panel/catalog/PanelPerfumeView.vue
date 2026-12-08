@@ -91,10 +91,10 @@ watch(perfumeId, async (id) => {
       </nav>
       <div class="panel-head">
         <div>
-          <p class="panel-head__eyebrow">{{ perfume ? perfume.marca : 'Catálogo' }}</p>
+          <p class="panel-head__eyebrow">Catálogo</p>
           <h1 ref="heading" tabindex="-1">{{ title }}</h1>
           <p v-if="perfume" class="panel-head__lead">
-            Estado:
+            {{ perfume.marca }} · Estado:
             <span class="panel-state" :class="perfume.activo ? 'panel-state--ok' : 'panel-state--off'">
               {{ perfume.activo ? 'Activo, se ve en la vitrina' : 'Inactivo, no se ve en la vitrina' }}
             </span>

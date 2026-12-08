@@ -28,6 +28,16 @@ interface StoredSession {
   account: Account
 }
 
+const SIGN_IN_INTERRUPTED: ApiProblem = {
+  kind: 'other',
+  status: null,
+  type: null,
+  message: 'Se interrumpió el inicio de sesión. Intenta de nuevo.',
+  fieldErrors: {},
+  requestId: null,
+  retryAfterSeconds: null,
+}
+
 /**
  * The session of the browser (#126): the token, when it expires and the
  * account with its role and store. The token lives in sessionStorage, never in
@@ -38,6 +48,7 @@ export const useSessionStore = defineStore('session', () => {
   const token = ref<string | null>(null)
   const expiresAt = ref<string | null>(null)
   const account = ref<Account | null>(null)
+  let sessionVersion = 0
   let renewalTimer: ReturnType<typeof setTimeout> | null = null
   // The email of an account just created whose sign-in failed (#194). Only in memory: never in storage or the URL.
   let rememberedEmail: string | null = null
@@ -50,6 +61,8 @@ export const useSessionStore = defineStore('session', () => {
 
   /** Signs in and loads the account. Returns the problem when it fails. */
   async function signIn(correo: string, contrasena: string): Promise<ApiProblem | null> {
+    clear()
+    const version = sessionVersion
     const created = await callApi(() =>
       api.POST('/sesiones', { body: { correo, contrasena, dispositivo: DEVICE_NAME } }),
     )
@@ -58,10 +71,14 @@ export const useSessionStore = defineStore('session', () => {
       return created.problem
     }
 
+    if (version !== sessionVersion) return SIGN_IN_INTERRUPTED
+
     token.value = created.data.data.token
     expiresAt.value = created.data.data.vence_en
 
     const current = await callApi(() => api.GET('/cuenta'))
+
+    if (version !== sessionVersion) return current.problem ?? SIGN_IN_INTERRUPTED
 
     if (current.problem) {
       clear()
@@ -76,22 +93,38 @@ export const useSessionStore = defineStore('session', () => {
     return null
   }
 
+  /** Reads the account again after the customer corrects it (#19). A failure keeps the one it had. */
+  async function reloadAccount(): Promise<void> {
+    const id = account.value?.id
+    if (!token.value || !id) return
+
+    const version = sessionVersion
+    const current = await callApi(() => api.GET('/cuenta'))
+
+    if (version === sessionVersion && token.value && account.value?.id === id && current.data?.data.id === id) {
+      account.value = current.data.data
+      save()
+    }
+  }
+
   /** Revokes the token in the API and forgets the session in the browser. */
   async function signOut(): Promise<void> {
-    if (token.value) {
-      await callApi(() => api.DELETE('/sesiones/actual'))
-    }
-
+    const revoked = token.value ? callApi(() => api.DELETE('/sesiones/actual')) : null
     clear()
+    await revoked
   }
 
   /** Swaps the token for a new one while it is still valid. */
   async function renew(): Promise<void> {
-    if (!token.value) {
+    const previousToken = token.value
+    if (!previousToken || !account.value) {
       return
     }
 
+    const version = sessionVersion
     const renewed = await callApi(() => api.POST('/sesiones/actual/renovacion'))
+
+    if (version !== sessionVersion || token.value !== previousToken) return
 
     if (renewed.problem) {
       // An expired or revoked token cannot be renewed: the session is over.
@@ -133,6 +166,7 @@ export const useSessionStore = defineStore('session', () => {
       return
     }
 
+    sessionVersion++
     token.value = stored.token
     expiresAt.value = stored.expiresAt
     account.value = stored.account
@@ -141,6 +175,7 @@ export const useSessionStore = defineStore('session', () => {
 
   /** Forgets the token and the account, in memory and in sessionStorage. */
   function clear(): void {
+    sessionVersion++
     if (renewalTimer) {
       clearTimeout(renewalTimer)
       renewalTimer = null
@@ -202,6 +237,7 @@ export const useSessionStore = defineStore('session', () => {
     role,
     signIn,
     signOut,
+    reloadAccount,
     renew,
     restore,
     clear,

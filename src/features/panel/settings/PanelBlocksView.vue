@@ -153,7 +153,7 @@ watch([from, until, person], async () => {
   <div class="panel-blocks">
     <div class="panel-head">
       <div>
-        <p class="panel-head__eyebrow">Tienda</p>
+        <p class="panel-head__eyebrow">Agenda</p>
         <h1 ref="heading" tabindex="-1">Bloqueos de agenda</h1>
         <p class="panel-head__lead">
           Las horas en que la tienda o una persona no recibe citas, como un feriado o una salida. Las horas son las de la

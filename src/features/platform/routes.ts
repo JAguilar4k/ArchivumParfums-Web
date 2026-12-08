@@ -7,8 +7,13 @@ import type { RouteRecordRaw } from 'vue-router'
 export const platformRoutes: RouteRecordRaw[] = [
   {
     path: '/plataforma/tiendas',
-    name: 'platform-businesses',
-    component: () => import('./BusinessesView.vue'),
-    meta: { roles: ['administrador_plataforma'], title: 'Tiendas de la plataforma' },
+    component: () => import('@/features/panel/PanelLayout.vue'),
+    meta: { roles: ['administrador_plataforma'] },
+    children: [{
+      path: '',
+      name: 'platform-businesses',
+      component: () => import('./BusinessesView.vue'),
+      meta: { title: 'Tiendas de la plataforma' },
+    }],
   },
 ]

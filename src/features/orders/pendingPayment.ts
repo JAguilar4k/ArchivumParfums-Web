@@ -6,15 +6,17 @@ export const POLL_DURATION_MS = 2 * 60 * 1000
 export const PENDING_PAYMENT_KEY = 'archivum.pago-en-curso'
 
 /**
- * The payment that the customer started (#130): which order, and how much the API said it had paid before. The
+ * The payment that the customer started: a purchased pack, or an order with the amount already paid. The
  * gateway returns to one fixed address of the configuration of the API, which does not name the order or payment.
  * The stored IDs tell the tab what to ask the API. Older tabs may only have the order ID.
  */
-export interface PendingPayment {
+interface PendingOrderPayment {
   orderId: string
   paidBefore: number
   paymentId?: string
 }
+
+export type PendingPayment = PendingOrderPayment | { packId: string; paymentId?: string }
 
 export function savePendingPayment(payment: PendingPayment): void {
   try {
@@ -33,13 +35,18 @@ export function readPendingPayment(): PendingPayment | null {
       return null
     }
 
-    const { orderId, paidBefore, paymentId } = stored as Record<string, unknown>
+    const { orderId, paidBefore, packId, paymentId } = stored as Record<string, unknown>
+    const payment = typeof paymentId === 'string' && paymentId ? { paymentId } : {}
+
+    if (typeof packId === 'string' && packId) {
+      return { packId, ...payment }
+    }
 
     if (typeof orderId !== 'string' || typeof paidBefore !== 'number') {
       return null
     }
 
-    return { orderId, paidBefore, ...(typeof paymentId === 'string' && paymentId ? { paymentId } : {}) }
+    return { orderId, paidBefore, ...payment }
   } catch {
     return null
   }

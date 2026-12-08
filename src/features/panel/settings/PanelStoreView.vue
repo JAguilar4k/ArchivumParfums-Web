@@ -25,14 +25,21 @@ type NumberSetting = Exclude<keyof Settings, 'tamanos_decant_ml' | 'recordatorio
  * marks each field and takes the focus to the first one; after saving, the store frame loads its public profile again,
  * so the header shows the new name or logo.
  */
-const NUMBERS: { key: NumberSetting; label: string; hint: string }[] = [
+type NumberField = { key: NumberSetting; label: string; hint: string }
+
+const ORDER_FIELDS: NumberField[] = [
   { key: 'margen_botella', label: 'Margen de una botella en colones', hint: 'Lo que se suma al costo para calcular el precio de venta.' },
+  { key: 'vencimiento_sin_pago_minutos', label: 'Minutos para pagar un pedido', hint: 'Después de ese tiempo sin pago, el pedido vence y libera sus decants.' },
+]
+
+const APPOINTMENT_FIELDS: NumberField[] = [
   { key: 'anticipacion_minima_horas', label: 'Anticipación mínima de una cita, en horas', hint: 'Cuánto antes hay que reservar.' },
   { key: 'horizonte_reserva_dias', label: 'Días hacia adelante para reservar', hint: 'Hasta cuándo se puede reservar una cita.' },
   { key: 'plazo_cambio_cita_horas', label: 'Plazo para cambiar o cancelar una cita, en horas', hint: 'Después de ese plazo el cliente ya no la cambia.' },
   { key: 'apartado_lista_espera_horas', label: 'Horas que se aparta un perfume de la lista de espera', hint: 'Cuánto espera el aviso antes de pasar a la siguiente persona.' },
-  { key: 'vencimiento_sin_pago_minutos', label: 'Minutos para pagar un pedido', hint: 'Después de ese tiempo sin pago, el pedido vence y libera sus decants.' },
 ]
+
+const NUMBERS = [...ORDER_FIELDS, ...APPOINTMENT_FIELDS]
 
 const session = useSessionStore()
 const frame = inject(STORE_FRAME, null)
@@ -139,74 +146,99 @@ async function submit(): Promise<void> {
     <LoadingState v-if="profile.loading.value" message="Cargando los datos de la tienda…" />
     <ErrorState v-else-if="profile.problem.value" :problem="profile.problem.value" @retry="profile.reload" />
     <div v-else-if="profile.data.value" class="panel-columns">
-      <form ref="form" class="panel-box" aria-labelledby="tienda-datos-titulo" novalidate @submit.prevent="submit">
-        <h2 id="tienda-datos-titulo">Datos de la tienda</h2>
+      <form ref="form" class="panel-form-cards" aria-labelledby="tienda-datos-titulo" novalidate @submit.prevent="submit">
         <ProblemNotice v-if="problem" :problem="problem" />
-        <div class="panel-form">
-          <div class="form-field panel-form__full">
-            <label for="tienda-nombre">Nombre</label>
-            <input id="tienda-nombre" v-model="nombre" name="nombre" type="text" autocomplete="organization" required v-bind="fieldAttributes(problem, 'nombre')" />
-            <FieldError :problem="problem" field="nombre" />
-          </div>
-          <div class="form-field">
-            <label for="tienda-lugar">Lugar de las citas (opcional)</label>
-            <p id="pista-tienda-lugar" class="field-hint">Por ejemplo, San Carlos, Costa Rica.</p>
-            <input id="tienda-lugar" v-model="lugar" name="lugar_cita" type="text" autocomplete="off" v-bind="fieldAttributes(problem, 'lugar_cita', 'pista-tienda-lugar')" />
-            <FieldError :problem="problem" field="lugar_cita" />
-          </div>
-          <div class="form-field">
-            <label for="tienda-zona">Zona horaria</label>
-            <p id="pista-tienda-zona" class="field-hint">Por ejemplo, America/Costa_Rica.</p>
-            <input id="tienda-zona" v-model="zona" name="zona_horaria" type="text" autocomplete="off" autocapitalize="none" :spellcheck="false" required v-bind="fieldAttributes(problem, 'zona_horaria', 'pista-tienda-zona')" />
-            <FieldError :problem="problem" field="zona_horaria" />
-          </div>
-        </div>
-
-        <h3 class="panel-subheading">Ajustes</h3>
-        <div class="panel-form">
-          <div v-for="item in NUMBERS" :key="item.key" class="form-field">
-            <label :for="`ajuste-${item.key}`">{{ item.label }}</label>
-            <p :id="`pista-ajuste-${item.key}`" class="field-hint">{{ item.hint }}</p>
-            <input
-              :id="`ajuste-${item.key}`"
-              v-model="numbers[item.key]"
-              :name="`ajustes.${item.key}`"
-              type="text"
-              inputmode="numeric"
-              autocomplete="off"
-              required
-              v-bind="fieldAttributes(problem, `ajustes.${item.key}`, `pista-ajuste-${item.key}`)"
-            />
-            <FieldError :problem="problem" :field="`ajustes.${item.key}`" />
-          </div>
-          <div class="form-field">
-            <label for="ajuste-tamanos">Tamaños de un decant en ml</label>
-            <p id="pista-ajuste-tamanos" class="field-hint">Separados por comas. Por ejemplo: 2, 5, 10.</p>
-            <input id="ajuste-tamanos" v-model="tamanos" name="ajustes.tamanos_decant_ml" type="text" autocomplete="off" required v-bind="fieldAttributes(problem, 'ajustes.tamanos_decant_ml', 'pista-ajuste-tamanos')" />
-            <FieldError :problem="problem" field="ajustes.tamanos_decant_ml" />
-          </div>
-          <div class="form-field">
-            <label for="ajuste-recordatorios">Recordatorios de una cita, en horas antes</label>
-            <p id="pista-ajuste-recordatorios" class="field-hint">Separados por comas. Por ejemplo: 24, 2.</p>
-            <input id="ajuste-recordatorios" v-model="recordatorios" name="ajustes.recordatorios_horas" type="text" autocomplete="off" v-bind="fieldAttributes(problem, 'ajustes.recordatorios_horas', 'pista-ajuste-recordatorios')" />
-            <FieldError :problem="problem" field="ajustes.recordatorios_horas" />
-          </div>
-          <fieldset>
-            <legend>Pasarela de pago preferida</legend>
-            <div class="panel-choices">
-              <label><input v-model="pasarela" type="radio" name="ajustes.pasarela_por_defecto" value="onvo" /> ONVO</label>
-              <label><input v-model="pasarela" type="radio" name="ajustes.pasarela_por_defecto" value="paypal" /> PayPal</label>
+        <section class="panel-box" aria-labelledby="tienda-datos-titulo">
+          <h2 id="tienda-datos-titulo">Datos de la tienda</h2>
+          <div class="panel-form">
+            <div class="form-field panel-form__full">
+              <label for="tienda-nombre">Nombre</label>
+              <input id="tienda-nombre" v-model="nombre" name="nombre" type="text" autocomplete="organization" required v-bind="fieldAttributes(problem, 'nombre')" />
+              <FieldError :problem="problem" field="nombre" />
             </div>
-            <FieldError :problem="problem" field="ajustes.pasarela_por_defecto" />
-          </fieldset>
-          <div class="form-field">
-            <label for="ajuste-cambio">Tipo de cambio del dólar (opcional)</label>
-            <p id="pista-ajuste-cambio" class="field-hint">Colones por dólar para cobrar con PayPal. Vacío: lo decide el sistema.</p>
-            <input id="ajuste-cambio" v-model="cambio" name="ajustes.tipo_cambio_usd" type="text" inputmode="decimal" autocomplete="off" v-bind="fieldAttributes(problem, 'ajustes.tipo_cambio_usd', 'pista-ajuste-cambio')" />
-            <FieldError :problem="problem" field="ajustes.tipo_cambio_usd" />
+            <div class="form-field">
+              <label for="tienda-lugar">Lugar de las citas (opcional)</label>
+              <p id="pista-tienda-lugar" class="field-hint">Por ejemplo, San Carlos, Costa Rica.</p>
+              <input id="tienda-lugar" v-model="lugar" name="lugar_cita" type="text" autocomplete="off" v-bind="fieldAttributes(problem, 'lugar_cita', 'pista-tienda-lugar')" />
+              <FieldError :problem="problem" field="lugar_cita" />
+            </div>
+            <div class="form-field">
+              <label for="tienda-zona">Zona horaria</label>
+              <p id="pista-tienda-zona" class="field-hint">Por ejemplo, America/Costa_Rica.</p>
+              <input id="tienda-zona" v-model="zona" name="zona_horaria" type="text" autocomplete="off" autocapitalize="none" :spellcheck="false" required v-bind="fieldAttributes(problem, 'zona_horaria', 'pista-tienda-zona')" />
+              <FieldError :problem="problem" field="zona_horaria" />
+            </div>
           </div>
-        </div>
-        <div class="form-actions">
+        </section>
+
+        <section class="panel-box" aria-labelledby="tienda-pedidos-titulo">
+          <h2 id="tienda-pedidos-titulo">Pedidos y pagos</h2>
+          <div class="panel-form">
+            <div v-for="item in ORDER_FIELDS" :key="item.key" class="form-field">
+              <label :for="`ajuste-${item.key}`">{{ item.label }}</label>
+              <p :id="`pista-ajuste-${item.key}`" class="field-hint">{{ item.hint }}</p>
+              <input
+                :id="`ajuste-${item.key}`"
+                v-model="numbers[item.key]"
+                :name="`ajustes.${item.key}`"
+                type="text"
+                inputmode="numeric"
+                autocomplete="off"
+                required
+                v-bind="fieldAttributes(problem, `ajustes.${item.key}`, `pista-ajuste-${item.key}`)"
+              />
+              <FieldError :problem="problem" :field="`ajustes.${item.key}`" />
+            </div>
+            <div class="form-field">
+              <label for="ajuste-tamanos">Tamaños de un decant en ml</label>
+              <p id="pista-ajuste-tamanos" class="field-hint">Separados por comas. Por ejemplo: 2, 5, 10.</p>
+              <input id="ajuste-tamanos" v-model="tamanos" name="ajustes.tamanos_decant_ml" type="text" autocomplete="off" required v-bind="fieldAttributes(problem, 'ajustes.tamanos_decant_ml', 'pista-ajuste-tamanos')" />
+              <FieldError :problem="problem" field="ajustes.tamanos_decant_ml" />
+            </div>
+            <fieldset>
+              <legend>Pasarela de pago preferida</legend>
+              <div class="panel-choices">
+                <label><input v-model="pasarela" type="radio" name="ajustes.pasarela_por_defecto" value="onvo" /> ONVO</label>
+                <label><input v-model="pasarela" type="radio" name="ajustes.pasarela_por_defecto" value="paypal" /> PayPal</label>
+              </div>
+              <FieldError :problem="problem" field="ajustes.pasarela_por_defecto" />
+            </fieldset>
+            <div class="form-field">
+              <label for="ajuste-cambio">Tipo de cambio del dólar (opcional)</label>
+              <p id="pista-ajuste-cambio" class="field-hint">Colones por dólar para cobrar con PayPal. Si lo dejas vacío, tus clientes no pueden pagar con PayPal.</p>
+              <input id="ajuste-cambio" v-model="cambio" name="ajustes.tipo_cambio_usd" type="text" inputmode="decimal" autocomplete="off" v-bind="fieldAttributes(problem, 'ajustes.tipo_cambio_usd', 'pista-ajuste-cambio')" />
+              <FieldError :problem="problem" field="ajustes.tipo_cambio_usd" />
+            </div>
+          </div>
+        </section>
+
+        <section class="panel-box" aria-labelledby="tienda-citas-titulo">
+          <h2 id="tienda-citas-titulo">Citas</h2>
+          <div class="panel-form">
+            <div v-for="item in APPOINTMENT_FIELDS" :key="item.key" class="form-field">
+              <label :for="`ajuste-${item.key}`">{{ item.label }}</label>
+              <p :id="`pista-ajuste-${item.key}`" class="field-hint">{{ item.hint }}</p>
+              <input
+                :id="`ajuste-${item.key}`"
+                v-model="numbers[item.key]"
+                :name="`ajustes.${item.key}`"
+                type="text"
+                inputmode="numeric"
+                autocomplete="off"
+                required
+                v-bind="fieldAttributes(problem, `ajustes.${item.key}`, `pista-ajuste-${item.key}`)"
+              />
+              <FieldError :problem="problem" :field="`ajustes.${item.key}`" />
+            </div>
+            <div class="form-field">
+              <label for="ajuste-recordatorios">Recordatorios de una cita, en horas antes</label>
+              <p id="pista-ajuste-recordatorios" class="field-hint">Separados por comas. Por ejemplo: 24, 2.</p>
+              <input id="ajuste-recordatorios" v-model="recordatorios" name="ajustes.recordatorios_horas" type="text" autocomplete="off" v-bind="fieldAttributes(problem, 'ajustes.recordatorios_horas', 'pista-ajuste-recordatorios')" />
+              <FieldError :problem="problem" field="ajustes.recordatorios_horas" />
+            </div>
+          </div>
+        </section>
+        <div class="form-actions panel-form-footer">
           <button type="submit" :aria-disabled="sending ? 'true' : undefined">{{ sending ? 'Guardando…' : 'Guardar los datos' }}</button>
         </div>
       </form>

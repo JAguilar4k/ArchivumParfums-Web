@@ -34,6 +34,14 @@ export function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 }
 
+/** Holds an API response until the test is ready to deliver it. */
+export function pendingResponse() {
+  let respond: (response: Response) => void = () => {}
+  const promise = new Promise<Response>((resolve) => { respond = resolve })
+
+  return { promise, respond }
+}
+
 export function problem(
   status: number,
   slug: string,

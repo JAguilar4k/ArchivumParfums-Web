@@ -17,6 +17,12 @@ const DAY_FORMAT = new Intl.DateTimeFormat('es-CR', {
   year: 'numeric',
 })
 const HOUR_FORMAT = new Intl.DateTimeFormat('es-CR', { timeZone: 'UTC', hour: 'numeric', minute: '2-digit' })
+const AGENDA_HOUR_FORMAT = new Intl.DateTimeFormat('es-CR', {
+  timeZone: 'UTC',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+})
 
 /** The date and the hour that the store reads in an instant of the API, held in a Date in UTC. */
 function storeClock(instant: string): Date | null {
@@ -32,10 +38,23 @@ function storeClock(instant: string): Date | null {
 }
 
 /** A day `AAAA-MM-DD`, held in a Date in UTC. */
-function dayClock(day: string): Date | null {
-  const match = DAY.exec(day)
+export function dayClock(day: string): Date | null {
+  if (!DAY.test(day)) return null
 
-  return match ? new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))) : null
+  const clock = new Date(`${day}T00:00:00Z`)
+  return Number.isFinite(clock.getTime()) && calendarDate(clock) === day ? clock : null
+}
+
+export function calendarDate(clock: Date): string {
+  return clock.toISOString().slice(0, 10)
+}
+
+export function shiftCalendarDay(day: string, offset: number): string {
+  const clock = dayClock(day)
+  if (!clock) return day
+
+  clock.setUTCDate(clock.getUTCDate() + offset)
+  return clock.getUTCFullYear() > 9999 ? '9999-12-31' : calendarDate(clock)
 }
 
 /** The day of an instant, as the store says it: "sábado, 21 de noviembre de 2026". */
@@ -53,15 +72,15 @@ export function formatCalendarDay(day: string): string {
 }
 
 /** The hour of an instant, as the store says it: "9:00 a. m.". */
-export function formatHour(instant: string): string {
+export function formatHour(instant: string, agenda = false): string {
   const clock = storeClock(instant)
 
-  return clock ? HOUR_FORMAT.format(clock) : instant
+  return clock ? (agenda ? AGENDA_HOUR_FORMAT : HOUR_FORMAT).format(clock) : instant
 }
 
 /** From one hour to the other: "9:00 a. m. a 9:45 a. m.". */
-export function formatHours(startsAt: string, endsAt: string): string {
-  return `${formatHour(startsAt)} a ${formatHour(endsAt)}`
+export function formatHours(startsAt: string, endsAt: string, agenda = false): string {
+  return `${formatHour(startsAt, agenda)} a ${formatHour(endsAt, agenda)}`
 }
 
 /** The day of the calendar of an instant, as the store reads it (`2026-11-21`), for the field of the day. */

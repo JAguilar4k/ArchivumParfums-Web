@@ -44,6 +44,16 @@ const step = computed(() => (order.value ? orderStep(order.value) : null))
 const heading = useTemplateRef<HTMLElement>('heading')
 const notice = ref('')
 
+const lineTones: Record<OrderLine['estado'], string> = {
+  pendiente: 'panel-state--due',
+  encargada: 'panel-state--working',
+  recibida: 'panel-state--ok',
+  no_disponible: 'panel-state--bad',
+  reservada: 'panel-state--working',
+  preparada: 'panel-state--ok',
+  liberada: 'panel-state--off',
+}
+
 const STEPS = [
   { name: 'Pago', hint: 'El cliente paga el depósito o el total' },
   { name: 'Preparación', hint: 'Encargar las botellas y preparar los decants' },
@@ -101,9 +111,10 @@ watch(orderId, () => {
       </nav>
       <div class="panel-head">
         <div>
-          <p class="panel-head__eyebrow">Pedido de {{ order.cliente.nombre ?? 'un cliente' }}</p>
+          <p class="panel-head__eyebrow">Ventas</p>
           <h1 ref="heading" tabindex="-1">{{ title }}</h1>
           <p class="panel-head__lead">
+            Pedido de {{ order.cliente.nombre ?? 'un cliente' }} ·
             Estado: <span class="panel-state" :class="stateTone(order.estado)">{{ statusLabel(order.estado) }}</span>
           </p>
         </div>
@@ -183,7 +194,10 @@ watch(orderId, () => {
                 </td>
                 <td class="num">{{ line.cantidad }}</td>
                 <td class="num">{{ formatColones(line.precio_unitario) }}</td>
-                <td>{{ isClosed(order) ? '—' : lineStatusLabel(line.estado) }}</td>
+                <td>
+                  <template v-if="isClosed(order)">—</template>
+                  <span v-else class="panel-state" :class="lineTones[line.estado]">{{ lineStatusLabel(line.estado) }}</span>
+                </td>
                 <td>
                   <div class="panel-table__actions">
                     <ConfirmAction

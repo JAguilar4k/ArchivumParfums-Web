@@ -8,6 +8,7 @@ import CartDrawer from '@/features/cart/CartDrawer.vue'
 import { openCartDrawer } from '@/features/cart/drawer'
 import { useCartStore } from '@/features/cart/store'
 import SessionMenu from '@/features/session/SessionMenu.vue'
+import { useSessionStore } from '@/features/session/store'
 import { provideStoreFrame } from '@/features/storefront/profile'
 import { prefetchShowcase } from '@/features/storefront/publicStore'
 import SideDrawer from '@/shared/SideDrawer.vue'
@@ -20,6 +21,7 @@ import { useTheme } from '@/shared/useTheme'
 const route = useRoute()
 const router = useRouter()
 const cart = useCartStore()
+const session = useSessionStore()
 const { tienda, profile, families } = provideStoreFrame()
 const { dark, toggleTheme } = useTheme()
 
@@ -144,6 +146,7 @@ function skipToContent(event: MouseEvent): void {
         <p class="app-footer__label">Tienda</p>
         <ul>
           <li><RouterLink :to="shopLink" @pointerenter="preloadShowcase" @focusin="preloadShowcase">Vitrina</RouterLink></li>
+          <li><RouterLink :to="{ name: 'store-packs', params: { tienda } }">Paquetes de decants</RouterLink></li>
           <li><RouterLink :to="{ name: 'book-appointment', params: { tienda } }">Reservar una cita</RouterLink></li>
           <li><RouterLink :to="{ name: 'recommendations', params: { tienda } }">Recomendador</RouterLink></li>
         </ul>
@@ -151,10 +154,25 @@ function skipToContent(event: MouseEvent): void {
       <nav aria-label="Cuenta, pie de página">
         <p class="app-footer__label">Cuenta</p>
         <ul>
-          <li><RouterLink :to="{ name: 'sign-in' }">Iniciar sesión</RouterLink></li>
-          <li><RouterLink :to="{ name: 'register' }">Crear una cuenta</RouterLink></li>
-          <li><RouterLink :to="{ name: 'orders' }">Mis pedidos</RouterLink></li>
-          <li><RouterLink :to="{ name: 'appointments' }">Mis citas</RouterLink></li>
+          <!-- The same links as the menu of the account in the header: a signed-in person is not offered to sign in. -->
+          <template v-if="session.isSignedIn">
+            <template v-if="session.role === 'cliente'">
+              <li><RouterLink :to="{ name: 'orders' }">Mis pedidos</RouterLink></li>
+              <li><RouterLink :to="{ name: 'my-packs' }">Mis paquetes</RouterLink></li>
+              <li><RouterLink :to="{ name: 'appointments' }">Mis citas</RouterLink></li>
+            </template>
+            <li v-if="session.role === 'dueno'"><RouterLink :to="{ name: 'panel' }">Panel de la tienda</RouterLink></li>
+            <li v-if="session.role === 'administrador_plataforma'">
+              <RouterLink :to="{ name: 'platform-businesses' }">Tiendas de la plataforma</RouterLink>
+            </li>
+          </template>
+          <template v-else>
+            <li><RouterLink :to="{ name: 'sign-in' }">Iniciar sesión</RouterLink></li>
+            <li><RouterLink :to="{ name: 'register' }">Crear una cuenta</RouterLink></li>
+            <li><RouterLink :to="{ name: 'orders' }">Mis pedidos</RouterLink></li>
+            <li><RouterLink :to="{ name: 'my-packs' }">Mis paquetes</RouterLink></li>
+            <li><RouterLink :to="{ name: 'appointments' }">Mis citas</RouterLink></li>
+          </template>
         </ul>
       </nav>
       <nav aria-label="Ayuda, pie de página">

@@ -13,7 +13,7 @@ export type ValidationProblem = components['schemas']['ProblemaDeValidacion']
 /** Returns the token of the current session, or null when nobody is signed in. */
 export type TokenProvider = () => string | null
 
-/** Called when the API answers 401 to a request that carried a token. */
+/** Called when the API answers 401 to a request carrying the current token. */
 export type UnauthenticatedHandler = () => void
 
 export interface ApiClientOptions {
@@ -62,9 +62,12 @@ export function createApiClient(options: ApiClientOptions = {}) {
       return request
     },
     onResponse({ request, response }) {
-      // A 401 to a request without a token (a wrong password) is not an expired session.
-      if (response.status === 401 && request.headers.has('Authorization')) {
-        onUnauthenticated()
+      // A late 401 can only end the session whose token was rejected.
+      if (response.status === 401) {
+        const currentToken = token()
+        if (currentToken && request.headers.get('Authorization') === `Bearer ${currentToken}`) {
+          onUnauthenticated()
+        }
       }
 
       return undefined

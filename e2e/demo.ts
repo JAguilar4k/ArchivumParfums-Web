@@ -6,12 +6,37 @@ type Perfume = Schemas['ShowcasePerfumeDetail']
 export const storeSlug = 'archivumparfums'
 export const storePath = `/tiendas/${storeSlug}`
 export const showcasePath = `${storePath}/vitrina`
-export const storeProfile: Schemas['PublicBusiness'] = {
+// Built apart and then typed, so the same data compiles with the contract before and after the API publishes
+// pasarela_por_defecto (Hexagonal #371): only an object literal is checked for properties the type does not have.
+const storeProfileData = {
   slug: storeSlug,
   nombre: 'ArchivumParfums',
   logo_url: null,
   lugar_cita: 'San Carlos, Costa Rica',
   zona_horaria: 'America/Costa_Rica',
+  pasarela_por_defecto: 'onvo' as const,
+}
+export const storeProfile: Schemas['PublicBusiness'] = storeProfileData
+
+export const packPlan: Schemas['PublicPackPlan'] = {
+  id: '0193b0d4-0000-7000-8000-000000000041',
+  nombre: 'Cinco decants de 5 ml',
+  cantidad_decants: 5,
+  ml_por_decant: 5,
+  precio: 30_000,
+  vigencia_dias: 180,
+  precio_maximo_por_ml: 2_500,
+}
+
+export const customerPack: Schemas['CustomerPack'] = {
+  id: '0193b0d4-0000-7000-8000-000000000042',
+  tienda: { id: '0193b0d4-0000-7000-8000-000000000031', nombre: storeProfile.nombre, slug: storeSlug },
+  oferta: { id: packPlan.id, nombre: packPlan.nombre },
+  decants_totales: 5,
+  decants_restantes: 3,
+  ml_por_decant: 5,
+  estado: 'activo',
+  vence_en: '2027-06-01T12:00:00-06:00',
 }
 
 function perfumeId(number: number): string {
@@ -45,6 +70,8 @@ export const followingPerfume = perfume(201, 'Casa Sotobosque', 'Vetiver de Mont
 const alba = perfume(103, 'Casa Aurora', 'Alba de Azahar', 'Floral', 98_000)
 alba.etiquetas = { momento: ['dia'], clima: ['calido'], ocasion: ['Boda'] }
 alba.notas.corazon = ['Azahar']
+// Without an open bottle, so the filter of decants leaves it out.
+alba.decants = []
 
 export const perfumes = [
   perfume(102, 'Atelier Brisa', 'Sal Marina', 'Acuática', 120_000),
@@ -73,6 +100,7 @@ export const customer: Schemas['CurrentAccountResource'] = {
   correo: 'cliente@example.test',
   rol: 'cliente',
   tienda: null,
+  persona_id: null,
 }
 
 export const demoStore = { id: '0193b0d4-0000-7000-8000-000000000030', slug: storeSlug, nombre: storeProfile.nombre }
@@ -82,6 +110,7 @@ export const owner: Schemas['CurrentAccountResource'] = {
   correo: 'duena@example.test',
   rol: 'dueno',
   tienda: demoStore,
+  persona_id: '0193b0d4-0000-7000-8000-000000000020',
 }
 
 // The administrator of the platform (#347) belongs to no store.
@@ -133,7 +162,7 @@ export const demoAppointment: Schemas['CustomerAppointmentResource'] = {
 export const ordersPath = '/cuenta/pedidos'
 export const demoOrder: Schemas['OrderResource'] = {
   id: '0193b0d4-0000-7000-8000-0000000000a1',
-  tienda: demoStore,
+  tienda: { id: demoStore.id, nombre: demoStore.nombre },
   cliente: customer,
   estado: 'pendiente_de_pago',
   subtotal: 194_500,
@@ -148,13 +177,27 @@ export const demoOrder: Schemas['OrderResource'] = {
 
 export const recommendation: Schemas['RecommendationResource'] = {
   origen: 'ia',
-  preferencias: { notas: ['Oud'], momento: 'noche', clima: null, ocasion: null, presupuesto: null },
+  preferencias: { notas: ['Oud', 'Incienso'], momento: 'noche', clima: 'frio', ocasion: 'Cena', presupuesto_minimo: null, presupuesto: null },
   perfumes: [{
     id: featuredPerfume.id,
     marca: featuredPerfume.marca,
     nombre: featuredPerfume.nombre,
+    familia: featuredPerfume.familia,
+    foto_url: null,
+    foto_variantes: [],
     razon: 'Combina oud e incienso para una cena de noche.',
+    disponible_para_prueba: true,
     presentaciones: featuredPerfume.presentaciones,
+  }, {
+    id: alba.id,
+    marca: alba.marca,
+    nombre: alba.nombre,
+    familia: alba.familia,
+    foto_url: null,
+    foto_variantes: [],
+    razon: 'El azahar aporta una alternativa floral para la cena.',
+    disponible_para_prueba: false,
+    presentaciones: alba.presentaciones,
   }],
 }
 

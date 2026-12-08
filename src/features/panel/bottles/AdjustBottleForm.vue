@@ -31,6 +31,23 @@ const signed = () => (direction.value === 'restar' ? -amount() : amount())
 
 async function ask(): Promise<void> {
   problem.value = null
+
+  if (!motivo.value.trim()) {
+    const message = 'Escribe el motivo del ajuste.'
+    problem.value = {
+      kind: 'validation',
+      status: null,
+      type: null,
+      message,
+      fieldErrors: { motivo: [message] },
+      requestId: null,
+      retryAfterSeconds: null,
+    }
+    await nextTick()
+    if (form.value) focusFirstInvalidField(form.value, problem.value)
+    return
+  }
+
   confirming.value = true
   await nextTick()
   keepButton.value?.focus()
@@ -94,7 +111,7 @@ async function send(): Promise<void> {
         <label for="ajuste-motivo">Motivo</label>
         <p id="pista-ajuste-motivo" class="field-hint">Obligatorio. Por ejemplo: Se derramó al servir un decant.</p>
         <input id="ajuste-motivo" v-model="motivo" name="motivo" type="text" autocomplete="off" required :readonly="confirming" v-bind="fieldAttributes(problem, 'motivo', 'pista-ajuste-motivo')" />
-        <FieldError :problem="problem" field="motivo" />
+        <div role="status"><FieldError :problem="problem" field="motivo" /></div>
       </div>
     </div>
     <div v-if="!confirming" class="form-actions">
@@ -103,7 +120,7 @@ async function send(): Promise<void> {
     <div v-else class="panel-confirm" role="group" aria-labelledby="ajuste-pregunta">
       <p id="ajuste-pregunta">
         ¿{{ direction === 'restar' ? 'Restar' : 'Sumar' }} {{ amount() }} ml a la botella
-        con el motivo «{{ motivo.trim() || 'sin motivo' }}»?
+        con el motivo «{{ motivo.trim() }}»?
       </p>
       <div class="form-actions">
         <button type="button" :aria-disabled="sending ? 'true' : undefined" @click="send">

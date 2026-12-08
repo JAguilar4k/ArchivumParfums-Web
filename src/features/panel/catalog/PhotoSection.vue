@@ -86,7 +86,7 @@ async function submit(): Promise<void> {
       />
       <FieldError :problem="problem" field="foto" />
     </div>
-    <div class="form-actions">
+    <div class="form-actions panel-form-footer">
       <button type="submit" class="button--secondary" :aria-disabled="sending ? 'true' : undefined">
         {{ sending ? 'Subiendo…' : 'Subir la foto' }}
       </button>

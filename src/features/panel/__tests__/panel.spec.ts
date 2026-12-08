@@ -102,7 +102,10 @@ describe('the panel of the store', () => {
     expect(document.activeElement?.textContent?.trim()).toBe('Entregar el pedido')
   })
 
-  it('records the balance paid in the store with its method and reference after a confirmation', async () => {
+  it.each([
+    ['sinpe', 'SINPE Móvil', 'Comprobante 0042'],
+    ['efectivo', 'efectivo', 'Recibo 0042'],
+  ])('requires a reference before confirming the balance paid by %s', async (method, label, reference) => {
     let paid = false
     const ready = orderOf({ estado: 'listo', pagado: 72000, saldo: 62500 })
     const { requests } = fakeApi({
@@ -113,8 +116,8 @@ describe('the panel of the store', () => {
 
         return json(201, {
           data: {
-            id: 'pm-1', proposito: 'saldo', monto: 62500, pasarela: 'manual', estado: 'confirmado', metodo: 'efectivo',
-            referencia: 'Recibo 0042', registrado_por: { id: 'u-1', nombre: 'Dana Dueña' }, registrado_en: '2026-11-20T10:00:00-06:00',
+            id: 'pm-1', proposito: 'saldo', monto: 62500, pasarela: 'manual', estado: 'confirmado', metodo: method,
+            referencia: reference, registrado_por: { id: 'u-1', nombre: 'Dana Dueña' }, registrado_en: '2026-11-20T10:00:00-06:00',
           },
         })
       },
@@ -122,22 +125,34 @@ describe('the panel of the store', () => {
     const { wrapper } = await open(`/panel/pedidos/${ORDER_ID}`, 'dueno')
 
     expect((wrapper.get('#pago-monto').element as HTMLInputElement).value).toBe('62500')
-    await wrapper.get('input[name="metodo"][value="efectivo"]').setValue(true)
-    await wrapper.get('#pago-referencia').setValue('Recibo 0042')
-    await wrapper.get('form[aria-labelledby="pago-manual-titulo"]').trigger('submit')
-    expect(wrapper.get('#pago-pregunta').text()).toContain('efectivo')
+    const form = wrapper.get('form[aria-labelledby="pago-manual-titulo"]')
+    const input = form.get('#pago-referencia')
+    await form.get(`input[name="metodo"][value="${method}"]`).setValue(true)
+    await input.setValue('   ')
+    await form.trigger('submit')
+
+    expect(form.find('#pago-pregunta').exists()).toBe(false)
+    expect(form.get('[role="status"] .field-error').text()).toBe('Escribe la referencia del pago.')
+    expect(input.attributes('aria-invalid')).toBe('true')
+    expect(document.activeElement).toBe(input.element)
+    expect(requests.some((request) => request.method === 'POST')).toBe(false)
+
+    await input.setValue(` ${reference} `)
+    await form.trigger('submit')
+    expect(form.get('#pago-pregunta').text()).toContain(label)
+    expect(requests.some((request) => request.method === 'POST')).toBe(false)
 
     await buttonNamed(wrapper, 'Sí, registrar el pago').trigger('click')
     await flushPromises()
 
     const payment = requests.find((request) => request.method === 'POST')
-    expect(await payment?.json()).toEqual({ metodo: 'efectivo', monto: 62500, referencia: 'Recibo 0042' })
+    expect(await payment?.json()).toEqual({ metodo: method, monto: 62500, referencia: reference })
     expect(wrapper.get('.status-message[role="status"]').text()).toMatch(/^Se registró un pago de ₡\s?62\s?500\.$/)
     expect(wrapper.find('form[aria-labelledby="pago-manual-titulo"]').exists()).toBe(false)
     expect(wrapper.findAll('button').some((button) => button.text() === 'Entregar el pedido')).toBe(true)
   })
 
-  it('adjusts the ml of a bottle with its reason and shows the 409 of an adjustment below what is reserved', async () => {
+  it('requires a reason to adjust the ml of a bottle and explains a 409 from the API', async () => {
     let refuse = true
     const { requests } = fakeApi({
       [`GET /panel/botellas/${BOTTLE_ID}`]: () => json(200, { data: bottleOf() }),
@@ -155,19 +170,32 @@ describe('the panel of the store', () => {
     const { wrapper } = await open(`/panel/botellas/${BOTTLE_ID}`, 'dueno')
 
     expect(wrapper.get('h1').text()).toBe('Oud Nocturno, 100 ml')
-    await wrapper.get('#ajuste-ml').setValue('90')
-    await wrapper.get('#ajuste-motivo').setValue('Conteo')
-    await wrapper.get('form[aria-labelledby="ajuste-titulo"]').trigger('submit')
+    const form = wrapper.get('form[aria-labelledby="ajuste-titulo"]')
+    const reason = form.get('#ajuste-motivo')
+    await form.get('#ajuste-ml').setValue('90')
+    await reason.setValue('   ')
+    await form.trigger('submit')
+
+    expect(form.find('#ajuste-pregunta').exists()).toBe(false)
+    expect(form.get('[role="status"] .field-error').text()).toBe('Escribe el motivo del ajuste.')
+    expect(reason.attributes('aria-invalid')).toBe('true')
+    expect(document.activeElement).toBe(reason.element)
+    expect(requests.some((request) => request.method === 'POST')).toBe(false)
+
+    await reason.setValue('Conteo')
+    await form.trigger('submit')
+    expect(requests.some((request) => request.method === 'POST')).toBe(false)
     await buttonNamed(wrapper, 'Sí, ajustar').trigger('click')
     await flushPromises()
 
-    expect(wrapper.get('form[aria-labelledby="ajuste-titulo"] .problem-notice').text())
+    expect(form.get('.problem-notice[role="alert"]').text())
       .toBe('La botella no tiene suficientes ml disponibles para esa operación o está vacía.')
+    expect(document.activeElement).toBe(buttonNamed(wrapper, 'Ajustar la botella').element)
 
     refuse = false
-    await wrapper.get('#ajuste-ml').setValue('3')
-    await wrapper.get('#ajuste-motivo').setValue('Derrame')
-    await wrapper.get('form[aria-labelledby="ajuste-titulo"]').trigger('submit')
+    await form.get('#ajuste-ml').setValue('3')
+    await reason.setValue(' Derrame ')
+    await form.trigger('submit')
     await buttonNamed(wrapper, 'Sí, ajustar').trigger('click')
     await flushPromises()
 
@@ -193,6 +221,11 @@ describe('the perfumes of the panel', () => {
     const { wrapper, router } = await open('/panel/perfumes/nuevo', 'dueno')
 
     expect(wrapper.get('h1').text()).toBe('Agregar un perfume')
+    // The hint of the notes sits in their own group, not below the description.
+    const notes = wrapper.get('#pista-perfume-notas').element.closest('fieldset')
+    expect(notes?.querySelector('legend')?.textContent).toBe('Notas')
+    expect(['#perfume-salida', '#perfume-corazon', '#perfume-fondo'].every((id) => notes?.querySelector(id))).toBe(true)
+    expect(wrapper.get('#perfume-corazon').attributes('aria-describedby')).toContain('pista-perfume-notas')
     await wrapper.get('#perfume-marca').setValue('Maison Noctis')
     await wrapper.get('#perfume-nombre').setValue('Sal Marina')
     await wrapper.get('#perfume-familia').setValue('Acuática')

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { api, createApiClient, setTokenProvider, type Problem } from '../client'
 import { NetworkError } from '../problem'
+import { pendingResponse } from './fakeApi'
 
 const baseUrl = 'https://api.example.test/api/v1'
 
@@ -136,6 +137,24 @@ describe('createApiClient', () => {
     await client.GET('/cuenta')
 
     expect(onUnauthenticated).toHaveBeenCalledOnce()
+  })
+
+  it('ignores a 401 for a token that was replaced while the request was pending', async () => {
+    const response = pendingResponse()
+    const fetch = vi.fn((request: Request) => {
+      expect(request.headers.get('Authorization')).toBe('Bearer 1|anterior')
+      return response.promise
+    })
+    const onUnauthenticated = vi.fn()
+    let token = '1|anterior'
+    const client = createApiClient({ baseUrl, fetch, token: () => token, onUnauthenticated })
+    const request = client.GET('/cuenta')
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce())
+
+    token = '2|actual'
+    response.respond(new Response(null, { status: 401 }))
+    expect((await request).response.status).toBe(401)
+    expect(onUnauthenticated).not.toHaveBeenCalled()
   })
 
   it('does not end any session on a 401 to a request without a token, like a wrong password', async () => {

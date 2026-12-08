@@ -23,6 +23,12 @@ const REFUND_STATES: Record<Refund['estado'], string> = {
   fallido: 'Falló',
 }
 
+const refundTones: Record<Refund['estado'], string> = {
+  confirmado: 'panel-state--ok',
+  pendiente: 'panel-state--due',
+  fallido: 'panel-state--bad',
+}
+
 const refunds = shallowRef<Refund[] | null>(null)
 const heading = useTemplateRef<HTMLElement>('heading')
 
@@ -75,7 +81,7 @@ const lineName = (refund: Refund) => {
           <tbody>
             <tr v-for="refund in refunds" :key="refund.id">
               <td>{{ lineName(refund) }}<small v-if="refund.consulta_pendiente">Falta confirmar con el proveedor</small></td>
-              <td>{{ REFUND_STATES[refund.estado] }}</td>
+              <td><span class="panel-state" :class="refundTones[refund.estado]">{{ REFUND_STATES[refund.estado] }}</span></td>
               <td class="num">{{ formatColones(refund.monto) }}</td>
             </tr>
           </tbody>

@@ -9,18 +9,24 @@ import MlAmount from '@/shared/MlAmount.vue'
 import { formatColones } from '@/shared/money'
 import { concentrationLabel, tagLabel } from './labels'
 import PerfumeArt from './PerfumeArt.vue'
+import { perfumeName } from './perfumeName'
 import { prefetchPerfume } from './publicStore'
 
 const props = withDefaults(defineProps<{
   perfume: components['schemas']['ShowcasePerfume']
   slug: string
   heading?: 'h2' | 'h3'
-}>(), { heading: 'h3' })
+  /** The moment of the day that the showcase is filtered by: the badge names it when the perfume has it. */
+  moment?: string | null
+}>(), { heading: 'h3', moment: undefined })
 
 const cart = useCartStore()
-const fullName = computed(() => `${props.perfume.marca} ${props.perfume.nombre}`)
+const fullName = computed(() => perfumeName(props.perfume.marca, props.perfume.nombre))
 const smallest = computed(() => [...props.perfume.presentaciones].sort((a, b) => a.ml - b.ml)[0])
-const moment = computed(() => props.perfume.etiquetas.momento[0])
+const moment = computed(() => {
+  const moments = props.perfume.etiquetas.momento
+  return props.moment && moments.includes(props.moment) ? props.moment : moments[0]
+})
 
 function preload(): void {
   void prefetchPerfume(props.slug, props.perfume.id)
@@ -59,7 +65,7 @@ function add(event: MouseEvent): void {
       <span v-if="moment" class="perfume-badge">{{ tagLabel(moment) }}</span>
     </PerfumeArt>
     <component :is="heading" class="perfume-card__heading">
-      <span class="perfume-brand" aria-hidden="true">{{ perfume.marca }}</span>
+      <span class="perfume-brand" aria-hidden="true">{{ perfume.marca }}</span>{{ ' ' }}
       <RouterLink
         :to="{ name: 'perfume', params: { tienda: slug, perfume: perfume.id } }"
         :aria-label="fullName"

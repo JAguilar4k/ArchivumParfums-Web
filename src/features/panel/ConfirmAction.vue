@@ -18,9 +18,11 @@ const props = defineProps<{
   keepLabel?: string
   describedBy?: string
   secondary?: boolean
+  disabled?: boolean
+  validate?: () => boolean
   run: () => Promise<ApiOutcome<T>>
 }>()
-const emit = defineEmits<{ done: [data: T] }>()
+const emit = defineEmits<{ done: [data: T]; failed: [problem: ApiProblem] }>()
 
 const id = useId()
 const confirming = ref(false)
@@ -30,6 +32,8 @@ const startButton = useTemplateRef<HTMLButtonElement>('startButton')
 const keepButton = useTemplateRef<HTMLButtonElement>('keepButton')
 
 async function ask(): Promise<void> {
+  if (props.disabled || props.validate?.() === false) return
+
   confirming.value = true
   problem.value = null
   await nextTick()
@@ -47,7 +51,12 @@ async function keep(): Promise<void> {
 }
 
 async function confirm(): Promise<void> {
-  if (sending.value) {
+  if (sending.value || props.disabled) {
+    return
+  }
+
+  if (props.validate?.() === false) {
+    confirming.value = false
     return
   }
 
@@ -61,6 +70,7 @@ async function confirm(): Promise<void> {
     problem.value = outcome.problem
     await nextTick()
     startButton.value?.focus()
+    emit('failed', outcome.problem)
 
     return
   }
@@ -77,6 +87,7 @@ async function confirm(): Promise<void> {
       type="button"
       :class="{ 'button--secondary': secondary }"
       :aria-describedby="describedBy"
+      :aria-disabled="disabled ? 'true' : undefined"
       @click="ask"
     >
       {{ label }}
@@ -84,7 +95,7 @@ async function confirm(): Promise<void> {
     <div v-else class="panel-confirm" role="group" :aria-labelledby="`${id}-pregunta`">
       <p :id="`${id}-pregunta`">{{ question }}</p>
       <div class="form-actions">
-        <button type="button" :aria-disabled="sending ? 'true' : undefined" @click="confirm">
+        <button type="button" :aria-disabled="sending || disabled ? 'true' : undefined" @click="confirm">
           {{ sending ? 'Enviando…' : confirmLabel }}
         </button>
         <button

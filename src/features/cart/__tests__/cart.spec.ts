@@ -3,6 +3,7 @@ import { flushPromises } from '@vue/test-utils'
 
 import { fakeApi, json, problem } from '@/api/__tests__/fakeApi'
 import { ORDER_ID, orderOf } from '@/features/orders/__tests__/fixtures'
+import type { CustomerPack } from '@/features/packs/customerPacks'
 import { cleanUp, open, plain, profile, STORE } from '@/features/storefront/__tests__/fixtures'
 import { CART_STORAGE_PREFIX, type CartLine } from '../store'
 
@@ -27,6 +28,17 @@ const inCart: CartLine[] = [
   { kind: 'bottle', perfumeId: 'p-1', perfume: 'Maison Archivum Oud Nocturno', presentationId: 'p-1-100', ml: 100, quantity: 1, price: 125000 },
   { kind: 'decant', perfumeId: 'p-1', perfume: 'Maison Archivum Oud Nocturno', bottleId: 'b-1', ml: 5, price: 9500 },
 ]
+
+const activePack: CustomerPack = {
+  id: 'paquete-1',
+  tienda: { id: 't-1', nombre: profile.nombre, slug: STORE },
+  oferta: { id: 'oferta-1', nombre: 'Cinco decants' },
+  decants_totales: 5,
+  decants_restantes: 1,
+  ml_por_decant: 5,
+  estado: 'activo',
+  vence_en: '2027-06-01T12:00:00-06:00',
+}
 
 function withCart(lines: CartLine[]): void {
   localStorage.setItem(CART_STORAGE_PREFIX + STORE, JSON.stringify(lines))
@@ -95,6 +107,75 @@ describe('cart', () => {
     expect(wrapper.get('.cart a[href^="/iniciar-sesion"]').attributes('href')).toBe(
       `/iniciar-sesion?redirect=/tiendas/${STORE}/carrito`,
     )
+  })
+
+  it('uses at most the available balance, sends the purchased pack ID only on the selected decant and excludes it from the subtotal', async () => {
+    const decant = inCart[1]!
+    withCart([...inCart, decant, { ...decant, ml: 10 }])
+    const { requests } = fakeApi({
+      [`GET /tiendas/${STORE}`]: () => json(200, { data: profile }),
+      'GET /cuenta/paquetes-comprados': () => json(200, { data: [
+        activePack,
+        { ...activePack, id: 'agotado', estado: 'agotado' },
+        { ...activePack, id: 'vencido', estado: 'vencido' },
+        { ...activePack, id: 'pendiente', estado: 'pendiente_de_pago' },
+        { ...activePack, id: 'otra-tienda', tienda: { ...activePack.tienda, slug: 'otra-tienda' } },
+        { ...activePack, id: 'cero-saldo', decants_restantes: 0 },
+      ] }),
+      [`POST /tiendas/${STORE}/pedidos`]: () => json(201, { data: orderOf() }),
+      [`GET /cuenta/pedidos/${ORDER_ID}`]: () => json(200, { data: orderOf() }),
+    })
+    const { wrapper } = await open(`/tiendas/${STORE}/carrito`, 'cliente')
+
+    expect(wrapper.findAll('main select').map((select) => select.attributes('id'))).toEqual(['paquete-linea-1', 'paquete-linea-2'])
+    const first = wrapper.get('#paquete-linea-1')
+    expect(first.findAll('option').map((option) => option.attributes('value'))).toEqual(['', activePack.id])
+    expect(plain(wrapper.get('.cart p[role="status"]:has(strong)').text())).toContain('₡153 500')
+    await first.setValue(activePack.id)
+
+    expect(wrapper.find('#paquete-linea-2').exists()).toBe(false)
+    expect(wrapper.get('.cart-line:nth-child(2) .cart-line__price').text()).toContain('Cubierto con 1 decant')
+    expect(plain(wrapper.get('.cart p[role="status"]:has(strong)').text())).toContain('₡144 000')
+    await wrapper.get('.cart > .form-actions > button').trigger('click')
+    await flushPromises()
+
+    const sent = requests.find((request) => request.method === 'POST')
+    expect(await sent?.json()).toEqual({
+      lineas: [
+        { presentacion_id: 'p-1-100', cantidad: 1 },
+        { botella_id: 'b-1', ml: 5, paquete_id: activePack.id },
+        { botella_id: 'b-1', ml: 5 },
+        { botella_id: 'b-1', ml: 10 },
+      ],
+    })
+  })
+
+  it('reloads package balances after a 409 and explains which change the customer should review', async () => {
+    withCart(inCart)
+    let fresh = false
+    const { requests } = fakeApi({
+      [`GET /tiendas/${STORE}`]: () => json(200, { data: profile }),
+      'GET /cuenta/paquetes-comprados': () => json(200, { data: [
+        fresh ? { ...activePack, decants_restantes: 0, estado: 'agotado' } : activePack,
+      ] }),
+      [`POST /tiendas/${STORE}/pedidos`]: () => {
+        fresh = true
+        return problem(409, 'conflicto', 'El paquete ya no tiene decants disponibles.')
+      },
+      [`GET /tiendas/${STORE}/perfumes/p-1`]: () => json(200, { data: detail }),
+    })
+    const { wrapper, router } = await open(`/tiendas/${STORE}/carrito`, 'cliente')
+    await wrapper.get('#paquete-linea-1').setValue(activePack.id)
+    await wrapper.get('.cart > .form-actions > button').trigger('click')
+    await flushPromises()
+
+    expect(requests.filter(({ url }) => url.endsWith('/cuenta/paquetes-comprados'))).toHaveLength(2)
+    expect(wrapper.get('.problem-notice').text()).toContain('El paquete ya no tiene decants disponibles.')
+    expect(wrapper.get('.cart > .results-summary[role="status"]').text()).toContain('El saldo de tus paquetes ya no alcanza')
+    expect(wrapper.find('#paquete-linea-1').exists()).toBe(false)
+    expect(plain(wrapper.get('.cart p[role="status"]:has(strong)').text())).toContain('₡134 500')
+    expect(router.currentRoute.value.name).toBe('cart')
+    expect(requests.filter(({ method }) => method === 'POST')).toHaveLength(1)
   })
 
   it('announces a removed line and takes the focus to the title, because its button disappears', async () => {

@@ -12,11 +12,13 @@ import CancelOrderButton from './CancelOrderButton.vue'
 import { canCancel, canPay, orderTitle, type Order } from './order'
 import OrderSummary from './OrderSummary.vue'
 import PayButton from './PayButton.vue'
+import UnfinishedPaymentNotice from './UnfinishedPaymentNotice.vue'
 
 /**
  * An order of the customer (#130), from `GET /cuenta/pedidos/{pedido}`: the view that opens after creating it. An
  * order of another account answers 404 and shows "No encontrado". After a cancellation the focus goes to the title,
- * because the button that was used disappears, and a line that screen readers announce says what happened.
+ * because the button that was used disappears, and a line that screen readers announce says what happened. Back from
+ * the gateway without paying, a notice says that the payment was not completed.
  */
 const route = useRoute()
 const orderId = computed(() => String(route.params.pedido))
@@ -64,14 +66,41 @@ watch(
     </template>
     <!-- Always in the page, so screen readers announce a cancellation. -->
     <p class="results-summary status-message" role="status">{{ notice }}</p>
+    <UnfinishedPaymentNotice :order-id="orderId" :order="order" />
     <template v-if="!detail.loading.value && !detail.problem.value && order">
-      <OrderSummary :order="order" />
+      <div class="order-view__details">
+        <OrderSummary :order="order" />
+        <aside v-if="canPay(order)" class="card order-view__payment" aria-labelledby="order-payment-title">
+          <h2 id="order-payment-title">Pago</h2>
+          <PayButton :key="order.id" :order="order" />
+          <CancelOrderButton v-if="canCancel(order)" :order="order" @cancelled="cancelled" />
+        </aside>
+      </div>
       <p v-if="order.estado === 'confirmado' && order.por_cobrar_ahora === 0" class="order-view__free">
         No hay nada que cobrar ahora: el pedido quedó confirmado.
       </p>
-      <PayButton v-if="canPay(order)" :order="order" />
-      <CancelOrderButton v-if="canCancel(order)" :order="order" @cancelled="cancelled" />
+      <CancelOrderButton v-if="!canPay(order) && canCancel(order)" :order="order" @cancelled="cancelled" />
       <RouterLink :to="{ name: 'orders' }" class="action-link">Ver todos mis pedidos</RouterLink>
     </template>
   </div>
 </template>
+
+<style scoped>
+.order-view__details {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.order-view__payment {
+  gap: 1rem;
+  min-width: 0;
+}
+
+@media (min-width: 60rem) {
+  .order-view__details:has(.order-view__payment) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 26rem);
+    align-items: start;
+    gap: 2rem;
+  }
+}
+</style>

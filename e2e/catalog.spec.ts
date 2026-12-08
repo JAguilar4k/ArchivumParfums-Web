@@ -29,6 +29,21 @@ test('opens Inicio, redirects old filters, and preserves the catalog URL and pag
   await expect(page.getByRole('main').getByRole('status').filter({ hasText: /Mostrando 1–14 de 14 perfumes/ })).toBeVisible()
 })
 
+test('opens the perfume from any part of its card, except from the button of the cart', async ({ page }) => {
+  await mockApi(page)
+  await page.goto(showcasePath)
+  const link = page.getByRole('link', { name: `${featuredPerfume.marca} ${featuredPerfume.nombre}`, exact: true })
+  const card = page.locator('.perfume-card').filter({ has: link })
+
+  await card.getByRole('button', { name: /^Agregar al carrito/ }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await expect(page).toHaveURL(showcasePath)
+  await page.keyboard.press('Escape')
+
+  await card.click({ position: { x: 40, y: 80 } })
+  await expect(page).toHaveURL(perfumePath())
+})
+
 test('requests a smaller photo for a catalog card than for the perfume detail', async ({ page }) => {
   const media = 'https://media.archivum.test'
   const variant = (width: number) => `${media}/cdn-cgi/image/width=${width},fit=contain/perfume.jpg`
@@ -100,7 +115,14 @@ test('applies all catalog filters and keeps the previous results while loading',
   await dialog.getByRole('radio', { name: 'Amaderada' }).check()
   await dialog.getByRole('radio', { name: 'Noche' }).check()
   await dialog.getByRole('radio', { name: 'Frío' }).check()
-  await dialog.getByLabel('Nota', { exact: true }).fill('Oud')
+  const noteIndex = dialog.getByRole('group', { name: 'Nota', exact: true })
+  const allNotes = noteIndex.getByRole('button', { name: /Todas las notas/ })
+  await expect(allNotes).toHaveAttribute('aria-expanded', 'false')
+  await allNotes.click()
+  const oud = noteIndex.getByRole('radio', { name: 'Oud', exact: true })
+  await oud.check()
+  await expect(oud).toBeChecked()
+  await expect(noteIndex.getByRole('button', { name: /Oud/ })).toHaveAttribute('aria-expanded', 'true')
   await dialog.getByLabel('Ocasión', { exact: true }).fill('Cena')
   const price = dialog.getByLabel('Precio máximo en colones')
   await price.fill('190000')
@@ -153,6 +175,13 @@ test('keeps the header, theme, help anchors, and route focus working on mobile',
 
   const menu = page.getByRole('button', { name: 'Abrir el menú' })
   await menu.click()
+  await page.getByRole('dialog').getByRole('link', { name: 'Decants', exact: true }).click()
+  await expect(page).toHaveURL(`${showcasePath}?con_decants=1`)
+  await expect(page.getByRole('button', { name: 'Quitar filtro Decants: Disponibles' })).toBeVisible()
+  await expect(page.getByRole('main').getByRole('link', { name: /Oud Nocturno/ })).toBeVisible()
+  await expect(page.getByRole('main').getByRole('link', { name: /Alba de Azahar/ })).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Abrir el menú' }).click()
   await page.getByRole('dialog').getByRole('link', { name: 'Ayuda', exact: true }).click()
   await expect(page).toHaveURL('/ayuda')
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()

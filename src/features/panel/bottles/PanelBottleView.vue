@@ -111,11 +111,13 @@ watch([bottleId, page], () => { void movements.reload() }, { immediate: true })
       </nav>
       <div class="panel-head">
         <div>
-          <p class="panel-head__eyebrow">{{ bottle.perfume.marca }}</p>
+          <p class="panel-head__eyebrow">Catálogo</p>
           <h1 ref="heading" tabindex="-1">{{ title }}</h1>
           <p class="panel-head__lead">
-            Abierta el {{ dateTime.format(new Date(bottle.abierta_en)) }} ·
-            {{ bottle.estado === 'abierta' ? 'Abierta' : 'Vacía' }}
+            {{ bottle.perfume.marca }} · Abierta el {{ dateTime.format(new Date(bottle.abierta_en)) }} ·
+            <span class="panel-state" :class="bottle.estado === 'abierta' ? 'panel-state--ok' : 'panel-state--off'">
+              {{ bottle.estado === 'abierta' ? 'Abierta' : 'Vacía' }}
+            </span>
           </p>
         </div>
       </div>

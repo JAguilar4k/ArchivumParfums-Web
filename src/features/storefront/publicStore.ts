@@ -92,6 +92,11 @@ const showcases = publicRead(showcasePath, (tienda, query) =>
   callApi(() => publicApi.GET('/tiendas/{tienda}/perfumes', { params: { path: { tienda }, query }, credentials: 'omit' })),
 )
 
+const notes = publicRead(
+  (tienda: string) => `${storePath(tienda)}/notas`,
+  (tienda) => callApi(() => publicApi.GET('/tiendas/{tienda}/notas', { params: { path: { tienda } }, credentials: 'omit' })),
+)
+
 const perfumes = publicRead(perfumePath, (tienda, perfume) =>
   callApi(() =>
     publicApi.GET('/tiendas/{tienda}/perfumes/{perfume}', { params: { path: { tienda, perfume } }, credentials: 'omit' }),
@@ -110,6 +115,7 @@ const packages = publicRead(
 
 export const { load: loadProfile, cached: cachedProfile } = profiles
 export const { load: loadShowcase, cached: cachedShowcase } = showcases
+export const { load: loadNotes, cached: cachedNotes } = notes
 export const { load: loadPerfume, cached: cachedPerfume } = perfumes
 export const { load: loadServices, cached: cachedServices } = services
 export const { load: loadPackages, cached: cachedPackages } = packages
@@ -123,7 +129,7 @@ export async function prefetchPerfume(tienda: string, perfume: string): Promise<
 }
 
 export function clearPublicStoreCache(): void {
-  for (const reads of [profiles, showcases, perfumes, services, packages]) {
+  for (const reads of [profiles, showcases, notes, perfumes, services, packages]) {
     reads.clear()
   }
 }

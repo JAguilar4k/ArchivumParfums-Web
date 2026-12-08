@@ -1,13 +1,18 @@
 <script setup lang="ts">
-import { nextTick, ref, useTemplateRef } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { api } from '@/api/client'
 import { callApi, type ApiProblem } from '@/api/problem'
+import ForeignChargeNotice from '@/shared/ForeignChargeNotice.vue'
+import LoadingState from '@/shared/LoadingState.vue'
+import PaymentMethods from '@/shared/PaymentMethods.vue'
 import ProblemNotice from '@/shared/ProblemNotice.vue'
-import { formatCharge, formatColones } from '@/shared/money'
+import { formatColones } from '@/shared/money'
 import { leaveTo } from '@/shared/navigation'
+import { defaultPaymentMethod, paymentMethods, type PaymentMethodId } from '@/shared/paymentMethods'
 import { amountToPay, type Order, type Payment } from './order'
+import { loadOrderStore } from './orderStore'
 import { savePendingPayment } from './pendingPayment'
 
 /**
@@ -16,26 +21,41 @@ import { savePendingPayment } from './pendingPayment'
  * focus), so a double click sends one request; the API also answers a repeated request with the payment that is still
  * pending (#92). A hint says beforehand that the payment opens the page of the gateway (WCAG 3.2.5). A gateway that
  * charges in dollars (PayPal) first shows the amount that the API reports, and the focus goes to "Continuar al pago",
- * which reads that amount. `describedBy` names the order in a list of orders.
+ * which reads that amount.
  */
-const props = defineProps<{ order: Order; describedBy?: string }>()
+const props = defineProps<{ order: Order }>()
 
 const router = useRouter()
+const methodId = ref<PaymentMethodId | null>(null)
+const selected = computed(() => methodId.value ? paymentMethods[methodId.value] : null)
 const paying = ref(false)
 const problem = ref<ApiProblem | null>(null)
+const gatewayMismatch = ref(false)
 const foreignCharge = ref<Payment | null>(null)
-const continueButton = useTemplateRef<HTMLButtonElement>('continueButton')
+onMounted(async () => {
+  const store = await loadOrderStore(props.order.tienda)
+  methodId.value = defaultPaymentMethod(store?.pasarela_por_defecto)
+})
+
+// The amount in dollars belongs to the PayPal payment: choosing another method discards it.
+watch(methodId, () => {
+  foreignCharge.value = null
+  gatewayMismatch.value = false
+})
 
 async function pay(): Promise<void> {
-  if (paying.value) {
+  if (paying.value || !selected.value) {
     return
   }
 
+  const { body } = selected.value
   paying.value = true
   problem.value = null
+  gatewayMismatch.value = false
+  foreignCharge.value = null
 
   const outcome = await callApi(() =>
-    api.POST('/cuenta/pedidos/{pedido}/pagos', { params: { path: { pedido: props.order.id } } }),
+    api.POST('/cuenta/pedidos/{pedido}/pagos', { params: { path: { pedido: props.order.id } }, body }),
   )
 
   if (outcome.problem) {
@@ -46,9 +66,16 @@ async function pay(): Promise<void> {
   }
 
   const payment = outcome.data.data
+  if (payment.pasarela !== body.pasarela) {
+    gatewayMismatch.value = true
+    paying.value = false
+
+    return
+  }
+
   savePendingPayment({ orderId: props.order.id, paidBefore: props.order.pagado, paymentId: payment.id })
 
-  if (payment.estado === 'fallido' || payment.estado === 'vencido') {
+  if (payment.estado === 'confirmado' || payment.estado === 'fallido' || payment.estado === 'vencido') {
     await router.push({ name: 'payment-processing' })
 
     return
@@ -56,8 +83,7 @@ async function pay(): Promise<void> {
 
   if (payment.url_pago && payment.moneda_cobrada !== 'CRC') {
     foreignCharge.value = payment
-    await nextTick()
-    continueButton.value?.focus()
+    paying.value = false
 
     return
   }
@@ -74,31 +100,27 @@ async function goToGateway(payment: Payment): Promise<void> {
 </script>
 
 <template>
-  <div class="pay-order">
+  <LoadingState v-if="!selected" message="Cargando los métodos de pago…" />
+  <div v-else class="pay-order">
+    <PaymentMethods v-model="methodId" :disabled="paying" />
     <button
       type="button"
       :aria-disabled="paying ? 'true' : undefined"
-      :aria-describedby="[describedBy, `pista-pago-${order.id}`].filter(Boolean).join(' ')"
+      :aria-describedby="`pista-pago-${order.id}`"
       @click="pay"
     >
-      Pagar {{ formatColones(amountToPay(order)) }}
+      Pagar {{ formatColones(amountToPay(order)) }} con {{ selected.buttonLabel }}
     </button>
-    <p :id="`pista-pago-${order.id}`" class="field-hint">Se abre la página segura de la pasarela de pago.</p>
-    <div v-if="foreignCharge" class="pay-order__foreign">
-      <p :id="`cobro-${order.id}`">
-        Esta pasarela cobra en dólares: se te cobrarán
-        <strong>{{ formatCharge(foreignCharge.monto_cobrado, foreignCharge.moneda_cobrada) }}</strong>
-        por {{ formatColones(foreignCharge.monto) }}.
-      </p>
-      <button
-        ref="continueButton"
-        type="button"
-        :aria-describedby="`cobro-${order.id}`"
-        @click="goToGateway(foreignCharge)"
-      >
-        Continuar al pago
-      </button>
-    </div>
+    <p :id="`pista-pago-${order.id}`" class="field-hint">{{ selected.hint }}</p>
+    <ForeignChargeNotice v-if="foreignCharge" :payment="foreignCharge" @continue="goToGateway(foreignCharge)" />
     <ProblemNotice v-if="problem" :problem="problem" />
+    <p class="status-message" role="status">{{ gatewayMismatch ? 'Hay un pago anterior por verificar. Intenta de nuevo en unos minutos.' : '' }}</p>
   </div>
 </template>
+
+<style scoped>
+.pay-order {
+  align-items: stretch;
+  gap: 0.75rem;
+}
+</style>

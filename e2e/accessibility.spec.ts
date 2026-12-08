@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
-import { featuredPerfume, perfumePath, platformAdmin, showcasePath, storePath } from './demo'
+import { appointmentDay, featuredPerfume, packPlan, perfumePath, platformAdmin, showcasePath, storePath } from './demo'
 import { mockApi } from './mockApi'
 import { signIn } from './signIn'
 
@@ -58,9 +58,17 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await page.goto(`${showcasePath}?precio_maximo=300000`)
       await expect(page.getByRole('main').getByRole('link', { name: /Oud Nocturno/ })).toBeVisible()
       await audit(page, 'Vitrina y fichas de filtros')
-      await openFilter(page)
+      const filters = await openFilter(page)
       await capture(page, info, `vitrina-filtrar-${colorScheme}-${width}`)
       await audit(page, 'Vitrina con Filtrar abierto')
+      const notes = filters.getByRole('group', { name: 'Nota', exact: true })
+      const disclosure = notes.getByRole('button', { name: /Todas las notas/ })
+      await expect(disclosure).toBeEnabled()
+      await disclosure.press('Enter')
+      await expect(disclosure).toHaveAttribute('aria-expanded', 'true')
+      await page.keyboard.press('Tab')
+      await expect(notes.getByRole('radio', { name: 'Todas las notas' })).toBeFocused()
+      await audit(page, 'Vitrina con el índice de notas abierto')
 
       await page.goto(perfumePath())
       await expect(page.getByRole('heading', { level: 1, name: featuredPerfume.nombre })).toBeVisible()
@@ -76,16 +84,29 @@ for (const colorScheme of ['light', 'dark'] as const) {
       for (const [path, label] of [
         ['/iniciar-sesion', /^Iniciar sesión$/],
         ['/crear-cuenta', /^Crear (una )?cuenta$/],
-        [`${storePath}/citas/nueva`, /^Reservar una cita de prueba$/],
-        [`${storePath}/recomendaciones`, /^Pedir una recomendación$/],
+        [`${storePath}/recomendaciones?texto=Un+perfume+con+oud`, /^Cuéntanos qué te gusta$/],
       ] as const) {
         await page.goto(path)
         const h1 = page.getByRole('heading', { level: 1, name: label })
         await expect(h1).toBeVisible()
         await expect(page.getByRole('main').locator('form').first()).toBeVisible()
         if (path === '/iniciar-sesion') await capture(page, info, `mi-cuenta-${colorScheme}-${width}`)
+        if (path.includes('/recomendaciones')) {
+          await expect(page.getByRole('heading', { name: 'Te sugerimos 2 perfumes' })).toBeVisible()
+        }
         await audit(page, await h1.innerText())
       }
+
+      await page.goto(`${storePath}/citas/nueva?fecha=${appointmentDay}`)
+      const booking = page.getByRole('main')
+      await expect(booking.getByRole('grid')).toBeVisible()
+      const time = booking.getByRole('radio', { name: /09:00 a 09:45/ })
+      await expect(time).toBeVisible()
+      await audit(page, 'Calendario de citas y horas libres')
+      await time.check()
+      await expect(booking.getByRole('group', { name: 'Con quién' })).toBeVisible()
+      await capture(page, info, `cita-calendario-${colorScheme}-${width}`)
+      await audit(page, 'Calendario con hora elegida y personas disponibles')
 
       // The administrator of the platform (#347) lands on its page after signing in.
       await page.goto('/iniciar-sesion')
@@ -99,7 +120,43 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await form.getByLabel('Dirección de la vitrina').fill('archivumparfums')
       await form.getByRole('button', { name: 'Registrar la tienda' }).click()
       await expect(form.getByLabel('Dirección de la vitrina')).toBeFocused()
+      // Back to the top: the sticky header must not cover part of a link while axe measures it.
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
       await audit(page, 'Tiendas de la plataforma con errores')
+
+      await page.getByRole('button', { name: 'Menú de mi cuenta' }).click()
+      await page.getByRole('button', { name: 'Cerrar sesión' }).click()
+      await expect(page.getByRole('heading', { level: 1, name: 'Inicio' })).toBeVisible()
+      await page.goto(`${storePath}/paquetes`)
+      await expect(page.getByRole('heading', { level: 2, name: packPlan.nombre })).toBeVisible()
+      await audit(page, 'Paquetes de decants para visitantes')
+      await page.getByRole('link', { name: `Inicia sesión para comprar ${packPlan.nombre}` }).click()
+      await signIn(page)
+
+      const methods = page.getByRole('group', { name: 'Métodos de pago' })
+      await expect(methods.getByRole('radio', { name: 'Tarjeta' })).toBeChecked()
+      await audit(page, 'Paquetes de decants con métodos de pago')
+      await methods.getByRole('radio', { name: 'PayPal' }).check()
+      await page.getByRole('button', { name: /^Pagar .+ con PayPal/ }).click()
+      const continuePayment = page.getByRole('button', { name: 'Continuar al pago' })
+      await expect(continuePayment).toBeFocused()
+      await audit(page, 'Paquetes de decants con cobro en dólares')
+      await continuePayment.click()
+
+      await expect(page.getByRole('heading', { level: 1, name: 'Pago del paquete' })).toBeVisible()
+      await expect(page.locator('.payment-processing [role="status"]')).toHaveText('Procesando tu pago…')
+      await audit(page, 'Pago del paquete en proceso')
+      await page.getByRole('link', { name: 'Ver mis paquetes' }).click()
+      await expect(page.getByRole('heading', { level: 1, name: 'Mis paquetes' })).toBeVisible()
+      await expect(page.getByRole('main').getByText('Pendiente de pago')).toBeVisible()
+      await audit(page, 'Mis paquetes')
+
+      await page.goto(perfumePath())
+      await page.getByRole('radio', { name: /^Decant de 5/ }).check()
+      await page.getByRole('button', { name: 'Agregar al carrito el decant de 5 mililitros' }).click()
+      await page.getByRole('dialog', { name: /^Tu carrito/ }).getByRole('link', { name: 'Hacer el pedido' }).click()
+      await page.getByLabel('Cómo pagar este decant').selectOption({ label: `${packPlan.nombre} (3 de saldo)` })
+      await audit(page, 'Carrito con canje de paquete')
     })
   }
 }
@@ -114,13 +171,25 @@ test('does not overflow horizontally at 320 px in pages or drawers', async ({ pa
     ['/iniciar-sesion', 'Iniciar sesión'],
     ['/crear-cuenta', /^Crear (una )?cuenta$/],
     [`${storePath}/citas/nueva`, 'Reservar una cita de prueba'],
-    [`${storePath}/recomendaciones`, 'Pedir una recomendación'],
+    [`${storePath}/recomendaciones?texto=Un+perfume+con+oud`, 'Cuéntanos qué te gusta'],
+    [`${storePath}/paquetes`, 'Paquetes de decants'],
   ] as const) {
     await page.goto(path)
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
     if (path === '/') await expect(page.getByRole('main').getByRole('link', { name: /Sal Marina/ })).toBeVisible()
-    if (path === showcasePath) await openFilter(page)
+    if (path === showcasePath) {
+      const filters = await openFilter(page)
+      const notes = filters.getByRole('group', { name: 'Nota', exact: true })
+      await notes.getByRole('button', { name: /Todas las notas/ }).click()
+      const option = await notes.getByRole('radio', { name: 'Oud', exact: true }).boundingBox()
+      expect(option?.width).toBeGreaterThanOrEqual(44)
+      expect(option?.height).toBeGreaterThanOrEqual(44)
+    }
     if (path === perfumePath()) await addBottle(page)
+    if (path.includes('/recomendaciones')) {
+      await expect(page.getByRole('heading', { name: 'Te sugerimos 2 perfumes' })).toBeVisible()
+    }
+    if (path.endsWith('/citas/nueva')) await expect(page.getByRole('grid')).toBeVisible()
 
     const overflows = await page.evaluate(() => {
       const width = document.documentElement.clientWidth
@@ -177,6 +246,12 @@ test('keeps the accessibility options across pages and passes axe with the large
   await expect(html).toHaveAttribute('data-contraste', 'alto')
   await expect(page.getByRole('main').getByRole('link', { name: /Oud Nocturno/ })).toBeVisible()
   await audit(page, 'Vitrina con letra AAA, contraste alto y colores claros')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
+
+  await page.goto(`${storePath}/citas/nueva?fecha=${appointmentDay}`)
+  await expect(page.getByRole('grid')).toBeVisible()
+  await page.getByRole('radio', { name: /09:00 a 09:45/ }).check()
+  await audit(page, 'Calendario de citas con letra AAA y contraste alto')
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
 
   await page.getByRole('button', { name: 'Accesibilidad' }).click()

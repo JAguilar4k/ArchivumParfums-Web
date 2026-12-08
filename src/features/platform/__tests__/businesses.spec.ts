@@ -29,10 +29,10 @@ describe('"Tiendas de la plataforma"', () => {
     // The page belongs to no store, so the title ends with the generic name of the site.
     expect(document.title).toBe('Tiendas de la plataforma · Tienda de perfumes')
     expect(wrapper.findAll('h1').map((title) => title.text())).toEqual(['Tiendas de la plataforma'])
-    expect(wrapper.findAll('.platform-businesses__list h3').map((title) => title.text())).toEqual(['ArchivumParfums', 'Aromas del Valle'])
-    expect(wrapper.findAll('.platform-businesses__list a').map((link) => [link.text(), link.attributes('href')])).toEqual([
-      ['Ver la vitrina de ArchivumParfums', '/tiendas/archivumparfums/vitrina'],
-      ['Ver la vitrina de Aromas del Valle', '/tiendas/aromas-del-valle/vitrina'],
+    expect(wrapper.findAll('tbody th[scope="row"]').map((title) => title.text())).toEqual(['ArchivumParfums', 'Aromas del Valle'])
+    expect(wrapper.findAll('tbody a').map((link) => [link.text(), link.attributes('href')])).toEqual([
+      ['/tiendas/archivumparfums', '/tiendas/archivumparfums/vitrina'],
+      ['/tiendas/aromas-del-valle', '/tiendas/aromas-del-valle/vitrina'],
     ])
   })
 
@@ -65,7 +65,7 @@ describe('"Tiendas de la plataforma"', () => {
     for (const field of ['nombre', 'slug', 'nombre_dueno', 'correo_dueno', 'contrasena_dueno']) {
       expect((wrapper.get(`#${field}`).element as HTMLInputElement).value).toBe('')
     }
-    expect(wrapper.findAll('.platform-businesses__list h3').map((title) => title.text())).toEqual(['ArchivumParfums', 'Aromas del Valle'])
+    expect(wrapper.findAll('tbody th[scope="row"]').map((title) => title.text())).toEqual(['ArchivumParfums', 'Aromas del Valle'])
   })
 
   it('marks the field of a slug already in use, focuses it and clears the password', async () => {

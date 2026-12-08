@@ -19,6 +19,7 @@ import {
   type FilterForm,
 } from './filters'
 import { tagLabel } from './labels'
+import NoteFilter from './NoteFilter.vue'
 import PerfumeCard from './PerfumeCard.vue'
 import { STORE_FAMILIES } from './profile'
 import { cachedShowcase, loadShowcase, prefetchShowcase } from './publicStore'
@@ -36,6 +37,7 @@ const focusListAfterLoad = ref(false)
 const filterAnnouncement = ref('')
 const form = ref(formFromQuery(route.query))
 let debounce: ReturnType<typeof setTimeout> | undefined
+let editingNoteText = false
 
 const query = computed(() => showcaseQuery(route.query))
 const showcase = useApiData(
@@ -74,6 +76,7 @@ const filterTitles: Record<keyof FilterForm, string> = {
   nota: 'Nota',
   ocasion: 'Ocasión',
   precio_maximo: 'Precio máximo',
+  con_decants: 'Decants',
 }
 const filterKeys = Object.keys(filterTitles) as (keyof FilterForm)[]
 const active = computed(() => {
@@ -81,21 +84,20 @@ const active = computed(() => {
   return filterKeys.flatMap((key) => {
     const value = String(applied[key]).trim()
     if (!value) return []
-    const label = key === 'precio_maximo' && Number.isFinite(Number(value)) ? formatColones(Number(value)) : tagLabel(value)
+    const label = key === 'con_decants'
+      ? 'Disponibles'
+      : key === 'precio_maximo' && Number.isFinite(Number(value)) ? formatColones(Number(value)) : tagLabel(value)
     return [{ key, title: filterTitles[key], label }]
   })
 })
 
-const choiceGroups = computed(() => [
+// A store whose perfumes have no olfactory family gets no family group: "Todas" alone would filter nothing. A family
+// that the address already applies keeps the group, so it can be cleared.
+const choiceGroups = computed(() => ([
   { name: 'familia', title: 'Familia olfativa', any: 'Todas', options: families?.value ?? [] },
   { name: 'momento', title: 'Momento del día', any: 'Cualquiera', options: MOMENTS },
   { name: 'clima', title: 'Clima', any: 'Cualquiera', options: CLIMATES },
-] as const)
-
-const pairedFields = [
-  { name: 'nota', label: 'Nota', hint: 'Por ejemplo: vainilla.' },
-  { name: 'ocasion', label: 'Ocasión', hint: 'Por ejemplo: boda.' },
-] as const
+] as const).filter((group) => group.name !== 'familia' || group.options.length > 0 || form.value.familia !== ''))
 
 watch(
   () => [slug.value, route.query],
@@ -104,6 +106,7 @@ watch(
     let current = true
     onCleanup(() => { current = false })
     clearTimeout(debounce)
+    editingNoteText = false
     form.value = formFromQuery(route.query)
     await showcase.reload()
     if (!current || route.name !== 'storefront') return
@@ -136,7 +139,7 @@ function choiceOptions(group: (typeof choiceGroups.value)[number]): string[] {
 
 function applyFilters(): void {
   clearTimeout(debounce)
-  const filters = queryFromForm(form.value)
+  const filters = queryFromForm(form.value, editingNoteText)
   const applied = queryFromForm(formFromQuery(route.query))
   if (filterKeys.every((key) => filters[key] === applied[key])) return
 
@@ -145,12 +148,14 @@ function applyFilters(): void {
 }
 
 function editText(name: keyof FilterForm, event: Event): void {
+  if (name === 'nota') editingNoteText = true
   form.value[name] = (event.target as HTMLInputElement).value
   clearTimeout(debounce)
   debounce = setTimeout(applyFilters, 300)
 }
 
-function choose(name: 'familia' | 'momento' | 'clima', value: string): void {
+function choose(name: 'familia' | 'momento' | 'clima' | 'con_decants' | 'nota', value: string): void {
+  if (name === 'nota') editingNoteText = false
   form.value[name] = value
   applyFilters()
 }
@@ -158,6 +163,7 @@ function choose(name: 'familia' | 'momento' | 'clima', value: string): void {
 async function removeFilter(name: keyof FilterForm): Promise<void> {
   const filters = formFromQuery(route.query)
   filters[name] = ''
+  editingNoteText = false
   form.value = filters
   applyFilters()
   await nextTick()
@@ -166,6 +172,7 @@ async function removeFilter(name: keyof FilterForm): Promise<void> {
 }
 
 async function clearFilters(keepFocus: boolean): Promise<void> {
+  editingNoteText = false
   form.value = formFromQuery({})
   applyFilters()
   if (!keepFocus) {
@@ -262,7 +269,13 @@ function viewResults(): void {
         <LoadingState v-if="showcase.loading.value && !showcase.data.value" message="Cargando perfumes…" />
         <ErrorState v-if="problem && problem.kind !== 'validation'" :problem="problem" @retry="showcase.reload" />
         <ul v-if="showcase.data.value?.data.length" class="catalog-grid card-list">
-          <PerfumeCard v-for="perfume in showcase.data.value.data" :key="perfume.id" :perfume="perfume" :slug="slug" />
+          <PerfumeCard
+            v-for="perfume in showcase.data.value.data"
+            :key="perfume.id"
+            :perfume="perfume"
+            :slug="slug"
+            :moment="query.momento"
+          />
         </ul>
       </div>
 
@@ -351,18 +364,43 @@ function viewResults(): void {
           <FieldError :problem="problem" :field="group.name" />
         </fieldset>
 
+        <fieldset class="choice-group showcase-filter__group" v-bind="groupAttributes(problem, 'con_decants')">
+          <legend>Decants</legend>
+          <div class="showcase-filter__choices">
+            <label v-for="choice in ['', '1']" :key="choice" class="showcase-filter__choice">
+              <input
+                type="radio"
+                name="con_decants"
+                :value="choice"
+                :checked="form.con_decants === choice"
+                @change="choose('con_decants', choice)"
+              />
+              <span>{{ choice ? 'Solo con decants' : 'Todos los perfumes' }}</span>
+            </label>
+          </div>
+          <FieldError :problem="problem" field="con_decants" />
+        </fieldset>
+
         <div class="showcase-filter__pair">
-          <div v-for="field in pairedFields" :key="field.name" class="form-field">
-            <label :for="field.name">{{ field.label }}</label>
-            <p :id="`pista-${field.name}`" class="field-hint">{{ field.hint }}</p>
+          <NoteFilter
+            :key="slug"
+            :slug="slug"
+            :value="form.nota"
+            :problem="problem"
+            @choose="choose('nota', $event)"
+            @edit="editText('nota', $event)"
+          />
+          <div class="form-field">
+            <label for="ocasion">Ocasión</label>
+            <p id="pista-ocasion" class="field-hint">Por ejemplo: boda.</p>
             <input
-              :id="field.name"
-              :name="field.name"
-              :value="form[field.name]"
-              v-bind="fieldAttributes(problem, field.name, `pista-${field.name}`)"
-              @input="editText(field.name, $event)"
+              id="ocasion"
+              name="ocasion"
+              :value="form.ocasion"
+              v-bind="fieldAttributes(problem, 'ocasion', 'pista-ocasion')"
+              @input="editText('ocasion', $event)"
             />
-            <FieldError :problem="problem" :field="field.name" />
+            <FieldError :problem="problem" field="ocasion" />
           </div>
         </div>
 
@@ -537,6 +575,7 @@ function viewResults(): void {
 }
 
 .showcase-filter__pair .form-field { min-width: 0; }
+.showcase-filter__pair > fieldset { grid-column: 1 / -1; }
 .showcase-filter__actions button { padding-inline: .375rem; font-size: .9375rem; }
 
 @media (max-width: 57rem) {

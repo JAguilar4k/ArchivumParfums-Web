@@ -2,11 +2,14 @@ import type { Page, Request, Route } from '@playwright/test'
 import { setTimeout as delay } from 'node:timers/promises'
 import type { components } from '../src/api/schema'
 import {
+  appointmentDay,
   customer,
+  customerPack,
   demoAppointment,
   demoOrder,
   featuredPerfume,
   owner,
+  packPlan,
   panelBlocks,
   panelBottle,
   panelHours,
@@ -31,10 +34,11 @@ type Schemas = components['schemas']
 type Perfume = Schemas['ShowcasePerfumeDetail']
 
 interface Options {
-  gateway?: 'onvo' | 'paypal'
   refreshDelayMs?: number
   slowSearch?: { text: string; delayMs: number }
   firstSlotTaken?: boolean
+  /** The time of the browser, when the test fixes it. */
+  now?: Date
   soldOutOnFirstCheckout?: boolean
   featuredPhoto?: Pick<Perfume, 'foto_url' | 'foto_variantes'>
 }
@@ -98,13 +102,13 @@ function filteredPerfumes(catalog: Perfume[], query: URLSearchParams): Perfume[]
       && (!query.has('momento') || momento.includes(query.get('momento')))
       && (!query.has('clima') || clima.includes(query.get('clima')))
       && (!price || perfume.presentaciones.some((bottle) => bottle.precio_venta <= price))
+      && (!['1', 'true'].includes(query.get('con_decants') ?? '') || perfume.decants.length > 0)
   })
 }
 
 export async function mockApi(page: Page, options: Options = {}) {
   const requests: Request[] = []
   const previouslyServed = new Set<string>()
-  const gateway = options.gateway ?? 'onvo'
   const featuredPhoto = options.featuredPhoto
   const storePerfumes = featuredPhoto
     ? perfumes.map((perfume) => perfume.id === featuredPerfume.id ? { ...perfume, ...featuredPhoto } : perfume)
@@ -113,6 +117,8 @@ export async function mockApi(page: Page, options: Options = {}) {
   let appointment = { ...demoAppointment }
   let order = { ...demoOrder }
   let payment: Schemas['PaymentResource'] | null = null
+  const packs = [{ ...customerPack }]
+  const purchases = new Map<string, Schemas['PurchasedPackResource']>()
   let slotTaken = false
   let soldOut = false
 
@@ -139,7 +145,7 @@ export async function mockApi(page: Page, options: Options = {}) {
       const token = payload.correo === owner.correo
         ? 'demo-owner'
         : payload.correo === platformAdmin.correo ? 'demo-platform' : 'demo-customer'
-      return json(route, { data: { token, tipo: 'Bearer', vence_en: new Date(Date.now() + 3_600_000).toISOString() } }, 201)
+      return json(route, { data: { token, tipo: 'Bearer', vence_en: new Date((options.now ?? new Date()).getTime() + 3_600_000).toISOString() } }, 201)
     }
 
     if (path === '/sesiones/actual' && method === 'DELETE') {
@@ -252,22 +258,38 @@ export async function mockApi(page: Page, options: Options = {}) {
         return json(route, paginated([order], 12, 1))
       }
 
+      if (path === '/cuenta/paquetes-comprados' && method === 'GET') {
+        return json(route, { data: packs })
+      }
+
       if (parts[1] === 'pagos' && payment && parts[2] === payment.id && method === 'GET') {
         return json(route, { data: payment })
       }
 
+      if (parts[1] === 'pagos' && method === 'GET') {
+        const packPayment = [...purchases.values()].find((purchase) => purchase.pago?.id === parts[2])?.pago
+        if (packPayment) return json(route, { data: packPayment })
+      }
+
       if (parts[1] === 'pedidos' && parts[2] === order.id) {
         if (parts[3] === 'pagos' && method === 'POST') {
+          const { medio = 'tarjeta', pasarela = storeProfile.pasarela_por_defecto } = (body ?? {}) as Schemas['StorePayment']
+          if (pasarela === 'paypal' && medio === 'sinpe_movil') {
+            return problem(route, 422, 'datos-invalidos', 'Elige una pasarela compatible con el medio de pago.', {
+              pasarela: ['PayPal no admite SINPE Móvil.'],
+            })
+          }
+
           payment = {
             id: '0193b0d4-0000-7000-8000-0000000000b1',
             proposito: 'deposito',
             monto: order.por_cobrar_ahora,
-            moneda_cobrada: gateway === 'paypal' ? 'USD' : 'CRC',
-            monto_cobrado: gateway === 'paypal' ? 19_870 : order.por_cobrar_ahora,
-            pasarela: gateway,
+            moneda_cobrada: pasarela === 'paypal' ? 'USD' : 'CRC',
+            monto_cobrado: pasarela === 'paypal' ? 19_870 : order.por_cobrar_ahora,
+            pasarela,
             estado: 'pendiente',
             url_pago: `${url.origin}/sandbox-pago`,
-            medio: 'tarjeta',
+            medio,
             consulta_pendiente: false,
           }
           return json(route, { data: payment }, 201)
@@ -310,6 +332,12 @@ export async function mockApi(page: Page, options: Options = {}) {
       return json(route, { data: profile })
     }
 
+    if (parts[2] === 'notas' && parts.length === 3 && method === 'GET') {
+      const catalog = parts[1] === storeSlug ? storePerfumes : []
+      const notes = [...new Set(catalog.flatMap((perfume) => Object.values(perfume.notas).flat()))]
+      return json(route, { data: notes.sort((a, b) => a.localeCompare(b, 'es')) })
+    }
+
     if (parts[2] === 'perfumes' && method === 'GET') {
       if (options.refreshDelayMs && previouslyServed.has(url.href)) {
         await delay(options.refreshDelayMs)
@@ -340,7 +368,8 @@ export async function mockApi(page: Page, options: Options = {}) {
     }
 
     if (parts[2] === 'disponibilidad') {
-      return json(route, { data: slotTaken ? [slot('10'), slot('11')] : [slot('09'), slot('10')] })
+      const hours = slotTaken ? [slot('10'), slot('11')] : [slot('09'), slot('10')]
+      return json(route, { data: url.searchParams.get('fecha') === appointmentDay ? hours : [] })
     }
 
     if (parts[2] === 'citas' && method === 'POST') {
@@ -359,6 +388,19 @@ export async function mockApi(page: Page, options: Options = {}) {
         return problem(route, 409, 'conflicto', 'Ya no quedan mililitros disponibles.')
       }
       const { lineas } = body as Schemas['StoreOrder']
+      const redemptions = lineas.filter((line) => line.paquete_id)
+      for (const line of redemptions) {
+        const pack = packs.find(({ id }) => id === line.paquete_id)
+        const count = redemptions.filter(({ paquete_id }) => paquete_id === line.paquete_id).length
+        if (!pack || pack.estado !== 'activo' || pack.decants_restantes < count) {
+          return problem(route, 409, 'conflicto', 'El paquete ya no tiene decants disponibles.')
+        }
+      }
+      for (const line of redemptions) {
+        const pack = packs.find(({ id }) => id === line.paquete_id)!
+        pack.decants_restantes--
+        if (pack.decants_restantes === 0) pack.estado = 'agotado'
+      }
       order = { ...order, lineas: lineas.map((line, index) => ({
         id: `linea-${index}`,
         perfume: featuredPerfume.nombre,
@@ -368,8 +410,8 @@ export async function mockApi(page: Page, options: Options = {}) {
         cantidad: line.cantidad ?? 1,
         ml: line.ml ?? null,
         presentacion_ml: line.presentacion_id ? 50 : null,
-        precio_unitario: line.botella_id ? 9_500 : 185_000,
-        paquete_id: null,
+        precio_unitario: line.paquete_id ? 0 : (line.botella_id ? 9_500 : 185_000),
+        paquete_id: line.paquete_id ?? null,
         estado: 'pendiente',
       })) }
       return json(route, { data: order }, 201)
@@ -382,8 +424,47 @@ export async function mockApi(page: Page, options: Options = {}) {
         : json(route, { data: recommendation })
     }
 
-    if (parts[2] === 'paquetes') {
-      return json(route, { data: [] })
+    if (parts[2] === 'paquetes' && parts.length === 3 && method === 'GET') {
+      return json(route, { data: parts[1] === storeSlug ? [packPlan] : [] })
+    }
+
+    if (parts[2] === 'paquetes' && parts[3] === packPlan.id && parts[4] === 'compra' && method === 'POST') {
+      if (!request.headers().authorization) {
+        return problem(route, 401, 'no-autenticado', 'Inicia sesión para continuar.')
+      }
+      if (parts[1] !== storeSlug) return notFound(route)
+
+      const key = request.headers()['idempotency-key']
+      if (!key) return problem(route, 400, 'solicitud-invalida', 'Falta la llave de idempotencia.')
+      const previous = purchases.get(key)
+      if (previous) return json(route, { data: previous })
+
+      const { medio = 'tarjeta', pasarela = 'onvo' } = (body ?? {}) as Schemas['StorePackPurchase']
+      const pack = { ...customerPack, id: key, estado: 'pendiente_de_pago', decants_restantes: packPlan.cantidad_decants }
+      const purchase: Schemas['PurchasedPackResource'] = {
+        id: pack.id,
+        paquete_id: packPlan.id,
+        estado: 'pendiente_de_pago',
+        decants_totales: pack.decants_totales,
+        decants_restantes: pack.decants_restantes,
+        ml_por_decant: pack.ml_por_decant,
+        precio_maximo_por_ml: packPlan.precio_maximo_por_ml,
+        vence_en: pack.vence_en,
+        pago: {
+          id: `pago-${key}`,
+          estado: 'pendiente',
+          medio,
+          pasarela,
+          monto: packPlan.precio,
+          moneda_cobrada: pasarela === 'paypal' ? 'USD' : 'CRC',
+          monto_cobrado: pasarela === 'paypal' ? 5882 : packPlan.precio,
+          url_pago: `${url.origin}/sandbox-pago`,
+          consulta_pendiente: false,
+        },
+      }
+      packs.push(pack)
+      purchases.set(key, purchase)
+      return json(route, { data: purchase }, 201)
     }
 
     return notFound(route)

@@ -22,6 +22,8 @@ export interface FilterForm {
   clima: string
   ocasion: string
   precio_maximo: string | number
+  /** '1' keeps only the perfumes that offer decants now; empty shows every perfume. */
+  con_decants: string
 }
 
 const TEXT_FILTERS = ['texto', 'familia', 'nota', 'ocasion'] as const
@@ -36,15 +38,16 @@ export function formFromQuery(query: LocationQuery): FilterForm {
     clima: textOf(query.clima),
     ocasion: textOf(query.ocasion),
     precio_maximo: textOf(query.precio_maximo),
+    con_decants: textOf(query.con_decants) === '1' ? '1' : '',
   }
 }
 
 /** The URL query of a search: only the filled filters, and always the first page. */
-export function queryFromForm(form: FilterForm): LocationQueryRaw {
+export function queryFromForm(form: FilterForm, trimNote = false): LocationQueryRaw {
   const query: LocationQueryRaw = {}
 
   for (const [name, value] of Object.entries(form)) {
-    const text = String(value).trim()
+    const text = name === 'nota' && !trimNote ? form.nota : String(value).trim()
 
     if (text) {
       query[name] = text
@@ -85,6 +88,10 @@ export function showcaseQuery(query: LocationQuery): ShowcaseQuery {
 
   if (precio) {
     result.precio_maximo = precio as unknown as number
+  }
+
+  if (textOf(query.con_decants) === '1') {
+    result.con_decants = true
   }
 
   if (Number.isInteger(pagina) && pagina > 1) {
