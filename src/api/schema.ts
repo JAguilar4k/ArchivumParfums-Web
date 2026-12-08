@@ -1487,6 +1487,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tiendas/{tienda}/ocasiones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the occasions available for filtering the store's showcase */
+        get: operations["catalog.showcase.occasions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/panel/paquetes-vendidos": {
         parameters: {
             query?: never;
@@ -2373,6 +2390,10 @@ export interface components {
         };
         /** ShowcaseNotes */
         ShowcaseNotes: {
+            data: string[];
+        };
+        /** ShowcaseOccasions */
+        ShowcaseOccasions: {
             data: string[];
         };
         /** ShowcasePerfume */
@@ -9694,7 +9715,9 @@ export interface operations {
                 momento?: "dia" | "tarde" | "noche" | null;
                 clima?: "calido" | "templado" | "frio" | null;
                 ocasion?: string | null;
+                precio_minimo?: number | null;
                 precio_maximo?: number | null;
+                orden?: "precio_asc" | "precio_desc" | null;
                 con_decants?: boolean | null;
                 pagina?: number;
                 por_pagina?: number;
@@ -9739,6 +9762,7 @@ export interface operations {
                             to: number | null;
                             /** @description Total number of items being paginated. */
                             total: number;
+                            precio_tope: number;
                         };
                     };
                 };
@@ -9833,6 +9857,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ShowcaseNotes"];
+                };
+            };
+            /** @description Recurso no encontrado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Error interno */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "catalog.showcase.occasions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tienda: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `ShowcaseOccasions` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShowcaseOccasions"];
                 };
             };
             /** @description Recurso no encontrado */
