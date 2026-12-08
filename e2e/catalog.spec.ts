@@ -45,16 +45,15 @@ test('opens the perfume from any part of its card, except from the button of the
   await expect(page).toHaveURL(perfumePath())
 })
 
-test('shows a perfume photo for decants on Inicio and in the filtered showcase', async ({ page, baseURL }) => {
+test('keeps drawn decants on Inicio and shows the perfume photo in the filtered showcase', async ({ page, baseURL }) => {
   const photo = new URL('/favicon.ico', baseURL).href
   await mockApi(page, { featuredPhoto: { foto_url: photo } })
   await page.goto('/')
 
   await expect(page.locator('.home-moment--dia .bottle-art')).toBeVisible()
   const decants = page.getByRole('region', { name: 'Prueba y elige una fragancia' })
-  const picture = decants.locator('img')
-  await expect(picture).toHaveAttribute('src', photo)
-  await expect(picture).toHaveAttribute('alt', '')
+  await expect(decants.locator('img')).toHaveCount(0)
+  await expect(decants.locator('.home-split__art .bottle-art')).toHaveCount(3)
   await decants.getByRole('link', { name: 'Ver perfumes con decants' }).click()
   await expect(page).toHaveURL(`${showcasePath}?con_decants=1`)
   const featured = page.locator('.perfume-card').filter({ hasText: featuredPerfume.nombre })
