@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { fakeApi, json, problem } from '@/api/__tests__/fakeApi'
 import type { components } from '@/api/schema'
 import { cleanUp, open, page, plain } from '@/features/storefront/__tests__/fixtures'
+import { checkAddDrawer } from '../../__tests__/addDrawer'
 
 afterEach(cleanUp)
 
@@ -34,10 +35,13 @@ describe('decant packs in the owner panel', () => {
       },
     })
     const { wrapper } = await open('/panel/paquetes', 'dueno')
-    const form = wrapper.get('form[aria-labelledby="paquete-form-titulo"]')
 
     expect(wrapper.get('[aria-current="page"][href="/panel/paquetes"]').text()).toBe('Paquetes de decants')
-    expect(wrapper.get('.empty-state').text()).toBe('Todavía no hay ofertas de paquetes.')
+    const trigger = await checkAddDrawer(wrapper, 'Agregar un paquete', '#paquete-nombre')
+    expect(wrapper.get('.empty-state p').text()).toBe('Todavía no hay ofertas de paquetes.')
+    expect(wrapper.get('.empty-state button').text()).toBe('Agregar un paquete')
+    await wrapper.get('.empty-state button').trigger('click')
+    const form = wrapper.get('dialog[open] form')
     await form.get('#paquete-nombre').setValue(' Selección de verano ')
     await form.get('#paquete-cantidad').setValue('5')
     await form.get('#paquete-ml').setValue('5')
@@ -59,15 +63,18 @@ describe('decant packs in the owner panel', () => {
     })
     expect(wrapper.get('tbody tr').text()).toContain('Fuera de la venta')
     expect(wrapper.get('.status-message[role="status"]').text()).toContain('Se agregó «Selección de verano».')
-    expect(document.activeElement).toBe(wrapper.get('h1').element)
+    expect(wrapper.find('dialog[open]').exists()).toBe(false)
+    expect(document.activeElement).toBe(trigger.element)
 
     await wrapper.get('tbody [type="button"]').trigger('click')
-    expect(document.activeElement).toBe(form.get('#paquete-nombre').element)
-    expect(form.get<HTMLInputElement>('#paquete-tope').element.value).toBe('500')
-    await form.get('#paquete-nombre').setValue('Selección de invierno')
-    await form.get('#paquete-precio').setValue('19500')
-    await form.get('#paquete-tope').setValue('')
-    await form.trigger('submit')
+    const editForm = wrapper.get('dialog[open] form')
+    expect(document.activeElement).toBe(editForm.get('#paquete-nombre').element)
+    expect(editForm.get<HTMLInputElement>('#paquete-nombre').element.value).toBe(plan.nombre)
+    expect(editForm.get<HTMLInputElement>('#paquete-tope').element.value).toBe('500')
+    await editForm.get('#paquete-nombre').setValue('Selección de invierno')
+    await editForm.get('#paquete-precio').setValue('19500')
+    await editForm.get('#paquete-tope').setValue('')
+    await editForm.trigger('submit')
     await flushPromises()
 
     const edits = requests.filter((request) => request.method === 'PATCH')
@@ -113,6 +120,7 @@ describe('decant packs in the owner panel', () => {
         }),
     })
     const { wrapper } = await open('/panel/paquetes', 'dueno')
+    await wrapper.get('.panel-table-heading button').trigger('click')
     const form = wrapper.get('form[aria-labelledby="paquete-form-titulo"]')
     const size = form.get('#paquete-ml')
     await form.get('#paquete-nombre').setValue(plan.nombre)

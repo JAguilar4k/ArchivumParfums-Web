@@ -4,10 +4,12 @@ import { RouterLink, useRoute } from 'vue-router'
 
 import { api } from '@/api/client'
 import { callApi } from '@/api/problem'
+import AddButton from '@/shared/AddButton.vue'
 import EmptyState from '@/shared/EmptyState.vue'
 import ErrorState from '@/shared/ErrorState.vue'
 import LoadingState from '@/shared/LoadingState.vue'
 import { formatColones } from '@/shared/money'
+import SideDrawer from '@/shared/SideDrawer.vue'
 import { useApiData } from '@/shared/useApiData'
 import PanelPages from '../PanelPages.vue'
 import { pageFromQuery, textFromQuery } from '../query'
@@ -29,14 +31,18 @@ const orders = useApiData(
 const meta = computed(() => orders.data.value?.meta)
 const heading = useTemplateRef<HTMLElement>('heading')
 const notice = ref('')
+const addLabel = 'Crear una orden de compra'
+const addButton = useTemplateRef<InstanceType<typeof AddButton>>('addButton')
+const drawerOpen = ref(false)
+const sending = ref(false)
 const created = ref<PurchaseOrder | null>(null)
 
 async function saved(order: PurchaseOrder): Promise<void> {
   created.value = order
+  drawerOpen.value = false
+  notice.value = ''
   await orders.reload()
   notice.value = `Se creó la orden de compra para ${order.proveedor.nombre}.`
-  await nextTick()
-  heading.value?.focus()
 }
 
 watch([page, state], async (_, previous) => {
@@ -77,12 +83,18 @@ watch([page, state], async (_, previous) => {
       </RouterLink>
     </p>
 
+    <div v-if="orders.problem.value?.kind !== 'forbidden'" class="panel-table-heading">
+      <h2 id="ordenes-de-compra-tabla">Órdenes de compra</h2>
+      <AddButton ref="addButton" :label="addLabel" @click="drawerOpen = true" />
+    </div>
     <LoadingState v-if="orders.loading.value" message="Cargando las órdenes de compra…" />
     <ErrorState v-else-if="orders.problem.value" :problem="orders.problem.value" @retry="orders.reload" />
     <template v-else-if="orders.data.value && meta">
-      <EmptyState v-if="orders.empty.value" message="No hay órdenes de compra en esta página." />
-      <div v-else class="panel-table" role="region" tabindex="0" aria-label="Listado de compras por proveedor">
-        <table>
+      <EmptyState v-if="orders.empty.value" message="No hay órdenes de compra en esta página.">
+        <button type="button" aria-haspopup="dialog" @click="drawerOpen = true">{{ addLabel }}</button>
+      </EmptyState>
+      <div v-else class="panel-table" role="region" aria-labelledby="ordenes-de-compra-tabla" tabindex="0">
+        <table aria-labelledby="ordenes-de-compra-tabla">
           <thead>
             <tr>
               <th scope="col">Orden</th>
@@ -114,7 +126,18 @@ watch([page, state], async (_, previous) => {
       <PanelPages :current="meta.current_page" :last="meta.last_page" label="Páginas de órdenes de compra" />
     </template>
 
-    <PurchaseOrderForm :key="created?.id ?? 'new'" @saved="saved" />
+    <SideDrawer
+      v-model:open="drawerOpen"
+      class="panel-form-drawer"
+      :trigger="addButton?.button"
+      scroll-to-trigger
+      :title="addLabel"
+      heading-id="orden-compra-form-titulo"
+      initial-focus="[name=proveedor_id]"
+      :keep-mounted="sending"
+    >
+      <PurchaseOrderForm v-model:sending="sending" heading-id="orden-compra-form-titulo" @saved="saved" />
+    </SideDrawer>
   </div>
 </template>
 

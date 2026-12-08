@@ -14,8 +14,9 @@ import ProblemNotice from '@/shared/ProblemNotice.vue'
 import { useApiData } from '@/shared/useApiData'
 import type { PurchaseOrder } from './purchaseOrder'
 
-const props = defineProps<{ draft?: PurchaseOrder }>()
+const props = defineProps<{ draft?: PurchaseOrder; headingId?: string }>()
 const emit = defineEmits<{ saved: [order: PurchaseOrder]; cancel: [] }>()
+const sending = defineModel<boolean>('sending', { default: false })
 
 const id = useId()
 const form = useTemplateRef<HTMLFormElement>('form')
@@ -41,7 +42,6 @@ const initialLines = props.draft?.lineas.flatMap((line) => line.lineas_de_pedido
 }))) ?? []
 const selected = ref<PurchaseLine[]>([...initialLines])
 const problem = ref<ApiProblem | null>(null)
-const sending = ref(false)
 
 const suppliers = useApiData(async () => {
   const data: components['schemas']['SupplierResource'][] = []
@@ -130,8 +130,8 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-  <form ref="form" class="panel-box panel-section" :aria-labelledby="`${id}-titulo`" novalidate @submit.prevent="submit">
-    <h2 :id="`${id}-titulo`">{{ draft ? 'Editar el borrador' : 'Crear una orden de compra' }}</h2>
+  <form ref="form" class="panel-box panel-section" :aria-labelledby="headingId ?? `${id}-titulo`" novalidate @submit.prevent="submit">
+    <h2 v-if="!headingId" :id="`${id}-titulo`">{{ draft ? 'Editar el borrador' : 'Crear una orden de compra' }}</h2>
     <ProblemNotice v-if="problem" :problem="problem" />
     <div class="panel-form">
       <template v-if="!draft">
@@ -140,11 +140,11 @@ async function submit(): Promise<void> {
         <EmptyState v-else-if="suppliers.empty.value" message="Agrega un proveedor para crear una orden.">
           <RouterLink class="button button--secondary" :to="{ name: 'panel-suppliers' }">Ir a Proveedores</RouterLink>
         </EmptyState>
-        <div v-else class="form-field panel-form__full">
+        <div class="form-field panel-form__full">
           <label :for="`${id}-proveedor`">Proveedor</label>
           <select :id="`${id}-proveedor`" v-model="supplierId" name="proveedor_id" required :disabled="sending" v-bind="fieldAttributes(problem, 'proveedor_id')">
             <option value="">Elige un proveedor</option>
-            <option v-for="supplier in suppliers.data.value" :key="supplier.id" :value="supplier.id">
+            <option v-for="supplier in suppliers.data.value ?? []" :key="supplier.id" :value="supplier.id">
               {{ supplier.nombre }}{{ supplier.activo ? '' : ' (inactivo)' }}
             </option>
           </select>

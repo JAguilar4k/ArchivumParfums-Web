@@ -149,10 +149,16 @@ const ownerViews = [
   ['/panel/paquetes-vendidos', 'Paquetes vendidos', soldPack.cliente.nombre],
   ['/panel/reportes?desde=2026-12-01&hasta=2026-12-07', 'Reportes', bestSeller.perfume.nombre],
   ['/panel/proveedores', 'Proveedores', supplier.contacto],
-  ['/panel/ordenes-de-compra', 'Órdenes de compra', confirmedOrder.lineas[0]!.perfume],
+  ['/panel/ordenes-de-compra', 'Órdenes de compra', supplier.nombre],
   [`/panel/ordenes-de-compra/${purchase.id}`, 'Orden de compra', 'Recepción de la orden'],
   [`/panel/ordenes-de-compra/${sentPurchase.id}`, 'Orden de compra', 'Pago al proveedor'],
 ] as const
+
+const addLabels: Record<string, string> = {
+  '/panel/paquetes': 'Agregar un paquete',
+  '/panel/proveedores': 'Agregar un proveedor',
+  '/panel/ordenes-de-compra': 'Crear una orden de compra',
+}
 
 for (const colorScheme of ['light', 'dark'] as const) {
   for (const width of [1280, 320]) {
@@ -176,6 +182,22 @@ for (const colorScheme of ['light', 'dark'] as const) {
           await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()
           await expect(page.getByRole('main').getByText(text).first()).toBeAttached()
           await audit(page, title)
+
+          const addLabel = addLabels[path]
+          if (addLabel) {
+            const add = page.locator('.panel-table-heading').getByRole('button', { name: addLabel })
+            await add.click()
+            const dialog = page.getByRole('dialog', { name: addLabel })
+            await expect(dialog.getByLabel(path === '/panel/ordenes-de-compra' ? 'Proveedor' : 'Nombre', { exact: true })).toBeFocused()
+            if (path === '/panel/ordenes-de-compra') {
+              await expect(dialog.getByText(confirmedOrder.lineas[0]!.perfume, { exact: false }).first()).toBeVisible()
+            }
+            if (width === 320) expect((await dialog.boundingBox())!.width).toBe(width)
+            await audit(page, `${title} con el formulario abierto`)
+            await page.keyboard.press('Escape')
+            await expect(dialog).toBeHidden()
+            await expect(add).toBeFocused()
+          }
 
           if (path === '/cuenta/pedidos') {
             const sidebar = page.getByRole('navigation', { name: 'Secciones de mi cuenta' })

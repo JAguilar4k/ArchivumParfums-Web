@@ -147,6 +147,47 @@
 }
 
 /* Tables: a region that scrolls on its own on a narrow screen (WCAG 1.4.10 exempts data tables) */
+.panel-table-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem clamp(0.75rem, 2vw, 1.25rem);
+  border: 1px solid var(--color-divider);
+  border-block-end: 0;
+  background: var(--color-surface);
+}
+
+/* Without its table, while it loads, fails or is empty, the heading closes its own box. */
+.panel-table-heading:not(:has(+ .panel-table)) {
+  margin-block-end: 1rem;
+  border-block-end: 1px solid var(--color-divider);
+}
+
+.panel-table-heading h2 {
+  margin: 0;
+  font: inherit;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.panel-form-drawer {
+  --drawer-width: 36rem;
+}
+
+.panel-form-drawer form.panel-box {
+  margin: 0;
+  border: 0;
+  padding: clamp(1rem, 4vw, 1.5rem);
+}
+
+@media (max-width: 40rem) {
+  .panel-form-drawer {
+    --drawer-width: 100%;
+    --drawer-max-width: 100%;
+  }
+}
+
 .panel-table {
   position: relative;
   overflow-x: auto;

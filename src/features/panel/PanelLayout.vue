@@ -47,7 +47,8 @@ const all = [
     id: 'tienda',
     label: 'Tienda',
     links: [
-      { name: 'panel-services', label: 'Servicios y horario', icon: 'clock', under: [] },
+      { name: 'panel-services', label: 'Servicios', icon: 'list', under: [] },
+      { name: 'panel-hours', label: 'Horarios', icon: 'clock', under: [] },
       { name: 'panel-blocks', label: 'Bloqueos de agenda', icon: 'calendar', under: [] },
       { name: 'panel-staff', label: 'Personal', icon: 'people', under: ['panel-member'] },
       { name: 'panel-store', label: 'Datos y ajustes', icon: 'shop', under: [] },

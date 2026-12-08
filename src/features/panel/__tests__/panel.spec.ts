@@ -5,6 +5,7 @@ import { fakeApi, json, problem } from '@/api/__tests__/fakeApi'
 import { orderOf, ORDER_ID } from '@/features/orders/__tests__/fixtures'
 import { cleanUp, open, page } from '@/features/storefront/__tests__/fixtures'
 import type { PanelBottle } from '../bottles/bottle'
+import { checkAddDrawer } from './addDrawer'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -39,6 +40,43 @@ function buttonNamed(wrapper: Awaited<ReturnType<typeof open>>['wrapper'], name:
 }
 
 describe('the panel of the store', () => {
+  it('registers a bottle in the drawer, reloads the table and announces the result', async () => {
+    const bottle = bottleOf()
+    let registered = false
+    const { requests } = fakeApi({
+      'GET /panel/botellas': () => json(200, page(registered ? [bottle] : [])),
+      'GET /panel/perfumes': () => json(200, page([bottle.perfume])),
+      'GET /panel/perfumes/pf-1/presentaciones': () => json(200, { data: [bottle.presentacion] }),
+      'POST /panel/botellas': () => {
+        registered = true
+        return json(201, { data: bottle })
+      },
+    })
+    const { wrapper } = await open('/panel/botellas', 'dueno')
+    expect(requests.some((request) => new URL(request.url).pathname.endsWith('/panel/perfumes'))).toBe(false)
+
+    const trigger = await checkAddDrawer(wrapper, 'Registrar una botella', '#botella-perfume')
+    expect(wrapper.get('.empty-state button').text()).toBe('Registrar una botella')
+    await wrapper.get('.empty-state button').trigger('click')
+    await flushPromises()
+    await wrapper.get('#botella-perfume').setValue(bottle.perfume.id)
+    await flushPromises()
+    await wrapper.get('#botella-presentacion').setValue(bottle.presentacion.id)
+    await wrapper.get('#botella-restantes').setValue('80')
+    await wrapper.get('#botella-abierta').setValue('2026-11-01')
+    await wrapper.get('dialog[open] form').trigger('submit')
+    await flushPromises()
+
+    expect(await requests.find((request) => request.method === 'POST')?.json()).toMatchObject({
+      presentacion_id: bottle.presentacion.id,
+      ml_restantes: 80,
+    })
+    expect(wrapper.find('dialog[open]').exists()).toBe(false)
+    expect(document.activeElement).toBe(trigger.element)
+    expect(wrapper.get('.status-message[role="status"]').text()).toBe('Se registró la botella de Oud Nocturno, 100 ml.')
+    expect(wrapper.get('tbody a').text()).toBe('Oud Nocturno, 100 ml')
+  })
+
   it('opens on the orders of the store and filters them by state from the address', async () => {
     const { requests } = fakeApi({ 'GET /panel/pedidos': () => json(200, page([orderOf({ estado: 'listo', pagado: 72000, saldo: 62500 })])) })
     const { wrapper, router } = await open('/panel', 'dueno')

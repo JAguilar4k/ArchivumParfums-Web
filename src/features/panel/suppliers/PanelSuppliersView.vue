@@ -5,12 +5,14 @@ import { useRoute } from 'vue-router'
 import { api } from '@/api/client'
 import { callApi, fieldAttributes, focusFirstInvalidField, type ApiProblem } from '@/api/problem'
 import type { components } from '@/api/schema'
+import AddButton from '@/shared/AddButton.vue'
 import EmptyState from '@/shared/EmptyState.vue'
 import ErrorState from '@/shared/ErrorState.vue'
 import FieldError from '@/shared/FieldError.vue'
 import LoadingState from '@/shared/LoadingState.vue'
 import { formatColones } from '@/shared/money'
 import ProblemNotice from '@/shared/ProblemNotice.vue'
+import SideDrawer from '@/shared/SideDrawer.vue'
 import { useApiData } from '@/shared/useApiData'
 import ConfirmAction from '../ConfirmAction.vue'
 import PanelPages from '../PanelPages.vue'
@@ -27,7 +29,6 @@ const suppliers = useApiData(
 const meta = computed(() => suppliers.data.value?.meta)
 const heading = useTemplateRef<HTMLElement>('heading')
 const form = useTemplateRef<HTMLFormElement>('form')
-const nameInput = useTemplateRef<HTMLInputElement>('nameInput')
 const editing = ref<Supplier | null>(null)
 const fields = ref({
   nombre: '', contacto: '', telefono: '', correo: '', dias_de_entrega: 21 as number | '', notas: '',
@@ -40,8 +41,13 @@ const contactFields = [
 const sending = ref(false)
 const problem = ref<ApiProblem | null>(null)
 const notice = ref('')
+const addLabel = 'Agregar un proveedor'
+const addButton = useTemplateRef<InstanceType<typeof AddButton>>('addButton')
+const drawerOpen = ref(false)
 
-function reset(supplier: Supplier | null): void {
+function edit(supplier: Supplier | null): void {
+  if (sending.value) return
+
   editing.value = supplier
   fields.value = {
     nombre: supplier?.nombre ?? '',
@@ -52,11 +58,7 @@ function reset(supplier: Supplier | null): void {
     notas: supplier?.notas ?? '',
   }
   problem.value = null
-}
-
-function edit(supplier: Supplier | null): void {
-  reset(supplier)
-  nameInput.value?.focus()
+  drawerOpen.value = true
 }
 
 async function submit(): Promise<void> {
@@ -90,8 +92,9 @@ async function submit(): Promise<void> {
     return
   }
 
-  reset(null)
-  await updated(current ? 'Se guardó el proveedor.' : 'Se agregó el proveedor.')
+  drawerOpen.value = false
+  await suppliers.reload()
+  notice.value = current ? 'Se guardó el proveedor.' : 'Se agregó el proveedor.'
 }
 
 function toggle(supplier: Supplier) {
@@ -129,12 +132,18 @@ watch(page, async (_, previous) => {
     </div>
     <p class="results-summary status-message" role="status">{{ notice }}</p>
 
+    <div v-if="suppliers.problem.value?.kind !== 'forbidden'" class="panel-table-heading">
+      <h2 id="proveedores-tabla">Proveedores de la tienda</h2>
+      <AddButton ref="addButton" :label="addLabel" @click="edit(null)" />
+    </div>
     <LoadingState v-if="suppliers.loading.value" message="Cargando los proveedores…" />
     <ErrorState v-else-if="suppliers.problem.value" :problem="suppliers.problem.value" @retry="suppliers.reload" />
     <template v-else-if="suppliers.data.value && meta">
-      <EmptyState v-if="suppliers.empty.value" message="No hay proveedores en esta página." />
-      <div v-else class="panel-table" role="region" tabindex="0" aria-label="Directorio y saldos de proveedores">
-        <table>
+      <EmptyState v-if="suppliers.empty.value" message="No hay proveedores en esta página.">
+        <button type="button" aria-haspopup="dialog" @click="edit(null)">{{ addLabel }}</button>
+      </EmptyState>
+      <div v-else class="panel-table" role="region" aria-labelledby="proveedores-tabla" tabindex="0">
+        <table aria-labelledby="proveedores-tabla">
           <thead>
             <tr>
               <th scope="col">Proveedor</th>
@@ -184,35 +193,44 @@ watch(page, async (_, previous) => {
       <PanelPages :current="meta.current_page" :last="meta.last_page" label="Páginas de proveedores" />
     </template>
 
-    <form ref="form" class="panel-box panel-section" aria-labelledby="proveedor-form-titulo" @submit.prevent="submit">
-      <h2 id="proveedor-form-titulo">{{ editing ? `Editar a ${editing.nombre}` : 'Agregar un proveedor' }}</h2>
-      <ProblemNotice v-if="problem" :problem="problem" />
-      <div class="panel-form">
-        <div class="form-field">
-          <label for="proveedor-nombre">Nombre</label>
-          <input id="proveedor-nombre" ref="nameInput" v-model="fields.nombre" name="nombre" autocomplete="off" required :readonly="sending" v-bind="fieldAttributes(problem, 'nombre')" />
-          <FieldError :problem="problem" field="nombre" />
+    <SideDrawer
+      v-model:open="drawerOpen"
+      class="panel-form-drawer"
+      :trigger="addButton?.button"
+      scroll-to-trigger
+      :title="editing ? `Editar a ${editing.nombre}` : addLabel"
+      heading-id="proveedor-form-titulo"
+      initial-focus="#proveedor-nombre"
+    >
+      <form ref="form" class="panel-box" aria-labelledby="proveedor-form-titulo" @submit.prevent="submit">
+        <ProblemNotice v-if="problem" :problem="problem" />
+        <div class="panel-form">
+          <div class="form-field">
+            <label for="proveedor-nombre">Nombre</label>
+            <input id="proveedor-nombre" v-model="fields.nombre" name="nombre" autocomplete="off" required :readonly="sending" v-bind="fieldAttributes(problem, 'nombre')" />
+            <FieldError :problem="problem" field="nombre" />
+          </div>
+          <div v-for="field in contactFields" :key="field.name" class="form-field">
+            <label :for="`proveedor-${field.name}`">{{ field.label }} (opcional)</label>
+            <input :id="`proveedor-${field.name}`" v-model="fields[field.name]" :name="field.name" :type="field.type" autocomplete="off" :readonly="sending" v-bind="fieldAttributes(problem, field.name)" />
+            <FieldError :problem="problem" :field="field.name" />
+          </div>
+          <div class="form-field">
+            <label for="proveedor-dias">Días de entrega</label>
+            <input id="proveedor-dias" v-model="fields.dias_de_entrega" name="dias_de_entrega" type="number" min="0" required :readonly="sending" v-bind="fieldAttributes(problem, 'dias_de_entrega')" />
+            <FieldError :problem="problem" field="dias_de_entrega" />
+          </div>
+          <div class="form-field panel-form__full">
+            <label for="proveedor-notas">Notas (opcional)</label>
+            <textarea id="proveedor-notas" v-model="fields.notas" name="notas" rows="3" :readonly="sending" v-bind="fieldAttributes(problem, 'notas')" />
+            <FieldError :problem="problem" field="notas" />
+          </div>
         </div>
-        <div v-for="field in contactFields" :key="field.name" class="form-field">
-          <label :for="`proveedor-${field.name}`">{{ field.label }} (opcional)</label>
-          <input :id="`proveedor-${field.name}`" v-model="fields[field.name]" :name="field.name" :type="field.type" autocomplete="off" :readonly="sending" v-bind="fieldAttributes(problem, field.name)" />
-          <FieldError :problem="problem" :field="field.name" />
+        <div class="form-actions">
+          <button type="submit" :aria-disabled="sending ? 'true' : undefined">{{ sending ? 'Guardando…' : editing ? 'Guardar el proveedor' : 'Agregar el proveedor' }}</button>
+          <button v-if="editing" type="button" class="button--secondary" :disabled="sending" @click="drawerOpen = false">Cancelar la edición</button>
         </div>
-        <div class="form-field">
-          <label for="proveedor-dias">Días de entrega</label>
-          <input id="proveedor-dias" v-model="fields.dias_de_entrega" name="dias_de_entrega" type="number" min="0" required :readonly="sending" v-bind="fieldAttributes(problem, 'dias_de_entrega')" />
-          <FieldError :problem="problem" field="dias_de_entrega" />
-        </div>
-        <div class="form-field panel-form__full">
-          <label for="proveedor-notas">Notas (opcional)</label>
-          <textarea id="proveedor-notas" v-model="fields.notas" name="notas" rows="3" :readonly="sending" v-bind="fieldAttributes(problem, 'notas')" />
-          <FieldError :problem="problem" field="notas" />
-        </div>
-      </div>
-      <div class="form-actions">
-        <button type="submit" :aria-disabled="sending ? 'true' : undefined">{{ sending ? 'Guardando…' : editing ? 'Guardar el proveedor' : 'Agregar el proveedor' }}</button>
-        <button v-if="editing" type="button" class="button--secondary" :disabled="sending" @click="edit(null)">Cancelar la edición</button>
-      </div>
-    </form>
+      </form>
+    </SideDrawer>
   </div>
 </template>

@@ -144,8 +144,10 @@ const storeHelp = staffHelp('ayuda-panel-tienda', 'Datos y ajustes',
   'Aquí cambias el nombre, el logo, el lugar de las citas y las reglas de tu tienda: márgenes, plazos, tamaños de decant y recordatorios.',
   'PayPal cobra en dólares con el tipo de cambio de Hacienda del día. El que escribas aquí se usa solo si Hacienda no responde.',
 )
-const servicesHelp = staffHelp('ayuda-panel-servicios', 'Servicios y horario',
+const servicesHelp = staffHelp('ayuda-panel-servicios', 'Servicios',
   'Los servicios son los tipos de cita que tus clientes pueden reservar, con su duración y cuántos perfumes se prueban.',
+)
+const hoursHelp = staffHelp('ayuda-panel-horarios', 'Horarios',
   'El horario dice qué días y a qué horas atiendes. Las horas libres de la reserva salen de ahí.',
 )
 const blocksHelp = staffHelp('ayuda-panel-bloqueos', 'Bloqueos de agenda',
@@ -177,6 +179,7 @@ const staffHelpByRoute: Record<string, HelpSection> = {
   'panel-purchase-order': purchasesHelp,
   'panel-store': storeHelp,
   'panel-services': servicesHelp,
+  'panel-hours': hoursHelp,
   'panel-blocks': blocksHelp,
   'panel-staff': staffMembersHelp,
   'panel-member': staffMembersHelp,

@@ -4,6 +4,7 @@ import { nextTick, onMounted, ref, useTemplateRef } from 'vue'
 import { api } from '@/api/client'
 import { callApi, fieldAttributes, focusFirstInvalidField, type ApiProblem } from '@/api/problem'
 import type { components } from '@/api/schema'
+import AddButton from '@/shared/AddButton.vue'
 import EmptyState from '@/shared/EmptyState.vue'
 import ErrorState from '@/shared/ErrorState.vue'
 import FieldError from '@/shared/FieldError.vue'
@@ -11,6 +12,7 @@ import LoadingState from '@/shared/LoadingState.vue'
 import MlAmount from '@/shared/MlAmount.vue'
 import ProblemNotice from '@/shared/ProblemNotice.vue'
 import { formatColones } from '@/shared/money'
+import SideDrawer from '@/shared/SideDrawer.vue'
 import { useApiData } from '@/shared/useApiData'
 import ConfirmAction from '../ConfirmAction.vue'
 
@@ -25,7 +27,6 @@ onMounted(offers.reload)
 
 const heading = useTemplateRef<HTMLElement>('heading')
 const form = useTemplateRef<HTMLFormElement>('form')
-const nameInput = useTemplateRef<HTMLInputElement>('nameInput')
 const editing = ref<PackPlan | null>(null)
 const name = ref('')
 const count = ref<number | ''>('')
@@ -34,6 +35,9 @@ const price = ref<number | ''>('')
 const days = ref<number | ''>('')
 const cap = ref<number | ''>('')
 const notice = ref('')
+const addLabel = 'Agregar un paquete'
+const addButton = useTemplateRef<InstanceType<typeof AddButton>>('addButton')
+const drawerOpen = ref(false)
 const problem = ref<ApiProblem | null>(null)
 const saving = ref(false)
 
@@ -48,16 +52,11 @@ function fillForm(offer: PackPlan | null): void {
   problem.value = null
 }
 
-async function edit(offer: PackPlan): Promise<void> {
-  fillForm(offer)
-  await nextTick()
-  nameInput.value?.focus()
-}
+function edit(offer: PackPlan | null): void {
+  if (saving.value) return
 
-async function cancelEdit(): Promise<void> {
-  fillForm(null)
-  await nextTick()
-  heading.value?.focus()
+  fillForm(offer)
+  drawerOpen.value = true
 }
 
 async function save(): Promise<void> {
@@ -88,13 +87,11 @@ async function save(): Promise<void> {
     return
   }
 
-  fillForm(null)
+  drawerOpen.value = false
   await offers.reload()
   notice.value = current
     ? `Se guardaron los cambios de «${outcome.data.data.nombre}».`
     : `Se agregó «${outcome.data.data.nombre}». Por ahora está fuera de la venta.`
-  await nextTick()
-  heading.value?.focus()
 }
 
 function toggle(offer: PackPlan) {
@@ -129,12 +126,17 @@ async function toggled(offer: PackPlan): Promise<void> {
     </div>
     <p class="results-summary status-message" role="status">{{ notice }}</p>
 
+    <div class="panel-table-heading">
+      <h2 id="paquetes-tabla">Ofertas de paquetes</h2>
+      <AddButton ref="addButton" :label="addLabel" @click="edit(null)" />
+    </div>
     <LoadingState v-if="offers.loading.value" message="Cargando los paquetes…" />
     <ErrorState v-else-if="offers.problem.value" :problem="offers.problem.value" @retry="offers.reload" />
-    <EmptyState v-else-if="offers.empty.value" message="Todavía no hay ofertas de paquetes." />
+    <EmptyState v-else-if="offers.empty.value" message="Todavía no hay ofertas de paquetes.">
+      <button type="button" aria-haspopup="dialog" @click="edit(null)">{{ addLabel }}</button>
+    </EmptyState>
     <div v-else-if="offers.data.value" class="panel-table" role="region" aria-labelledby="paquetes-tabla" tabindex="0">
-      <table>
-        <caption id="paquetes-tabla">Ofertas de paquetes</caption>
+      <table aria-labelledby="paquetes-tabla">
         <thead>
           <tr>
             <th scope="col">Paquete</th>
@@ -190,47 +192,56 @@ async function toggled(offer: PackPlan): Promise<void> {
       </table>
     </div>
 
-    <form ref="form" class="panel-box panel-section" aria-labelledby="paquete-form-titulo" @submit.prevent="save">
-      <h2 id="paquete-form-titulo">{{ editing ? `Editar «${editing.nombre}»` : 'Agregar un paquete' }}</h2>
-      <p v-if="!editing" class="field-hint">El paquete se guarda fuera de la venta hasta que decidas ponerlo a la venta.</p>
-      <ProblemNotice v-if="problem" :problem="problem" />
-      <div class="panel-form">
-        <div class="form-field panel-form__full">
-          <label for="paquete-nombre">Nombre</label>
-          <input id="paquete-nombre" ref="nameInput" v-model="name" name="nombre" required maxlength="120" :readonly="saving" v-bind="fieldAttributes(problem, 'nombre')" />
-          <FieldError :problem="problem" field="nombre" />
+    <SideDrawer
+      v-model:open="drawerOpen"
+      class="panel-form-drawer"
+      :trigger="addButton?.button"
+      scroll-to-trigger
+      :title="editing ? `Editar «${editing.nombre}»` : addLabel"
+      heading-id="paquete-form-titulo"
+      initial-focus="#paquete-nombre"
+    >
+      <form ref="form" class="panel-box" aria-labelledby="paquete-form-titulo" @submit.prevent="save">
+        <p v-if="!editing" class="field-hint">El paquete se guarda fuera de la venta hasta que decidas ponerlo a la venta.</p>
+        <ProblemNotice v-if="problem" :problem="problem" />
+        <div class="panel-form">
+          <div class="form-field panel-form__full">
+            <label for="paquete-nombre">Nombre</label>
+            <input id="paquete-nombre" v-model="name" name="nombre" required maxlength="120" :readonly="saving" v-bind="fieldAttributes(problem, 'nombre')" />
+            <FieldError :problem="problem" field="nombre" />
+          </div>
+          <div class="form-field">
+            <label for="paquete-cantidad">Cantidad de decants</label>
+            <input id="paquete-cantidad" v-model="count" name="cantidad_decants" type="number" inputmode="numeric" required min="1" max="50" :readonly="saving" v-bind="fieldAttributes(problem, 'cantidad_decants')" />
+            <FieldError :problem="problem" field="cantidad_decants" />
+          </div>
+          <div class="form-field">
+            <label for="paquete-ml">Mililitros por decant</label>
+            <input id="paquete-ml" v-model="ml" name="ml_por_decant" type="number" inputmode="numeric" required min="1" max="32767" :readonly="saving" v-bind="fieldAttributes(problem, 'ml_por_decant')" />
+            <FieldError :problem="problem" field="ml_por_decant" />
+          </div>
+          <div class="form-field">
+            <label for="paquete-precio">Precio en colones</label>
+            <input id="paquete-precio" v-model="price" name="precio" type="number" inputmode="numeric" required min="1" max="2147483647" :readonly="saving" v-bind="fieldAttributes(problem, 'precio')" />
+            <FieldError :problem="problem" field="precio" />
+          </div>
+          <div class="form-field">
+            <label for="paquete-vigencia">Vigencia en días</label>
+            <input id="paquete-vigencia" v-model="days" name="vigencia_dias" type="number" inputmode="numeric" required min="1" max="365" :readonly="saving" v-bind="fieldAttributes(problem, 'vigencia_dias')" />
+            <FieldError :problem="problem" field="vigencia_dias" />
+          </div>
+          <div class="form-field panel-form__full">
+            <label for="paquete-tope">Tope en colones por ml (opcional)</label>
+            <input id="paquete-tope" v-model="cap" name="precio_maximo_por_ml" type="number" inputmode="numeric" min="1" max="2147483647" :readonly="saving" v-bind="fieldAttributes(problem, 'precio_maximo_por_ml')" />
+            <FieldError :problem="problem" field="precio_maximo_por_ml" />
+          </div>
         </div>
-        <div class="form-field">
-          <label for="paquete-cantidad">Cantidad de decants</label>
-          <input id="paquete-cantidad" v-model="count" name="cantidad_decants" type="number" inputmode="numeric" required min="1" max="50" :readonly="saving" v-bind="fieldAttributes(problem, 'cantidad_decants')" />
-          <FieldError :problem="problem" field="cantidad_decants" />
+        <div class="form-actions panel-form-footer">
+          <button type="submit" :aria-disabled="saving ? 'true' : undefined">{{ saving ? 'Guardando…' : 'Guardar el paquete' }}</button>
+          <button v-if="editing" class="button--secondary" type="button" :disabled="saving" @click="drawerOpen = false">Cancelar la edición</button>
         </div>
-        <div class="form-field">
-          <label for="paquete-ml">Mililitros por decant</label>
-          <input id="paquete-ml" v-model="ml" name="ml_por_decant" type="number" inputmode="numeric" required min="1" max="32767" :readonly="saving" v-bind="fieldAttributes(problem, 'ml_por_decant')" />
-          <FieldError :problem="problem" field="ml_por_decant" />
-        </div>
-        <div class="form-field">
-          <label for="paquete-precio">Precio en colones</label>
-          <input id="paquete-precio" v-model="price" name="precio" type="number" inputmode="numeric" required min="1" max="2147483647" :readonly="saving" v-bind="fieldAttributes(problem, 'precio')" />
-          <FieldError :problem="problem" field="precio" />
-        </div>
-        <div class="form-field">
-          <label for="paquete-vigencia">Vigencia en días</label>
-          <input id="paquete-vigencia" v-model="days" name="vigencia_dias" type="number" inputmode="numeric" required min="1" max="365" :readonly="saving" v-bind="fieldAttributes(problem, 'vigencia_dias')" />
-          <FieldError :problem="problem" field="vigencia_dias" />
-        </div>
-        <div class="form-field panel-form__full">
-          <label for="paquete-tope">Tope en colones por ml (opcional)</label>
-          <input id="paquete-tope" v-model="cap" name="precio_maximo_por_ml" type="number" inputmode="numeric" min="1" max="2147483647" :readonly="saving" v-bind="fieldAttributes(problem, 'precio_maximo_por_ml')" />
-          <FieldError :problem="problem" field="precio_maximo_por_ml" />
-        </div>
-      </div>
-      <div class="form-actions panel-form-footer">
-        <button type="submit" :aria-disabled="saving ? 'true' : undefined">{{ saving ? 'Guardando…' : 'Guardar el paquete' }}</button>
-        <button v-if="editing" class="button--secondary" type="button" :disabled="saving" @click="cancelEdit">Cancelar la edición</button>
-      </div>
-    </form>
+      </form>
+    </SideDrawer>
   </div>
 </template>
 

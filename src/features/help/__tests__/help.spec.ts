@@ -7,6 +7,21 @@ import { cleanUp, open, profile, STORE } from '@/features/storefront/__tests__/f
 afterEach(cleanUp)
 
 describe('help and glossary', () => {
+  it.each([
+    ['/panel/servicios', 'Servicios', 'tipos de cita'],
+    ['/panel/horarios', 'Horarios', 'a qué horas atiendes'],
+  ])('shows the help for %s', async (path, title, text) => {
+    fakeApi({
+      'GET /panel/servicios': () => json(200, { data: [] }),
+      'GET /panel/horario': () => json(200, { data: { tramos: [] } }),
+    })
+    const { wrapper } = await open(path, 'dueno')
+    await wrapper.get('main button[aria-label="Ayuda de esta pantalla"]').trigger('click')
+    const drawer = wrapper.get('dialog[open]')
+    expect(drawer.get('h2').text()).toBe(title)
+    expect(drawer.get('.help-section-body').text()).toContain(text)
+  })
+
   it('shows the section of a public screen and restores focus when the dialog is cancelled', async () => {
     fakeApi({})
     const { wrapper, router } = await open('/iniciar-sesion')

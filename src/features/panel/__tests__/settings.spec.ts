@@ -4,6 +4,7 @@ import { flushPromises } from '@vue/test-utils'
 import { fakeApi, json, problem } from '@/api/__tests__/fakeApi'
 import { cleanUp, open } from '@/features/storefront/__tests__/fixtures'
 import { offsetIn } from '../settings/storeTime'
+import { checkAddDrawer } from './addDrawer'
 
 afterEach(cleanUp)
 
@@ -72,23 +73,65 @@ describe('the settings of the store in the panel', () => {
   })
 
   it('shows "Sin permiso" when the API answers 403', async () => {
-    fakeApi({ 'GET /panel/servicios': () => problem(403, 'prohibido', 'No tienes permiso.'), 'GET /panel/horario': () => json(200, { data: { tramos: [] } }) })
+    fakeApi({ 'GET /panel/servicios': () => problem(403, 'prohibido', 'No tienes permiso.') })
     const { wrapper } = await open('/panel/servicios', 'dueno')
 
     expect(wrapper.findAll('h1').map((title) => title.text())).toContain('Sin permiso')
   })
 
+  it('adds and edits services in the drawer and keeps store hours on their own route', async () => {
+    const service = { id: 's-1', nombre: 'Prueba guiada', duracion_minutos: 45, precio: 2000, margen_minutos: 10, maximo_perfumes: 3, activo: true }
+    let added = false
+    const { requests } = fakeApi({
+      'GET /panel/servicios': () => json(200, { data: added ? [service] : [] }),
+      'POST /panel/servicios': () => {
+        added = true
+        return json(201, { data: service })
+      },
+    })
+    const { wrapper } = await open('/panel/servicios', 'dueno')
+    expect(wrapper.get('h1').text()).toBe('Servicios')
+    expect(document.title).toMatch(/^Servicios · /)
+    expect(wrapper.get('a[href="/panel/horarios"]').text()).toBe('Horarios')
+    expect(requests.some((request) => request.url.endsWith('/panel/horario'))).toBe(false)
+
+    const trigger = await checkAddDrawer(wrapper, 'Agregar un servicio', '#servicio-nombre')
+    const emptyAction = wrapper.get('.empty-state button')
+    expect(emptyAction.text()).toBe('Agregar un servicio')
+    await emptyAction.trigger('click')
+    await wrapper.get('#servicio-nombre').setValue(service.nombre)
+    await wrapper.get('#servicio-duracion').setValue('45')
+    await wrapper.get('#servicio-precio').setValue('2000')
+    await wrapper.get('dialog[open] form').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.find('dialog[open]').exists()).toBe(false)
+    expect(document.activeElement).toBe(trigger.element)
+    expect(wrapper.get('.status-message[role="status"]').text()).toBe('Se agregó el servicio Prueba guiada.')
+    expect(wrapper.get('tbody').text()).toContain(service.nombre)
+    expect(await requests.find((request) => request.method === 'POST')?.json()).toMatchObject({ nombre: service.nombre, duracion_minutos: 45, precio: 2000 })
+
+    await wrapper.get('tbody .panel-table__actions > button').trigger('click')
+    const drawer = wrapper.get('dialog[open]')
+    expect(drawer.get('h2').text()).toBe(`Editar ${service.nombre}`)
+    expect(drawer.get<HTMLInputElement>('#servicio-nombre').element.value).toBe(service.nombre)
+    expect(drawer.get<HTMLInputElement>('#servicio-duracion').element.value).toBe('45')
+  })
+
   it('edits the hours of the week by ranges and marks the range that overlaps', async () => {
     let refuse = true
     const { requests } = fakeApi({
-      'GET /panel/servicios': () => json(200, { data: [] }),
       'GET /panel/horario': () => json(200, { data: { tramos: [{ dia_semana: '1', inicio: '10:00', fin: '13:00' }] } }),
       'PUT /panel/horario': () => refuse
         ? problem(422, 'datos-invalidos', 'Revisa el horario.', { errores: { 'tramos.1.inicio': ['Este tramo se traslapa con otro del mismo día.'] } })
         : json(200, { data: { tramos: [{ dia_semana: '1', inicio: '10:00', fin: '13:00' }, { dia_semana: '1', inicio: '14:00', fin: '18:00' }] } }),
     })
-    const { wrapper } = await open('/panel/servicios', 'dueno')
+    const { wrapper } = await open('/panel/horarios', 'dueno')
 
+    expect(wrapper.get('h1').text()).toBe('Horarios')
+    expect(document.title).toMatch(/^Horarios · /)
+    expect(wrapper.get('a[href="/panel/horarios"][aria-current="page"]').text()).toBe('Horarios')
+    expect(requests.some((request) => request.url.endsWith('/panel/servicios'))).toBe(false)
     expect(wrapper.findAll('.panel-week > li')).toHaveLength(7)
     const monday = wrapper.findAll('.panel-week > li')[0]!
     await monday.findAll('button').find((button) => button.text().startsWith('Agregar un tramo'))!.trigger('click')
@@ -126,6 +169,9 @@ describe('the settings of the store in the panel', () => {
     })
     const { wrapper } = await open('/panel/personal', 'dueno')
 
+    const trigger = await checkAddDrawer(wrapper, 'Agregar una persona', '#persona-nombre')
+    expect(wrapper.get('.empty-state button').text()).toBe('Agregar una persona')
+    await wrapper.get('.empty-state button').trigger('click')
     await wrapper.get('#persona-nombre').setValue('Leo Colaborador')
     await wrapper.get('#persona-correo').setValue('leo@example.test')
     await wrapper.get('#persona-contrasena').setValue('una-frase-secreta-larga')
@@ -135,9 +181,14 @@ describe('the settings of the store in the panel', () => {
     expect(await requests.find((request) => request.method === 'POST')?.json()).toEqual({
       nombre: 'Leo Colaborador', correo: 'leo@example.test', contrasena: 'una-frase-secreta-larga', rol: 'colaborador', atiende_citas: true,
     })
-    expect((wrapper.get('#persona-contrasena').element as HTMLInputElement).value).toBe('')
+    expect(wrapper.find('dialog[open]').exists()).toBe(false)
+    expect(document.activeElement).toBe(trigger.element)
     expect(wrapper.get('.status-message[role="status"]').text()).toBe('Se agregó a Leo Colaborador. Ya puede iniciar sesión con leo@example.test.')
     expect(wrapper.get('tbody').text()).toContain('Atiende citas')
+    expect(wrapper.get('tbody a').attributes('href')).toBe(`/panel/personal/${PERSON}`)
+
+    await trigger.trigger('click')
+    expect(wrapper.get<HTMLInputElement>('#persona-contrasena').element.value).toBe('')
   })
 
   it('lists the blocks of the agenda and only lets edit those written in the panel', async () => {
@@ -163,6 +214,15 @@ describe('the settings of the store in the panel', () => {
     const list = requests.find((request) => request.url.includes('/panel/bloqueos'))
     expect(new URL(list!.url).searchParams.get('hasta')).toBe('2036-01-01')
 
+    const trigger = await checkAddDrawer(wrapper, 'Agregar un bloqueo', '#bloqueo-persona')
+    await rows[0]!.get('button').trigger('click')
+    const drawer = wrapper.get('dialog[open]')
+    expect(drawer.get('h2').text()).toBe('Editar el bloqueo')
+    expect(drawer.get<HTMLInputElement>('#bloqueo-motivo').element.value).toBe('Nochebuena')
+    expect(drawer.get<HTMLInputElement>('#bloqueo-inicia').element.value).toBe('2035-12-24T00:00')
+    await drawer.trigger('cancel')
+
+    await trigger.trigger('click')
     await wrapper.get('#bloqueo-inicia').setValue('2035-12-31T09:00')
     await wrapper.get('#bloqueo-termina').setValue('2035-12-31T12:00')
     await wrapper.get('#bloqueo-motivo').setValue('Inventario')
@@ -172,6 +232,9 @@ describe('the settings of the store in the panel', () => {
     expect(await requests.find((request) => request.method === 'POST')?.json()).toEqual({
       persona_id: null, inicia_en: '2035-12-31T09:00:00-06:00', termina_en: '2035-12-31T12:00:00-06:00', motivo: 'Inventario',
     })
+    expect(wrapper.find('dialog[open]').exists()).toBe(false)
+    expect(document.activeElement).toBe(trigger.element)
+    expect(wrapper.get('.status-message[role="status"]').text()).toBe('Se agregó el bloqueo.')
   })
 
   it('writes an hour of the store with its own offset', () => {

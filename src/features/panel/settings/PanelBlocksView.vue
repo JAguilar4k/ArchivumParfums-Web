@@ -6,11 +6,13 @@ import { api } from '@/api/client'
 import { callApi, fieldAttributes, focusFirstInvalidField, type ApiProblem } from '@/api/problem'
 import type { components } from '@/api/schema'
 import { formatDay, formatHour, todayIn } from '@/features/appointments/time'
+import AddButton from '@/shared/AddButton.vue'
 import EmptyState from '@/shared/EmptyState.vue'
 import ErrorState from '@/shared/ErrorState.vue'
 import FieldError from '@/shared/FieldError.vue'
 import LoadingState from '@/shared/LoadingState.vue'
 import ProblemNotice from '@/shared/ProblemNotice.vue'
+import SideDrawer from '@/shared/SideDrawer.vue'
 import { useApiData } from '@/shared/useApiData'
 import ConfirmAction from '../ConfirmAction.vue'
 import { textFromQuery } from '../query'
@@ -61,6 +63,9 @@ const motivo = ref('')
 const problem = ref<ApiProblem | null>(null)
 const sending = ref(false)
 const notice = ref('')
+const addLabel = 'Agregar un bloqueo'
+const addButton = useTemplateRef<InstanceType<typeof AddButton>>('addButton')
+const drawerOpen = ref(false)
 
 const nameOf = (id: string | null) =>
   id ? members.data.value?.data.find((member) => member.id === id)?.nombre ?? 'Una persona' : 'Toda la tienda'
@@ -79,15 +84,16 @@ function applyFilter(): void {
   })
 }
 
-async function edit(block: Block | null): Promise<void> {
+function edit(block: Block | null): void {
+  if (sending.value) return
+
   editing.value = block
   persona.value = block?.persona_id ?? ''
   inicia.value = block ? localOf(block.inicia_en) : ''
   termina.value = block ? localOf(block.termina_en) : ''
   motivo.value = block?.motivo ?? ''
   problem.value = null
-  await nextTick()
-  form.value?.querySelector<HTMLElement>('select, input')?.focus()
+  drawerOpen.value = true
 }
 
 async function submit(): Promise<void> {
@@ -95,6 +101,7 @@ async function submit(): Promise<void> {
 
   sending.value = true
   problem.value = null
+  notice.value = ''
   const body = {
     persona_id: persona.value || null,
     inicia_en: instantIn(zone.value, inicia.value),
@@ -116,9 +123,9 @@ async function submit(): Promise<void> {
     return
   }
 
-  await done(current ? 'Se guardó el bloqueo.' : 'Se agregó el bloqueo.')
-  await edit(null)
-  heading.value?.focus()
+  drawerOpen.value = false
+  await blocks.reload()
+  notice.value = current ? 'Se guardó el bloqueo.' : 'Se agregó el bloqueo.'
 }
 
 async function done(message: string): Promise<void> {
@@ -182,12 +189,17 @@ watch([from, until, person], async () => {
     </form>
     <p class="results-summary status-message" role="status">{{ notice }}</p>
 
+    <div v-if="blocks.problem.value?.kind !== 'forbidden'" class="panel-table-heading">
+      <h2 id="bloqueos-tabla">Bloqueos del {{ from }} al {{ until }}</h2>
+      <AddButton ref="addButton" :label="addLabel" @click="edit(null)" />
+    </div>
     <LoadingState v-if="blocks.loading.value" message="Cargando los bloqueos…" />
     <ErrorState v-else-if="blocks.problem.value" :problem="blocks.problem.value" @retry="blocks.reload" />
-    <EmptyState v-else-if="blocks.empty.value" message="No hay bloqueos en esos días." />
+    <EmptyState v-else-if="blocks.empty.value" message="No hay bloqueos en esos días.">
+      <button type="button" aria-haspopup="dialog" @click="edit(null)">{{ addLabel }}</button>
+    </EmptyState>
     <div v-else-if="blocks.data.value" class="panel-table" role="region" aria-labelledby="bloqueos-tabla" tabindex="0">
-      <table>
-        <caption id="bloqueos-tabla">Bloqueos del {{ from }} al {{ until }}</caption>
+      <table aria-labelledby="bloqueos-tabla">
         <thead>
           <tr>
             <th scope="col">Cuándo</th>
@@ -226,41 +238,50 @@ watch([from, until, person], async () => {
       </table>
     </div>
 
-    <form ref="form" class="panel-box panel-section" aria-labelledby="bloqueo-form-titulo" novalidate @submit.prevent="submit">
-      <h2 id="bloqueo-form-titulo">{{ editing ? 'Editar el bloqueo' : 'Agregar un bloqueo' }}</h2>
-      <ProblemNotice v-if="problem" :problem="problem" />
-      <div class="panel-form">
-        <div class="form-field panel-form__full">
-          <label for="bloqueo-persona">Quién</label>
-          <select id="bloqueo-persona" v-model="persona" name="persona_id" v-bind="fieldAttributes(problem, 'persona_id')">
-            <option value="">Toda la tienda</option>
-            <option v-for="member in members.data.value?.data ?? []" :key="member.id" :value="member.id">{{ member.nombre }}</option>
-          </select>
-          <FieldError :problem="problem" field="persona_id" />
+    <SideDrawer
+      v-model:open="drawerOpen"
+      class="panel-form-drawer"
+      :trigger="addButton?.button"
+      scroll-to-trigger
+      :title="editing ? 'Editar el bloqueo' : addLabel"
+      heading-id="bloqueo-form-titulo"
+      initial-focus="#bloqueo-persona"
+    >
+      <form ref="form" class="panel-box" aria-labelledby="bloqueo-form-titulo" novalidate @submit.prevent="submit">
+        <ProblemNotice v-if="problem" :problem="problem" />
+        <div class="panel-form">
+          <div class="form-field panel-form__full">
+            <label for="bloqueo-persona">Quién</label>
+            <select id="bloqueo-persona" v-model="persona" name="persona_id" v-bind="fieldAttributes(problem, 'persona_id')">
+              <option value="">Toda la tienda</option>
+              <option v-for="member in members.data.value?.data ?? []" :key="member.id" :value="member.id">{{ member.nombre }}</option>
+            </select>
+            <FieldError :problem="problem" field="persona_id" />
+          </div>
+          <div class="form-field">
+            <label for="bloqueo-inicia">Empieza</label>
+            <input id="bloqueo-inicia" v-model="inicia" name="inicia_en" type="datetime-local" step="900" required v-bind="fieldAttributes(problem, 'inicia_en')" />
+            <FieldError :problem="problem" field="inicia_en" />
+          </div>
+          <div class="form-field">
+            <label for="bloqueo-termina">Termina</label>
+            <input id="bloqueo-termina" v-model="termina" name="termina_en" type="datetime-local" step="900" required v-bind="fieldAttributes(problem, 'termina_en')" />
+            <FieldError :problem="problem" field="termina_en" />
+          </div>
+          <div class="form-field panel-form__full">
+            <label for="bloqueo-motivo">Motivo</label>
+            <p id="pista-bloqueo-motivo" class="field-hint">Por ejemplo: Feriado, Cita médica.</p>
+            <input id="bloqueo-motivo" v-model="motivo" name="motivo" type="text" autocomplete="off" required v-bind="fieldAttributes(problem, 'motivo', 'pista-bloqueo-motivo')" />
+            <FieldError :problem="problem" field="motivo" />
+          </div>
         </div>
-        <div class="form-field">
-          <label for="bloqueo-inicia">Empieza</label>
-          <input id="bloqueo-inicia" v-model="inicia" name="inicia_en" type="datetime-local" step="900" required v-bind="fieldAttributes(problem, 'inicia_en')" />
-          <FieldError :problem="problem" field="inicia_en" />
+        <div class="form-actions">
+          <button type="submit" :aria-disabled="sending ? 'true' : undefined">
+            {{ sending ? 'Guardando…' : editing ? 'Guardar el bloqueo' : 'Agregar el bloqueo' }}
+          </button>
+          <button v-if="editing" type="button" class="button--secondary" @click="drawerOpen = false">Cancelar la edición</button>
         </div>
-        <div class="form-field">
-          <label for="bloqueo-termina">Termina</label>
-          <input id="bloqueo-termina" v-model="termina" name="termina_en" type="datetime-local" step="900" required v-bind="fieldAttributes(problem, 'termina_en')" />
-          <FieldError :problem="problem" field="termina_en" />
-        </div>
-        <div class="form-field panel-form__full">
-          <label for="bloqueo-motivo">Motivo</label>
-          <p id="pista-bloqueo-motivo" class="field-hint">Por ejemplo: Feriado, Cita médica.</p>
-          <input id="bloqueo-motivo" v-model="motivo" name="motivo" type="text" autocomplete="off" required v-bind="fieldAttributes(problem, 'motivo', 'pista-bloqueo-motivo')" />
-          <FieldError :problem="problem" field="motivo" />
-        </div>
-      </div>
-      <div class="form-actions">
-        <button type="submit" :aria-disabled="sending ? 'true' : undefined">
-          {{ sending ? 'Guardando…' : editing ? 'Guardar el bloqueo' : 'Agregar el bloqueo' }}
-        </button>
-        <button v-if="editing" type="button" class="button--secondary" @click="edit(null)">Cancelar la edición</button>
-      </div>
-    </form>
+      </form>
+    </SideDrawer>
   </div>
 </template>

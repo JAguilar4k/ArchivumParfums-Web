@@ -23,7 +23,7 @@ const restantes = ref('')
 const abierta = ref(new Date().toLocaleDateString('en-CA'))
 const notas = ref('')
 const problem = ref<ApiProblem | null>(null)
-const sending = ref(false)
+const sending = defineModel<boolean>('sending', { required: true })
 
 const perfumes = useApiData(() => callApi(() => api.GET('/panel/perfumes', { params: { query: { por_pagina: 100 } } })))
 void perfumes.reload()
@@ -75,7 +75,6 @@ async function submit(): Promise<void> {
 
 <template>
   <form ref="form" class="panel-box" aria-labelledby="registrar-botella-titulo" novalidate @submit.prevent="submit">
-    <h2 id="registrar-botella-titulo">Registrar una botella abierta</h2>
     <ErrorState v-if="perfumes.problem.value" :problem="perfumes.problem.value" @retry="perfumes.reload" />
     <ProblemNotice v-if="problem" :problem="problem" />
     <div class="panel-form">
