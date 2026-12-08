@@ -370,7 +370,7 @@ watch(slug, () => {
   --color-text-muted: #e6dccf;
   --color-focus: #a5cdff;
   display: grid;
-  align-content: end;
+  align-content: start;
   gap: 0.35rem;
   min-height: 22rem;
   padding: 1.75rem;
@@ -404,7 +404,8 @@ watch(slug, () => {
 }
 
 .home-moment__art img {
-  width: 100%;
+  width: auto;
+  max-width: 100%;
   height: 100%;
   min-height: 0;
   object-fit: contain;

@@ -25,7 +25,11 @@ function searchable(text: string): string {
 
 const matches = computed(() => {
   const search = searchable(props.value)
-  return props.suggestions.filter((option) => searchable(option).includes(search))
+  const found = props.suggestions.filter((option) => searchable(option).includes(search))
+  if (!search) return found
+  // The options that start with the text go first ("Vainilla" before "Absoluto de vainilla"), each group still A-Z.
+  const starts = found.filter((option) => searchable(option).startsWith(search))
+  return [...starts, ...found.filter((option) => !searchable(option).startsWith(search))]
 })
 const expanded = computed(() => open.value && matches.value.length > 0)
 const activeId = computed(() => expanded.value && matches.value[active.value] !== undefined
