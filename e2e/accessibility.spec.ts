@@ -185,7 +185,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await expect(page.getByRole('main').getByText('Pendiente de pago')).toBeVisible()
       await audit(page, 'Mis paquetes')
       await page.getByRole('main').getByRole('button', { name: 'Ayuda de esta pantalla' }).click()
-      await expect(page.getByRole('dialog', { name: 'Ayuda general' })).toBeVisible()
+      await expect(page.getByRole('dialog', { name: 'Paquetes de decants' })).toBeVisible()
       await audit(page, 'Ayuda de Mis paquetes')
       await page.keyboard.press('Escape')
 
@@ -209,6 +209,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await purchased.getByRole('button', { name: 'Agregar canjes al carrito' }).click()
       await expect(purchased.getByRole('status').filter({ hasText: 'Agregaste un canje al carrito.' })).toBeVisible()
       await purchased.getByRole('link', { name: 'Ver el carrito' }).click()
+      await page.waitForURL('**/carrito')
       await page.reload()
       const redemption = page.locator('.cart-line').filter({ hasText: 'Sal Marina' })
       await expect(redemption.getByText('Cubierto con 1 decant de tu paquete')).toBeVisible()

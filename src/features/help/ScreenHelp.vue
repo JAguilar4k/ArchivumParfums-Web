@@ -26,10 +26,10 @@ watch(() => route.fullPath, () => { open.value = false })
     @click="open = true"
   >?</button>
   <SideDrawer v-model:open="open" :trigger="trigger" :title="section.title" :heading-id="headingId" close-label="Cerrar la ayuda">
-    <HelpSectionBody class="screen-help__content" :section="section" @navigate="open = false" />
-    <template #footer>
+    <div class="screen-help__content">
+      <HelpSectionBody :section="section" @navigate="open = false" />
       <RouterLink :to="helpLink" class="action-link" @click="open = false">Ver toda la ayuda</RouterLink>
-    </template>
+    </div>
   </SideDrawer>
 </template>
 

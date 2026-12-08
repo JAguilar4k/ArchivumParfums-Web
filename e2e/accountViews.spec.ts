@@ -234,7 +234,7 @@ test('shares sign-in and sign-out across tabs and restores the session on reload
 
   await signIn(page)
   await expect(page).toHaveURL(/\/cuenta\/pedidos$/)
-  await expect(other).toHaveURL(/\/cuenta\/pedidos$/)
+  await expect(other).toHaveURL(/^[^?]+\/cuenta\/pedidos$/)
   await other.reload()
   await expect(other.getByRole('heading', { level: 1, name: 'Mis pedidos' })).toBeVisible()
 
