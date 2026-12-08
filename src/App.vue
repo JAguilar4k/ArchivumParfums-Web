@@ -162,6 +162,7 @@ function skipToContent(event: MouseEvent): void {
               <li><RouterLink :to="{ name: 'appointments' }">Mis citas</RouterLink></li>
             </template>
             <li v-if="session.role === 'dueno'"><RouterLink :to="{ name: 'panel' }">Panel de la tienda</RouterLink></li>
+            <li v-if="session.role === 'colaborador'"><RouterLink :to="{ name: 'agenda' }">Mi agenda</RouterLink></li>
             <li v-if="session.role === 'administrador_plataforma'">
               <RouterLink :to="{ name: 'platform-businesses' }">Tiendas de la plataforma</RouterLink>
             </li>
