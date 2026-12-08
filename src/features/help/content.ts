@@ -20,7 +20,7 @@ export const helpSections: HelpSection[] = [
     id: 'ayuda-buscar',
     title: 'Buscar un perfume',
     paragraphs: [
-      'En la vitrina puedes buscar por marca, nombre o nota, y filtrar por familia olfativa, momento del día, clima, ocasión, precio o decants disponibles. La lista cambia sola con cada filtro. En el celular, los filtros se abren con el botón «Filtros». «Limpiar» muestra otra vez todos los perfumes.',
+      'En la vitrina puedes buscar por marca, nombre o nota, y filtrar por familia olfativa, momento del día, clima, ocasión, precio o decants disponibles. La lista cambia sola con cada filtro. En el celular, los filtros se abren con el botón «Filtros». «Limpiar», en el panel de filtros, o «Quitar todos», junto a los filtros elegidos, muestran otra vez todos los perfumes.',
       'Cada perfume tiene su propia página, con sus notas, cuándo usarlo y los precios de sus botellas y decants.',
     ],
   },

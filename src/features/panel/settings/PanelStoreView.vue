@@ -86,7 +86,7 @@ function fill(value: Profile): void {
 
 watch(() => profile.data.value, (value) => { if (value) fill(value.data) }, { immediate: true })
 
-/** The rate that PayPal charges use now (Backend #96): the one of Hacienda, or the one typed here. */
+/** The rate that PayPal charges use now: the one of Hacienda, or the one typed here. */
 const currentRate = computed(() => {
   if (!rate.value) return 'Hoy no hay tipo de cambio: tus clientes no pueden pagar con PayPal.'
 

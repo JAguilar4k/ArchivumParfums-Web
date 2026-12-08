@@ -34,7 +34,7 @@ const gatewayMismatch = ref(false)
 const foreignCharge = ref<Payment | null>(null)
 const colonesPerDollar = ref<number | null>(null)
 
-/** An estimate before paying with PayPal (Backend #96); the API reports the amount that is charged. */
+/** An estimate before paying with PayPal, at the rate of the day; the API reports the amount that is charged. */
 const dollars = computed(() => {
   if (methodId.value !== 'paypal' || !colonesPerDollar.value) return ''
 
