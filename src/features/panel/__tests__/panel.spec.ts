@@ -59,6 +59,15 @@ describe('the panel of the store', () => {
     expect(document.activeElement).toBe(wrapper.get('h1').element)
   })
 
+  it('shows no balance for an order that is still waiting for its deposit', async () => {
+    fakeApi({ 'GET /panel/pedidos': () => json(200, page([orderOf({ estado: 'pendiente_de_pago', pagado: 0, saldo: 62500 })])) })
+    const { wrapper } = await open('/panel/pedidos', 'dueno')
+
+    const cells = wrapper.findAll('tbody tr td')
+    const balance = cells[cells.length - 1]
+    expect(balance?.text()).toBe('—: falta pagar el adelanto')
+  })
+
   it('shows "Sin permiso" to a collaborator who opens the panel by its address', async () => {
     fakeApi({})
     const { wrapper } = await open('/panel/pedidos', 'colaborador')
