@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fakeApi, json, problem } from '@/api/__tests__/fakeApi'
 import type { components } from '@/api/schema'
 import { cleanUp, open, page, plain } from '@/features/storefront/__tests__/fixtures'
+import { checkAddDrawer } from '../../__tests__/addDrawer'
 import type { PurchaseOrder } from '../purchaseOrder'
 
 const supplier: components['schemas']['SupplierResource'] = {
@@ -63,10 +64,14 @@ describe('Suppliers in the owner panel', () => {
 
   it('lists the supplier with balances, creates another, then edits the original', async () => {
     let current = supplier
+    let added = false
     const created = { ...supplier, id: 'new-supplier', nombre: 'Nuevo aroma' }
     const { requests } = fakeApi({
-      'GET /panel/proveedores': () => json(200, page([current, ...(current === supplier ? [] : [created])])),
-      'POST /panel/proveedores': () => json(201, { data: created }),
+      'GET /panel/proveedores': () => json(200, page(added ? [current, created] : [current])),
+      'POST /panel/proveedores': () => {
+        added = true
+        return json(201, { data: created })
+      },
       [`PATCH ${supplierPath}`]: async (request) => {
         current = { ...current, ...await request.clone().json() }
         return json(200, { data: current })
@@ -76,14 +81,21 @@ describe('Suppliers in the owner panel', () => {
     await vi.waitFor(() => expect(wrapper.get('tbody').text()).toContain(supplier.nombre))
     expect(plain(wrapper.get('tbody').text())).toContain('₡45 000')
 
+    const trigger = await checkAddDrawer(wrapper, 'Agregar un proveedor', '#proveedor-nombre')
+    await trigger.trigger('click')
     await wrapper.get('#proveedor-nombre').setValue(created.nombre)
     await wrapper.get('form.panel-box').trigger('submit')
-    await vi.waitFor(() => expect(wrapper.get('.results-summary').text()).toContain('Se agregó el proveedor.'))
+    await vi.waitFor(() => expect(wrapper.get('.status-message[role="status"]').text()).toContain('Se agregó el proveedor.'))
+    expect(wrapper.find('dialog[open]').exists()).toBe(false)
+    expect(document.activeElement).toBe(trigger.element)
+    expect(wrapper.get('tbody').text()).toContain(created.nombre)
     const post = requests.find((request) => request.method === 'POST')
     expect(await post?.json()).toMatchObject({ nombre: created.nombre, dias_de_entrega: 21 })
 
     await button(wrapper, 'Editar').trigger('click')
     expect(document.activeElement?.id).toBe('proveedor-nombre')
+    expect(wrapper.get('dialog[open] h2').text()).toBe(`Editar a ${supplier.nombre}`)
+    expect(wrapper.get<HTMLInputElement>('#proveedor-nombre').element.value).toBe(supplier.nombre)
     await wrapper.get('#proveedor-dias').setValue(30)
     await wrapper.get('form.panel-box').trigger('submit')
     await vi.waitFor(() => expect(wrapper.get('.results-summary').text()).toContain('Se guardó el proveedor.'))
@@ -100,6 +112,7 @@ describe('Suppliers in the owner panel', () => {
       }),
     })
     const { wrapper } = await open('/panel/proveedores', 'dueno')
+    await wrapper.get('.empty-state button').trigger('click')
     await wrapper.get('#proveedor-correo').setValue('correo')
     await wrapper.get('form.panel-box').trigger('submit')
     await vi.waitFor(() => expect(wrapper.get('#error-correo').text()).toBe('Escribe un correo válido.'))
@@ -177,6 +190,9 @@ describe('Purchase orders in the owner panel', () => {
       },
     })
     const { wrapper } = await open(listPath, 'dueno')
+    const trigger = await checkAddDrawer(wrapper, 'Crear una orden de compra', 'select[name="proveedor_id"]')
+    expect(wrapper.get('.empty-state button').text()).toBe('Crear una orden de compra')
+    await wrapper.get('.empty-state button').trigger('click')
     const first = `input[value="${customerLine}"]`
     const second = `input[value="${secondCustomerLine}"]`
     await vi.waitFor(() => expect(wrapper.find(first).exists()).toBe(true))
@@ -204,7 +220,9 @@ describe('Purchase orders in the owner panel', () => {
       proveedor_id: supplier.id, lineas_de_pedido: [customerLine, secondCustomerLine], notas: 'Entregar en tienda',
     })
     expect(await posts[1]?.json()).toMatchObject({ lineas_de_pedido: [customerLine] })
-    expect(wrapper.get('.results-summary').text()).toContain('Se creó la orden de compra')
+    expect(wrapper.get('.status-message[role="status"]').text()).toContain('Se creó la orden de compra')
+    expect(wrapper.find('dialog[open]').exists()).toBe(false)
+    expect(document.activeElement).toBe(trigger.element)
   })
 
   it('saves draft notes without replacing the existing lines', async () => {

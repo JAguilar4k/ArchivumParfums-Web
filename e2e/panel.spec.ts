@@ -22,6 +22,14 @@ async function noOverflow(page: Page, name: string) {
 }
 
 const [ready] = panelOrders
+const settingsViews = [
+  ['/panel/servicios', 'Servicios', 'Agregar un servicio', 'Nombre'],
+  ['/panel/horarios', 'Horarios'],
+  ['/panel/bloqueos?desde=2035-12-01&hasta=2035-12-31', 'Bloqueos de agenda', 'Agregar un bloqueo', 'Quién'],
+  ['/panel/personal', 'Personal', 'Agregar una persona', 'Nombre'],
+  [`/panel/personal/${panelMembers[1]!.id}`, panelMembers[1]!.nombre],
+  ['/panel/tienda', 'Datos y ajustes'],
+] as const
 
 for (const colorScheme of ['light', 'dark'] as const) {
   for (const width of [1280, 390]) {
@@ -96,17 +104,43 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await expect(page.getByRole('heading', { level: 1, name: 'Oud Nocturno, 100 ml' })).toBeVisible()
       await audit(page, 'Botella del panel')
 
-      for (const [path, name] of [
-        ['/panel/servicios', 'Servicios y horario'],
-        ['/panel/bloqueos?desde=2035-12-01&hasta=2035-12-31', 'Bloqueos de agenda'],
-        ['/panel/personal', 'Personal'],
-        [`/panel/personal/${panelMembers[1]!.id}`, panelMembers[1]!.nombre],
-        ['/panel/tienda', 'Datos y ajustes'],
-      ] as const) {
+      for (const [path, name, addLabel, firstField] of settingsViews) {
         await page.goto(path)
         await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
-        await expect(page.getByRole('main').locator('form').first()).toBeVisible()
+        if (!addLabel) await expect(page.getByRole('main').locator('form').first()).toBeVisible()
+        else await expect(page.getByRole('main').getByRole('table')).toBeVisible()
         await audit(page, name)
+
+        if (!addLabel || !firstField) continue
+        const add = page.locator('.panel-table-heading').getByRole('button', { name: addLabel })
+        if (path === '/panel/servicios') {
+          const hint = page.locator('.panel-table-heading').getByText(addLabel, { exact: true })
+          if (width === 1280) {
+            await add.hover()
+            await expect(hint).toBeVisible()
+            const buttonBox = (await add.boundingBox())!
+            const hintBox = (await hint.boundingBox())!
+            expect(buttonBox.width).toBeGreaterThanOrEqual(44)
+            expect(buttonBox.height).toBeGreaterThanOrEqual(44)
+            expect(hintBox.y).toBeGreaterThanOrEqual(buttonBox.y + buttonBox.height)
+            await page.mouse.move(buttonBox.x + buttonBox.width / 2, hintBox.y + hintBox.height / 2, { steps: 5 })
+            await expect(hint).toBeVisible()
+            await page.mouse.move(0, 0)
+          }
+          await add.focus()
+          await expect(hint).toBeVisible()
+          await page.keyboard.press('Escape')
+          await expect(hint).toBeHidden()
+          await expect(add).toBeFocused()
+        }
+        await add.press('Enter')
+        const drawer = page.getByRole('dialog', { name: addLabel })
+        await expect(drawer.getByLabel(firstField, { exact: true })).toBeFocused()
+        if (width === 390) expect((await drawer.boundingBox())!.width).toBe(width)
+        await audit(page, `${name} con el formulario abierto`)
+        await page.keyboard.press('Escape')
+        await expect(drawer).toBeHidden()
+        await expect(add).toBeFocused()
       }
     })
   }
@@ -132,10 +166,22 @@ test('explains the 409 of an adjustment and keeps the panel within 320 px', asyn
   await expect(page.getByRole('heading', { level: 1, name: 'Oud Nocturno, 100 ml' })).toBeVisible()
   await noOverflow(page, 'Botella')
 
-  for (const path of ['/panel/servicios', '/panel/bloqueos', '/panel/personal', `/panel/personal/${panelMembers[1]!.id}`, '/panel/tienda']) {
+  for (const [path, name, addLabel] of [
+    ...settingsViews,
+    ['/panel/botellas', 'Botellas para decants', 'Registrar una botella'],
+  ] as const) {
     await page.goto(path)
-    await expect(page.getByRole('main').locator('form').first()).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
+    if (!addLabel) await expect(page.getByRole('main').locator('form').first()).toBeVisible()
+    else await expect(page.locator('.panel-table-heading').getByRole('button', { name: addLabel })).toBeVisible()
     await noOverflow(page, path)
+    if (addLabel) {
+      await page.locator('.panel-table-heading').getByRole('button', { name: addLabel }).click()
+      const drawer = page.getByRole('dialog', { name: path === '/panel/botellas' ? 'Registrar una botella abierta' : addLabel })
+      await expect(drawer).toBeVisible()
+      await noOverflow(page, `${path} con el formulario abierto`)
+      expect((await drawer.boundingBox())!.width).toBeCloseTo(320)
+    }
   }
   await page.goto(`${panelPath}/botellas/${panelBottle.id}`)
   const adjust = page.getByRole('form', { name: 'Ajustar los ml' })

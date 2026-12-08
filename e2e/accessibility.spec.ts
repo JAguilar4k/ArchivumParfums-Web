@@ -68,8 +68,12 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await expect(illustration).toHaveAttribute('aria-hidden', 'true')
       const [copy, art] = await Promise.all([hero.locator('.home-hero__copy').boundingBox(), illustration.boundingBox()])
       if (!copy || !art) throw new Error('The hero copy and illustration must be rendered.')
-      expect(art.y).toBeGreaterThanOrEqual(copy.y + copy.height)
-      expect(art.width).toBeGreaterThanOrEqual(copy.width)
+      if (width === 1280) {
+        expect(art.x).toBeGreaterThan(copy.x + copy.width)
+      } else {
+        expect(art.y).toBeGreaterThan(copy.y + copy.height)
+        expect(art.width).toBeLessThan(copy.width)
+      }
 
       await capture(page, info, `inicio-${colorScheme}-${width}`, true)
       await audit(page, 'Inicio')

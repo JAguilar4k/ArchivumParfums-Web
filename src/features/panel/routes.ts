@@ -116,7 +116,13 @@ export const panelRoutes: RouteRecordRaw[] = [
         path: 'servicios',
         name: 'panel-services',
         component: () => import('./settings/PanelServicesView.vue'),
-        meta: { title: 'Servicios y horario' },
+        meta: { title: 'Servicios' },
+      },
+      {
+        path: 'horarios',
+        name: 'panel-hours',
+        component: () => import('./settings/PanelHoursView.vue'),
+        meta: { title: 'Horarios' },
       },
       {
         path: 'bloqueos',

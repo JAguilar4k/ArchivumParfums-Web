@@ -1,14 +1,16 @@
 <script setup lang="ts">
-import { nextTick, ref, useTemplateRef } from 'vue'
+import { nextTick, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import { api } from '@/api/client'
 import { callApi, fieldAttributes, focusFirstInvalidField, type ApiProblem } from '@/api/problem'
+import AddButton from '@/shared/AddButton.vue'
 import EmptyState from '@/shared/EmptyState.vue'
 import ErrorState from '@/shared/ErrorState.vue'
 import FieldError from '@/shared/FieldError.vue'
 import LoadingState from '@/shared/LoadingState.vue'
 import ProblemNotice from '@/shared/ProblemNotice.vue'
+import SideDrawer from '@/shared/SideDrawer.vue'
 import { useApiData } from '@/shared/useApiData'
 import { roleLabel, type Member } from './member'
 
@@ -24,7 +26,6 @@ const members = useApiData(
 void members.reload()
 
 const form = useTemplateRef<HTMLFormElement>('form')
-const heading = useTemplateRef<HTMLElement>('heading')
 const nombre = ref('')
 const correo = ref('')
 const contrasena = ref('')
@@ -34,6 +35,27 @@ const atiende = ref(true)
 const problem = ref<ApiProblem | null>(null)
 const sending = ref(false)
 const notice = ref('')
+const addLabel = 'Agregar una persona'
+const addButton = useTemplateRef<InstanceType<typeof AddButton>>('addButton')
+const drawerOpen = ref(false)
+
+watch(drawerOpen, (open) => {
+  if (open) return
+
+  contrasena.value = ''
+  showPassword.value = false
+})
+
+function addPerson(): void {
+  if (sending.value) return
+
+  nombre.value = ''
+  correo.value = ''
+  rol.value = 'colaborador'
+  atiende.value = true
+  problem.value = null
+  drawerOpen.value = true
+}
 
 async function submit(): Promise<void> {
   if (sending.value) return
@@ -58,13 +80,9 @@ async function submit(): Promise<void> {
     return
   }
 
-  notice.value = `Se agregó a ${outcome.data.data.nombre}. Ya puede iniciar sesión con ${outcome.data.data.correo}.`
-  nombre.value = ''
-  correo.value = ''
-  showPassword.value = false
+  drawerOpen.value = false
   await members.reload()
-  await nextTick()
-  heading.value?.focus()
+  notice.value = `Se agregó a ${outcome.data.data.nombre}. Ya puede iniciar sesión con ${outcome.data.data.correo}.`
 }
 </script>
 
@@ -73,18 +91,23 @@ async function submit(): Promise<void> {
     <div class="panel-head">
       <div>
         <p class="panel-head__eyebrow">Tienda</p>
-        <h1 ref="heading" tabindex="-1">Personal</h1>
+        <h1>Personal</h1>
         <p class="panel-head__lead">Las personas que trabajan en la tienda, quién atiende citas y en qué horario.</p>
       </div>
     </div>
     <p class="results-summary status-message" role="status">{{ notice }}</p>
 
+    <div v-if="members.problem.value?.kind !== 'forbidden'" class="panel-table-heading">
+      <h2 id="personal-tabla">Personal de la tienda</h2>
+      <AddButton ref="addButton" :label="addLabel" @click="addPerson" />
+    </div>
     <LoadingState v-if="members.loading.value" message="Cargando el personal…" />
     <ErrorState v-else-if="members.problem.value" :problem="members.problem.value" @retry="members.reload" />
-    <EmptyState v-else-if="members.empty.value" message="Todavía no hay personal." />
+    <EmptyState v-else-if="members.empty.value" message="Todavía no hay personal.">
+      <button type="button" aria-haspopup="dialog" @click="addPerson">{{ addLabel }}</button>
+    </EmptyState>
     <div v-else-if="members.data.value" class="panel-table" role="region" aria-labelledby="personal-tabla" tabindex="0">
-      <table>
-        <caption id="personal-tabla">Personal de la tienda</caption>
+      <table aria-labelledby="personal-tabla">
         <thead>
           <tr>
             <th scope="col">Persona</th>
@@ -111,54 +134,63 @@ async function submit(): Promise<void> {
       </table>
     </div>
 
-    <form ref="form" class="panel-box panel-section" aria-labelledby="persona-form-titulo" novalidate @submit.prevent="submit">
-      <h2 id="persona-form-titulo">Agregar una persona</h2>
-      <ProblemNotice v-if="problem" :problem="problem" />
-      <div class="panel-form">
-        <div class="form-field">
-          <label for="persona-nombre">Nombre</label>
-          <input id="persona-nombre" v-model="nombre" name="nombre" type="text" autocomplete="off" required v-bind="fieldAttributes(problem, 'nombre')" />
-          <FieldError :problem="problem" field="nombre" />
-        </div>
-        <div class="form-field">
-          <label for="persona-correo">Correo</label>
-          <p id="pista-persona-correo" class="field-hint">Con este correo iniciará sesión.</p>
-          <input id="persona-correo" v-model="correo" name="correo" type="email" autocomplete="off" required v-bind="fieldAttributes(problem, 'correo', 'pista-persona-correo')" />
-          <FieldError :problem="problem" field="correo" />
-        </div>
-        <div class="form-field panel-form__full">
-          <label for="persona-contrasena">Contraseña inicial</label>
-          <p id="pista-persona-contrasena" class="field-hint">Entrégasela por un medio privado; podrá cambiarla en su cuenta.</p>
-          <input
-            id="persona-contrasena"
-            v-model="contrasena"
-            name="contrasena"
-            :type="showPassword ? 'text' : 'password'"
-            autocomplete="new-password"
-            autocapitalize="none"
-            :spellcheck="false"
-            required
-            v-bind="fieldAttributes(problem, 'contrasena', 'pista-persona-contrasena')"
-          />
-          <FieldError :problem="problem" field="contrasena" />
-          <label class="checkbox-field"><input v-model="showPassword" type="checkbox" /> Mostrar la contraseña</label>
-        </div>
-        <fieldset>
-          <legend>Rol</legend>
-          <div class="panel-choices">
-            <label><input v-model="rol" type="radio" name="rol" value="colaborador" /> Colaborador</label>
-            <label><input v-model="rol" type="radio" name="rol" value="dueno" /> Dueño</label>
+    <SideDrawer
+      v-model:open="drawerOpen"
+      class="panel-form-drawer"
+      :trigger="addButton?.button"
+      scroll-to-trigger
+      :title="addLabel"
+      heading-id="persona-form-titulo"
+      initial-focus="#persona-nombre"
+    >
+      <form ref="form" class="panel-box" aria-labelledby="persona-form-titulo" novalidate @submit.prevent="submit">
+        <ProblemNotice v-if="problem" :problem="problem" />
+        <div class="panel-form">
+          <div class="form-field">
+            <label for="persona-nombre">Nombre</label>
+            <input id="persona-nombre" v-model="nombre" name="nombre" type="text" autocomplete="off" required v-bind="fieldAttributes(problem, 'nombre')" />
+            <FieldError :problem="problem" field="nombre" />
           </div>
-          <FieldError :problem="problem" field="rol" />
-        </fieldset>
-        <fieldset>
-          <legend>Citas</legend>
-          <label class="checkbox-field"><input v-model="atiende" type="checkbox" name="atiende_citas" /> Atiende citas de prueba</label>
-        </fieldset>
-      </div>
-      <div class="form-actions panel-form-footer">
-        <button type="submit" :aria-disabled="sending ? 'true' : undefined">{{ sending ? 'Agregando…' : 'Agregar la persona' }}</button>
-      </div>
-    </form>
+          <div class="form-field">
+            <label for="persona-correo">Correo</label>
+            <p id="pista-persona-correo" class="field-hint">Con este correo iniciará sesión.</p>
+            <input id="persona-correo" v-model="correo" name="correo" type="email" autocomplete="off" required v-bind="fieldAttributes(problem, 'correo', 'pista-persona-correo')" />
+            <FieldError :problem="problem" field="correo" />
+          </div>
+          <div class="form-field panel-form__full">
+            <label for="persona-contrasena">Contraseña inicial</label>
+            <p id="pista-persona-contrasena" class="field-hint">Entrégasela por un medio privado; podrá cambiarla en su cuenta.</p>
+            <input
+              id="persona-contrasena"
+              v-model="contrasena"
+              name="contrasena"
+              :type="showPassword ? 'text' : 'password'"
+              autocomplete="new-password"
+              autocapitalize="none"
+              :spellcheck="false"
+              required
+              v-bind="fieldAttributes(problem, 'contrasena', 'pista-persona-contrasena')"
+            />
+            <FieldError :problem="problem" field="contrasena" />
+            <label class="checkbox-field"><input v-model="showPassword" type="checkbox" /> Mostrar la contraseña</label>
+          </div>
+          <fieldset>
+            <legend>Rol</legend>
+            <div class="panel-choices">
+              <label><input v-model="rol" type="radio" name="rol" value="colaborador" /> Colaborador</label>
+              <label><input v-model="rol" type="radio" name="rol" value="dueno" /> Dueño</label>
+            </div>
+            <FieldError :problem="problem" field="rol" />
+          </fieldset>
+          <fieldset>
+            <legend>Citas</legend>
+            <label class="checkbox-field"><input v-model="atiende" type="checkbox" name="atiende_citas" /> Atiende citas de prueba</label>
+          </fieldset>
+        </div>
+        <div class="form-actions panel-form-footer">
+          <button type="submit" :aria-disabled="sending ? 'true' : undefined">{{ sending ? 'Agregando…' : 'Agregar la persona' }}</button>
+        </div>
+      </form>
+    </SideDrawer>
   </div>
 </template>
