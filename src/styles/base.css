@@ -532,7 +532,7 @@ label {
   justify-content: center;
   gap: 0.75rem;
   min-height: var(--target-size);
-  min-width: 0;
+  min-width: 44px;
   color: var(--color-text);
   font-family: var(--font-display);
   font-size: clamp(1.125rem, 2.4vw, 1.5rem);
@@ -548,7 +548,6 @@ label {
   text-decoration: underline;
 }
 
-.app-header__monogram,
 .app-header__logo {
   display: grid;
   flex: none;
@@ -559,7 +558,6 @@ label {
   object-fit: contain;
 }
 
-.app-header__monogram,
 .app-header__count {
   background: var(--color-accent);
   color: var(--color-on-accent);
@@ -834,8 +832,6 @@ label {
     font-size: clamp(0.625rem, 3.3vw, 1rem);
     letter-spacing: 0.075em;
   }
-
-  .app-header__brand:has(.app-header__name:not(:empty)) :is(.app-header__monogram, .app-header__logo) { display: none; }
 
   .app-footer__columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .app-whatsapp { width: 3rem; height: 3rem; }
@@ -1325,21 +1321,15 @@ button.button--secondary:hover,
   text-decoration: none;
 }
 
-.app-header__monogram,
 .app-header__logo {
-  width: 2.5rem;
-  height: 2.5rem;
   border: 1px solid var(--color-accent);
 }
 
 .app-header__monogram {
-  background: transparent;
-  color: var(--color-link);
+  display: block;
+  flex: none;
   font-family: var(--font-display);
-  font-size: 0.95rem;
-  font-style: italic;
   font-weight: 400;
-  letter-spacing: 0;
 }
 
 .app-header__count {
@@ -1464,7 +1454,7 @@ button.button--secondary:hover,
 
 @media (max-width: 42rem) {
   .app-header__row { min-height: 4rem; }
-  .app-header__brand:has(.app-header__name:not(:empty)) :is(.app-header__monogram, .app-header__logo) { display: grid; }
+  .app-header__brand { padding-inline-start: 0; }
   .app-header__brand .app-header__name {
     position: absolute;
     width: 1px;
@@ -1489,7 +1479,7 @@ button.button--secondary:hover,
   }
 
   :root:not([data-letra='a']) .app-header__actions { gap: 0; }
-  :root:not([data-letra='a']) .app-header :is(.app-header__monogram, .app-header__logo) { width: 36px; height: 36px; font-size: 14px; }
+  :root:not([data-letra='a']) .app-header__logo { width: 36px; height: 36px; }
   :root:not([data-letra='a']) .app-header__row { padding-inline: 4px; gap: 0; }
 }
 

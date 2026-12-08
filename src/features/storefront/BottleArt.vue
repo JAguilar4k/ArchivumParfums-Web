@@ -7,7 +7,7 @@ import { bottleTint } from './bottlePalettes'
  * A studio bottle drawn in SVG (Noir, #15), for perfumes without a photo and for decoration. It is never a photo of a
  * real brand. The id picks the shape and the cap, the olfactory family picks the color of the glass.
  */
-const props = defineProps<{ id: string; family?: string | null; label?: string; hero?: boolean }>()
+const props = defineProps<{ id: string; family?: string | null; label?: string }>()
 
 const shapes = [
   { body: 'M62 96h76a8 8 0 0 1 8 8v148a10 10 0 0 1-10 10H64a10 10 0 0 1-10-10V104a8 8 0 0 1 8-8z', cap: [78, 34, 44, 50, 3], neck: [88, 82, 24, 16], label: [72, 160, 56, 56] },
@@ -43,7 +43,7 @@ const fontSize = computed(() => Math.min(8.5, geometry.value.lw / 7.4).toFixed(1
 </script>
 
 <template>
-  <svg class="bottle-art" :class="{ 'bottle-art--hero': hero }" aria-hidden="true" focusable="false" width="200" height="290" viewBox="0 0 200 290">
+  <svg class="bottle-art" aria-hidden="true" focusable="false" width="200" height="290" viewBox="0 0 200 290">
     <defs>
       <linearGradient :id="`${uid}l`" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" :stop-color="tint[0]" stop-opacity=".92" /><stop offset="1" :stop-color="tint[1]" />

@@ -7,9 +7,9 @@ import { useCartStore } from '@/features/cart/store'
 import { cleanUp, open, page, plain, profile, STORE } from '@/features/storefront/__tests__/fixtures'
 import { THEME_STORAGE_KEY } from '../useTheme'
 
-function openFrame() {
+function openFrame(logoUrl = profile.logo_url) {
   fakeApi({
-    [`GET /tiendas/${STORE}`]: () => json(200, { data: profile }),
+    [`GET /tiendas/${STORE}`]: () => json(200, { data: { ...profile, logo_url: logoUrl } }),
     [`GET /tiendas/${STORE}/perfumes`]: () => json(200, page([])),
   })
   return open('/iniciar-sesion')
@@ -22,6 +22,32 @@ afterEach(() => {
 })
 
 describe('store frame', () => {
+  it('shows the decorative diamond monogram when the store has no logo', async () => {
+    const { wrapper } = await openFrame(null)
+    const brand = wrapper.get('.app-header__brand')
+    const monogram = brand.get('svg.app-header__monogram')
+
+    expect(monogram.attributes('aria-hidden')).toBe('true')
+    expect(monogram.attributes('width')).toBe('40')
+    expect(monogram.attributes('height')).toBe('40')
+    expect(monogram.findAll('path')).toHaveLength(2)
+    expect(monogram.get('text').text()).toBe('AP')
+    expect(monogram.get('tspan').attributes('font-style')).toBe('italic')
+    expect(brand.get('.app-header__name').text()).toBe(profile.nombre)
+    expect(brand.find('img').exists()).toBe(false)
+  })
+
+  it('uses the store logo when the profile supplies one', async () => {
+    const { wrapper } = await openFrame()
+    const brand = wrapper.get('.app-header__brand')
+    const logo = brand.get('img.app-header__logo')
+
+    expect(logo.attributes('src')).toBe(profile.logo_url)
+    expect(logo.attributes('alt')).toBe('')
+    expect(brand.get('.app-header__name').text()).toBe(profile.nombre)
+    expect(brand.find('.app-header__monogram').exists()).toBe(false)
+  })
+
   it('starts in the Noir dark theme even when the system prefers light, and stores a choice', async () => {
     vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
     const { wrapper } = await openFrame()

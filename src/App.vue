@@ -105,7 +105,13 @@ function skipToContent(event: MouseEvent): void {
       </div>
       <RouterLink :to="{ name: 'store-home', params: { tienda } }" class="app-header__brand">
         <img v-if="store?.logo_url" :src="store.logo_url" alt="" width="40" height="40" decoding="async" class="app-header__logo" />
-        <span v-else class="app-header__monogram" aria-hidden="true">AP</span>
+        <svg v-else class="app-header__monogram" aria-hidden="true" focusable="false" width="40" height="40" viewBox="0 0 180 180">
+          <g fill="none" stroke="var(--color-gold)">
+            <path d="M90 6L174 90 90 174 6 90Z" stroke-width="4" />
+            <path d="M90 22L158 90 90 158 22 90Z" stroke-width="3" />
+          </g>
+          <text x="90" y="110" text-anchor="middle" font-size="58" letter-spacing="-2" fill="var(--color-text)">A<tspan fill="var(--color-gold)" font-style="italic">P</tspan></text>
+        </svg>
         <span class="app-header__name">{{ store?.nombre }}</span>
         <span v-if="!store?.nombre" class="visually-hidden">Inicio</span>
       </RouterLink>

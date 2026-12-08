@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
-import { appointmentDay, featuredPerfume, packPlan, perfumePath, platformAdmin, showcasePath, storePath } from './demo'
+import { appointmentDay, featuredPerfume, packPlan, perfumePath, platformAdmin, showcasePath, storePath, storeProfile } from './demo'
 import { mockApi } from './mockApi'
 import { signIn } from './signIn'
 
@@ -52,6 +52,26 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Inicio')
       await expect(page.getByRole('main').getByRole('link', { name: /Sal Marina/ })).toBeVisible()
       await expect(page.locator('html')).toHaveCSS('color-scheme', colorScheme)
+      const brand = page.getByRole('banner').getByRole('link', { name: storeProfile.nombre })
+      await expect(brand.locator('svg.app-header__monogram')).toHaveCSS('width', '40px')
+
+      const hero = page.getByRole('region', { name: 'Una fragancia también guarda memoria' })
+      await expect(hero.locator('.home-eyebrow')).toHaveText(`Perfumería de nicho · ${storeProfile.lugar_cita}`)
+      await expect(hero.getByRole('link', { name: 'Descubrir la colección' })).toHaveAttribute('href', showcasePath)
+      await expect(hero.getByRole('link', { name: 'Reservar una cita' })).toHaveAttribute('href', `${storePath}/citas/nueva`)
+
+      const illustration = hero.locator('svg.home-hero__art')
+      await expect(illustration).toBeVisible()
+      await expect(illustration).toHaveAttribute('aria-hidden', 'true')
+      const [copy, art] = await Promise.all([hero.locator('.home-hero__copy').boundingBox(), illustration.boundingBox()])
+      if (!copy || !art) throw new Error('The hero copy and illustration must be rendered.')
+      if (width === 1280) {
+        expect(art.x).toBeGreaterThan(copy.x + copy.width)
+      } else {
+        expect(art.y).toBeGreaterThan(copy.y + copy.height)
+        expect(art.width).toBeLessThan(copy.width)
+      }
+
       await capture(page, info, `inicio-${colorScheme}-${width}`, true)
       await audit(page, 'Inicio')
 
