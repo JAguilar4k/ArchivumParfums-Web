@@ -9,7 +9,7 @@ import { useApiData } from '@/shared/useApiData'
 import BottleArt from './BottleArt.vue'
 import CatalogIcon from './CatalogIcon.vue'
 import { SHOWCASE_PAGE_SIZE, type Moment } from './filters'
-import HeroCollectionArt from './HeroCollectionArt.vue'
+import HeroTrailArt from './HeroTrailArt.vue'
 import PerfumeCard from './PerfumeCard.vue'
 import { STORE_PROFILE } from './profile'
 import { cachedShowcase, loadShowcase, prefetchShowcase } from './publicStore'
@@ -87,8 +87,8 @@ watch(slug, () => {
             </RouterLink>
           </div>
         </div>
+        <HeroTrailArt class="home-hero__art" />
       </div>
-      <HeroCollectionArt class="home-hero__art" />
     </section>
 
     <section class="home-benefits" aria-label="Cómo probar y comprar">
@@ -226,7 +226,7 @@ watch(slug, () => {
   --color-on-accent: #1a1210;
   --color-border: #8a7a6c;
   --color-focus: var(--color-focus-on-dark);
-  --hero-light-position: 50% 78%;
+  --hero-light-position: 75% 58%;
   position: relative;
   width: 100vw;
   margin-inline: calc(50% - 50vw);
@@ -236,28 +236,25 @@ watch(slug, () => {
 }
 
 .home-hero__inner {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 4fr);
+  align-items: center;
+  gap: clamp(1.5rem, 4vw, 3.5rem);
   max-width: var(--page-width);
   margin-inline: auto;
-  padding: clamp(3rem, 6vw, 4.5rem) var(--page-gutter) 0;
+  padding: clamp(2.5rem, 5vw, 4rem) var(--page-gutter);
 }
 
 .home-hero__copy {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  justify-items: center;
+  justify-items: start;
   gap: 1.5rem;
-  text-align: center;
-}
-
-.home-hero .home-eyebrow::after {
-  content: '';
-  width: 2.25rem;
-  border-top: 1px solid currentColor;
 }
 
 .home-hero__title {
-  max-width: 18ch;
-  font-size: clamp(2.75rem, 6vw, 4.75rem);
+  max-width: 17ch;
+  font-size: clamp(2.75rem, 6.4vw, 5.25rem);
   font-weight: 400;
   line-height: 1.02;
 }
@@ -267,12 +264,10 @@ watch(slug, () => {
   font-style: italic;
 }
 
-/* The shelf spans the whole width; on narrow screens it keeps its height and crops the sides. */
 .home-hero__art {
-  display: block;
-  width: 100%;
-  height: clamp(9rem, 19vw, 16rem);
-  margin-block-start: clamp(1rem, 3vw, 2rem);
+  justify-self: center;
+  width: min(100%, 24rem);
+  height: auto;
 }
 
 .home-hero__description {
@@ -284,7 +279,6 @@ watch(slug, () => {
 .home-hero__actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
   gap: 0.75rem;
 }
 
@@ -535,6 +529,18 @@ watch(slug, () => {
 
 /* Phone: the collection and the moments become rows that slide sideways, so the page is shorter. */
 @media (max-width: 47.5rem) {
+  .home-hero {
+    --hero-light-position: 50% 85%;
+  }
+
+  .home-hero__inner {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .home-hero__art {
+    width: min(100%, 14rem);
+  }
+
   .home-carousel {
     display: grid;
     grid-auto-columns: minmax(15rem, 72%);
@@ -571,8 +577,7 @@ watch(slug, () => {
     max-width: none;
   }
 
-  .home-hero .home-eyebrow::before,
-  .home-hero .home-eyebrow::after {
+  .home-hero .home-eyebrow::before {
     display: none;
   }
 }
