@@ -141,7 +141,11 @@ function isCurrent(link: { name: string; under?: readonly string[] }): boolean {
 }
 
 @media (max-width: 66rem) {
-  .sidebar-layout { grid-template-columns: minmax(0, 1fr); }
+  /* auto 1fr: with the 70vh minimum, two auto rows would share the spare height and leave the menu bar half empty. */
+  .sidebar-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
   .sidebar-layout__main { padding-inline: var(--page-gutter); }
 
   .sidebar-layout__side {

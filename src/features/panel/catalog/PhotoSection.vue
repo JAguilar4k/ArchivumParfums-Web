@@ -119,16 +119,6 @@ async function submit(): Promise<void> {
 </template>
 
 <style scoped>
-input::file-selector-button {
-  min-height: var(--target-size);
-  padding-inline: 0.5rem;
-  border: 1px solid var(--color-border);
-  border-radius: var(--field-radius);
-  background: var(--color-surface-alt);
-  color: var(--color-text);
-  font: inherit;
-}
-
 .panel-photo {
   width: 10rem;
   height: auto;
