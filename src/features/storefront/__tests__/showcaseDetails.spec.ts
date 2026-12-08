@@ -46,7 +46,6 @@ describe('showcase filters', () => {
     })
 
     const { wrapper } = await open(showcasePath)
-    await wrapper.get('.showcase__filter-button').trigger('click')
     const legends = wrapper.findAll('.showcase-filter__group legend').map((legend) => legend.text())
 
     expect(legends).not.toContain('Familia olfativa')

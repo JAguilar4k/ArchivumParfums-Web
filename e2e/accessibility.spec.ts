@@ -25,8 +25,11 @@ async function capture(page: Page, info: TestInfo, name: string, fullPage = fals
 }
 
 async function openFilter(page: Page) {
-  await page.getByRole('button', { name: /^Filtrar/ }).click()
-  const dialog = page.getByRole('dialog', { name: 'Filtrar', exact: true })
+  const sidebar = page.getByRole('complementary', { name: 'Filtros', exact: true })
+  if (await sidebar.isVisible()) return sidebar
+
+  await page.getByRole('button', { name: /^Filtros \(/ }).click()
+  const dialog = page.getByRole('dialog', { name: 'Filtros', exact: true })
   await expect(dialog).toBeVisible()
   return dialog
 }
@@ -80,15 +83,18 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await audit(page, 'Vitrina y fichas de filtros')
       const filters = await openFilter(page)
       await capture(page, info, `vitrina-filtrar-${colorScheme}-${width}`)
-      await audit(page, 'Vitrina con Filtrar abierto')
-      const notes = filters.getByRole('group', { name: 'Nota', exact: true })
-      const disclosure = notes.getByRole('button', { name: /Todas las notas/ })
-      await expect(disclosure).toBeEnabled()
-      await disclosure.press('Enter')
-      await expect(disclosure).toHaveAttribute('aria-expanded', 'true')
-      await page.keyboard.press('Tab')
-      await expect(notes.getByRole('radio', { name: 'Todas las notas' })).toBeFocused()
-      await audit(page, 'Vitrina con el índice de notas abierto')
+      await audit(page, 'Vitrina con panel de filtros')
+      for (const [name, text, suggestion] of [['Nota', 'ou', 'Oud'], ['Ocasión', 'ce', 'Cena']] as const) {
+        const combo = filters.getByRole('combobox', { name, exact: true })
+        await combo.fill(text)
+        const option = filters.getByRole('option', { name: suggestion, exact: true })
+        await expect(option).toBeVisible()
+        await combo.press('ArrowDown')
+        await expect(combo).toBeFocused()
+        await expect(option).toHaveAttribute('aria-selected', 'true')
+        await audit(page, `Vitrina con sugerencias de ${name.toLowerCase()}`)
+        await combo.press('Escape')
+      }
 
       await page.goto(perfumePath())
       await expect(page.getByRole('heading', { level: 1, name: featuredPerfume.nombre })).toBeVisible()
@@ -199,9 +205,10 @@ test('does not overflow horizontally at 320 px in pages or drawers', async ({ pa
     if (path === '/') await expect(page.getByRole('main').getByRole('link', { name: /Sal Marina/ })).toBeVisible()
     if (path === showcasePath) {
       const filters = await openFilter(page)
-      const notes = filters.getByRole('group', { name: 'Nota', exact: true })
-      await notes.getByRole('button', { name: /Todas las notas/ }).click()
-      const option = await notes.getByRole('radio', { name: 'Oud', exact: true }).boundingBox()
+      await filters.getByRole('combobox', { name: 'Nota', exact: true }).fill('ou')
+      const note = filters.getByRole('option', { name: 'Oud', exact: true })
+      await expect(note).toBeVisible()
+      const option = await note.boundingBox()
       expect(option?.width).toBeGreaterThanOrEqual(44)
       expect(option?.height).toBeGreaterThanOrEqual(44)
     }

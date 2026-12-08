@@ -55,6 +55,7 @@ export function page(data: unknown[], currentPage = 1, lastPage = 1) {
       per_page: 12,
       to: data.length,
       total: data.length,
+      precio_tope: 250_000,
     },
   }
 }

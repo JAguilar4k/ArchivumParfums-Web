@@ -90,10 +90,12 @@ function matches(actual: string, wanted: string | null): boolean {
 }
 
 function filteredPerfumes(catalog: Perfume[], query: URLSearchParams): Perfume[] {
-  return catalog.filter((perfume) => {
+  const minimum = Number(query.get('precio_minimo') ?? 0)
+  const maximum = Number(query.get('precio_maximo') ?? Infinity)
+  const hasPrice = query.has('precio_minimo') || query.has('precio_maximo')
+  const filtered = catalog.filter((perfume) => {
     const notes = Object.values(perfume.notas).flat().join(' ')
     const { momento, clima, ocasion } = perfume.etiquetas
-    const price = Number(query.get('precio_maximo'))
 
     return matches(`${perfume.marca} ${perfume.nombre} ${notes}`, query.get('texto'))
       && matches(perfume.familia ?? '', query.get('familia'))
@@ -101,9 +103,16 @@ function filteredPerfumes(catalog: Perfume[], query: URLSearchParams): Perfume[]
       && matches(ocasion.join(' '), query.get('ocasion'))
       && (!query.has('momento') || momento.includes(query.get('momento')))
       && (!query.has('clima') || clima.includes(query.get('clima')))
-      && (!price || perfume.presentaciones.some((bottle) => bottle.precio_venta <= price))
+      && (!hasPrice || perfume.presentaciones.some((bottle) => bottle.precio_venta >= minimum && bottle.precio_venta <= maximum))
       && (!['1', 'true'].includes(query.get('con_decants') ?? '') || perfume.decants.length > 0)
   })
+
+  const order = query.get('orden')
+  if (order === 'precio_asc' || order === 'precio_desc') {
+    const lowest = (perfume: Perfume) => Math.min(...perfume.presentaciones.map((bottle) => bottle.precio_venta))
+    filtered.sort((a, b) => order === 'precio_asc' ? lowest(a) - lowest(b) : lowest(b) - lowest(a))
+  }
+  return filtered
 }
 
 export async function mockApi(page: Page, options: Options = {}) {
@@ -332,10 +341,10 @@ export async function mockApi(page: Page, options: Options = {}) {
       return json(route, { data: profile })
     }
 
-    if (parts[2] === 'notas' && parts.length === 3 && method === 'GET') {
+    if ((parts[2] === 'notas' || parts[2] === 'ocasiones') && parts.length === 3 && method === 'GET') {
       const catalog = parts[1] === storeSlug ? storePerfumes : []
-      const notes = [...new Set(catalog.flatMap((perfume) => Object.values(perfume.notas).flat()))]
-      return json(route, { data: notes.sort((a, b) => a.localeCompare(b, 'es')) })
+      const values = catalog.flatMap((perfume) => parts[2] === 'notas' ? Object.values(perfume.notas).flat() : perfume.etiquetas.ocasion)
+      return json(route, { data: [...new Set(values)].sort((a, b) => a.localeCompare(b, 'es')) })
     }
 
     if (parts[2] === 'perfumes' && method === 'GET') {
@@ -355,12 +364,17 @@ export async function mockApi(page: Page, options: Options = {}) {
       if (options.slowSearch && url.searchParams.get('texto') === options.slowSearch.text) {
         await delay(options.slowSearch.delayMs)
       }
-      if (Number(url.searchParams.get('precio_maximo')) < 0) {
-        return problem(route, 422, 'datos-invalidos', 'Revise el precio máximo.', { precio_maximo: ['Escriba un precio positivo.'] })
+      for (const field of ['precio_minimo', 'precio_maximo']) {
+        const price = Number(url.searchParams.get(field))
+        if (!Number.isInteger(price) || price < 0) {
+          return problem(route, 422, 'datos-invalidos', 'Revisa el intervalo de precios.', { [field]: ['Escribe un precio de cero o más.'] })
+        }
       }
 
       const filtered = filteredPerfumes(catalog, url.searchParams)
-      return json(route, paginated(filtered, Number(url.searchParams.get('por_pagina') ?? 12), Number(url.searchParams.get('pagina') ?? 1)))
+      const response = paginated(filtered, Number(url.searchParams.get('por_pagina') ?? 12), Number(url.searchParams.get('pagina') ?? 1))
+      const precio_tope = Math.max(0, ...catalog.flatMap((perfume) => perfume.presentaciones.map((bottle) => bottle.precio_venta)))
+      return json(route, { ...response, meta: { ...response.meta, precio_tope } })
     }
 
     if (parts[2] === 'servicios') {

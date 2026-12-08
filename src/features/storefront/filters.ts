@@ -10,10 +10,14 @@ export type Climate = NonNullable<ShowcaseQuery['clima']>
 
 export const MOMENTS: readonly Moment[] = ['dia', 'tarde', 'noche']
 export const CLIMATES: readonly Climate[] = ['calido', 'templado', 'frio']
+export const ORDER_LABELS = {
+  '': 'Relevancia',
+  precio_asc: 'Precio: menor a mayor',
+  precio_desc: 'Precio: mayor a menor',
+} satisfies Record<NonNullable<ShowcaseQuery['orden']> | '', string>
 export const SHOWCASE_PAGE_SIZES = [12, 24, 48] as const
 export const SHOWCASE_PAGE_SIZE = SHOWCASE_PAGE_SIZES[0]
 
-/** The filter draft matches the query strings and also accepts a numeric price from number controls. */
 export interface FilterForm {
   texto: string
   familia: string
@@ -21,12 +25,17 @@ export interface FilterForm {
   momento: string
   clima: string
   ocasion: string
-  precio_maximo: string | number
+  precio_minimo: string
+  precio_maximo: string
+  orden: string
   /** '1' keeps only the perfumes that offer decants now; empty shows every perfume. */
   con_decants: string
 }
 
 const TEXT_FILTERS = ['texto', 'familia', 'nota', 'ocasion'] as const
+export const PRICE_FILTERS = ['precio_minimo', 'precio_maximo'] as const
+export type PriceFilter = (typeof PRICE_FILTERS)[number]
+export type SuggestionFilter = 'nota' | 'ocasion'
 
 /** The form as the URL says, so a shared search opens with the same filters. */
 export function formFromQuery(query: LocationQuery): FilterForm {
@@ -37,21 +46,22 @@ export function formFromQuery(query: LocationQuery): FilterForm {
     momento: textOf(query.momento),
     clima: textOf(query.clima),
     ocasion: textOf(query.ocasion),
+    precio_minimo: textOf(query.precio_minimo),
     precio_maximo: textOf(query.precio_maximo),
+    orden: textOf(query.orden),
     con_decants: textOf(query.con_decants) === '1' ? '1' : '',
   }
 }
 
 /** The URL query of a search: only the filled filters, and always the first page. */
-export function queryFromForm(form: FilterForm, trimNote = false): LocationQueryRaw {
+export function queryFromForm(form: FilterForm, typedSuggestions?: ReadonlySet<SuggestionFilter>): LocationQueryRaw {
   const query: LocationQueryRaw = {}
 
   for (const [name, value] of Object.entries(form)) {
-    const text = name === 'nota' && !trimNote ? form.nota : String(value).trim()
-
-    if (text) {
-      query[name] = text
-    }
+    if (!value.trim()) continue
+    // Store suggestions can have significant whitespace. Only trim freely typed text.
+    const exact = (name === 'nota' || name === 'ocasion') && !typedSuggestions?.has(name)
+    query[name] = exact ? value : value.trim()
   }
 
   return query
@@ -74,7 +84,7 @@ export function showcaseQuery(query: LocationQuery): ShowcaseQuery {
 
   const momento = textOf(query.momento)
   const clima = textOf(query.clima)
-  const precio = textOf(query.precio_maximo)
+  const orden = textOf(query.orden)
   const pagina = Number(textOf(query.pagina))
   const perPage = textOf(query.por_pagina)
 
@@ -86,9 +96,12 @@ export function showcaseQuery(query: LocationQuery): ShowcaseQuery {
     result.clima = clima as Climate
   }
 
-  if (precio) {
-    result.precio_maximo = precio as unknown as number
+  for (const field of PRICE_FILTERS) {
+    const price = textOf(query[field])
+    if (price) result[field] = price as unknown as number
   }
+
+  if (orden) result.orden = orden as NonNullable<ShowcaseQuery['orden']>
 
   if (textOf(query.con_decants) === '1') {
     result.con_decants = true
