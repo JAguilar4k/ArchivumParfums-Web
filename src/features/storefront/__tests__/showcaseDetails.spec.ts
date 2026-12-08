@@ -20,9 +20,15 @@ describe('names of perfumes', () => {
     expect(perfumeName('Animale', 'animale Sport')).toBe('animale Sport')
     expect(perfumeName('Abercrombie & Fitch', 'Authentic Man')).toBe('Abercrombie & Fitch Authentic Man')
     expect(perfumeName(' ', 'Oud Nocturno')).toBe('Oud Nocturno')
+    expect(perfumeName('Montale', 'montale')).toBe('montale')
   })
 
-  it('names a card without repeating the brand and with a space between the brand and the name', async () => {
+  it('says the brand when the name only starts with the same letters', () => {
+    expect(perfumeName('Dior', 'Diorissimo')).toBe('Dior Diorissimo')
+    expect(perfumeName('Dior', 'Dior Homme')).toBe('Dior Homme')
+  })
+
+  it('gives a card an accessible name without the brand twice and shows the brand apart from the name', async () => {
     const perfume = { ...showcasePerfume('p-1', '4711 Original Eau de Cologne', [[100, 19000]]), marca: '4711' }
     fakeApi({
       [`GET /tiendas/${STORE}`]: () => json(200, { data: profile }),
