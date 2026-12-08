@@ -116,7 +116,9 @@ async function recommend(): Promise<void> {
   recommendation.value = outcome.data?.data ?? null
 
   if (outcome.problem) {
-    await showProblem(outcome.problem)
+    // The API rejects the language or the topic of the text without naming the field (Backend #118).
+    const { type, message } = outcome.problem
+    await showProblem(type === 'texto-recomendacion-invalido' ? localProblem(message) : outcome.problem)
   }
 }
 

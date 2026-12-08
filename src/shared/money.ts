@@ -4,6 +4,8 @@ const colones = new Intl.NumberFormat('es-CR', {
   maximumFractionDigits: 0,
 })
 
+const exchangeRate = new Intl.NumberFormat('es-CR', { style: 'currency', currency: 'CRC', minimumFractionDigits: 2 })
+
 const dollars = new Intl.NumberFormat('es-CR', { style: 'currency', currency: 'USD' })
 
 /**
@@ -12,6 +14,11 @@ const dollars = new Intl.NumberFormat('es-CR', { style: 'currency', currency: 'U
  */
 export function formatColones(amount: number): string {
   return colones.format(amount)
+}
+
+/** Colones for one dollar, with its cents (`₡445,79`). */
+export function formatExchangeRate(colonesPerDollar: number): string {
+  return exchangeRate.format(colonesPerDollar)
 }
 
 /**

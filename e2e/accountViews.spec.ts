@@ -188,7 +188,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
             await expect(page.locator('.agenda .results-summary')).toHaveCount(0)
             await audit(page, 'Agenda filtrada sin citas')
             await date.fill(agendaDay)
-            await expect(page.getByText(appointment.cliente.nombre, { exact: true })).toBeVisible()
+            await expect(page.getByRole('main').getByText(appointment.cliente.nombre).first()).toBeVisible()
           }
         }
       })

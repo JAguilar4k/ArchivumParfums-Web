@@ -12,6 +12,7 @@ const PROFILE = {
   ajustes: {
     margen_botella: 20000, tamanos_decant_ml: [2, 5, 10], anticipacion_minima_horas: 2, horizonte_reserva_dias: 30, plazo_cambio_cita_horas: 12,
     apartado_lista_espera_horas: 24, vencimiento_sin_pago_minutos: 30, recordatorios_horas: [24, 2], pasarela_por_defecto: 'onvo', tipo_cambio_usd: null,
+    tipo_cambio_vigente: { valor: 445.79, fecha: '2026-12-08', fuente: 'hacienda' },
   },
 }
 const PERSON = '0193b0d4-0000-7000-8000-000000000021'
@@ -29,6 +30,7 @@ describe('the settings of the store in the panel', () => {
     const { wrapper } = await open('/panel/tienda', 'dueno')
 
     expect((wrapper.get('#ajuste-tamanos').element as HTMLInputElement).value).toBe('2, 5, 10')
+    expect(wrapper.get('#pista-ajuste-cambio').text()).toContain('Hoy se usa ₡445,79, venta de Hacienda del martes, 8 de diciembre de 2026.')
     await wrapper.get('#tienda-zona').setValue('Marte/Olympus')
     await wrapper.get('#ajuste-tamanos').setValue('2, 2')
     await wrapper.get('form[aria-labelledby="tienda-datos-titulo"]').trigger('submit')

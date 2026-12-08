@@ -4,12 +4,14 @@ import { computed, inject, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { api } from '@/api/client'
 import { callApi, fieldAttributes, focusFirstInvalidField, type ApiProblem } from '@/api/problem'
 import type { components } from '@/api/schema'
+import { formatCalendarDay } from '@/features/appointments/time'
 import { useSessionStore } from '@/features/session/store'
 import { STORE_FRAME } from '@/features/storefront/profile'
 import { clearPublicStoreCache } from '@/features/storefront/publicStore'
 import ErrorState from '@/shared/ErrorState.vue'
 import FieldError from '@/shared/FieldError.vue'
 import LoadingState from '@/shared/LoadingState.vue'
+import { formatExchangeRate } from '@/shared/money'
 import ProblemNotice from '@/shared/ProblemNotice.vue'
 import { useApiData } from '@/shared/useApiData'
 import { foldListErrors, listToText, textToList } from '../fieldLists'
@@ -17,7 +19,7 @@ import LogoSection from './LogoSection.vue'
 
 type Profile = components['schemas']['BusinessProfileResource']
 type Settings = Profile['ajustes']
-type NumberSetting = Exclude<keyof Settings, 'tamanos_decant_ml' | 'recordatorios_horas' | 'pasarela_por_defecto' | 'tipo_cambio_usd'>
+type NumberSetting = Exclude<keyof Settings, 'tamanos_decant_ml' | 'recordatorios_horas' | 'pasarela_por_defecto' | 'tipo_cambio_usd' | 'tipo_cambio_vigente'>
 
 /**
  * "Datos y ajustes" of the panel (#11): the profile of the store and its rules (#33), from `GET` and `PATCH
@@ -59,6 +61,7 @@ const tamanos = ref('')
 const recordatorios = ref('')
 const pasarela = ref<'onvo' | 'paypal'>('onvo')
 const cambio = ref('')
+const rate = ref<Settings['tipo_cambio_vigente']>(null)
 const problem = ref<ApiProblem | null>(null)
 const sending = ref(false)
 const notice = ref('')
@@ -77,10 +80,20 @@ function fill(value: Profile): void {
   tamanos.value = listToText(value.ajustes.tamanos_decant_ml)
   recordatorios.value = listToText(value.ajustes.recordatorios_horas)
   pasarela.value = value.ajustes.pasarela_por_defecto === 'paypal' ? 'paypal' : 'onvo'
+  rate.value = value.ajustes.tipo_cambio_vigente
   cambio.value = value.ajustes.tipo_cambio_usd === null ? '' : String(value.ajustes.tipo_cambio_usd)
 }
 
 watch(() => profile.data.value, (value) => { if (value) fill(value.data) }, { immediate: true })
+
+/** The rate that PayPal charges use now (Backend #96): the one of Hacienda, or the one typed here. */
+const currentRate = computed(() => {
+  if (!rate.value) return 'Hoy no hay tipo de cambio: tus clientes no pueden pagar con PayPal.'
+
+  const amount = formatExchangeRate(rate.value.valor)
+
+  return rate.value.fecha ? `Hoy se usa ${amount}, venta de Hacienda del ${formatCalendarDay(rate.value.fecha)}.` : `Hoy se usa este respaldo: ${amount}.`
+})
 
 const whole = (value: string) => Number(value.replace(/[^\d]/g, ''))
 const wholeList = (value: string) => textToList(value).map(whole)
@@ -204,8 +217,8 @@ async function submit(): Promise<void> {
               <FieldError :problem="problem" field="ajustes.pasarela_por_defecto" />
             </fieldset>
             <div class="form-field">
-              <label for="ajuste-cambio">Tipo de cambio del dólar (opcional)</label>
-              <p id="pista-ajuste-cambio" class="field-hint">Colones por dólar para cobrar con PayPal. Si lo dejas vacío, tus clientes no pueden pagar con PayPal.</p>
+              <label for="ajuste-cambio">Tipo de cambio de respaldo (opcional)</label>
+              <p id="pista-ajuste-cambio" class="field-hint">Colones por dólar para cobrar con PayPal, solo si Hacienda no responde. {{ currentRate }}</p>
               <input id="ajuste-cambio" v-model="cambio" name="ajustes.tipo_cambio_usd" type="text" inputmode="decimal" autocomplete="off" v-bind="fieldAttributes(problem, 'ajustes.tipo_cambio_usd', 'pista-ajuste-cambio')" />
               <FieldError :problem="problem" field="ajustes.tipo_cambio_usd" />
             </div>

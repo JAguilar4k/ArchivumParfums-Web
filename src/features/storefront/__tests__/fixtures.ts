@@ -25,6 +25,7 @@ const profileData = {
   lugar_cita: 'Escazú, San Rafael, 200 m norte del parque central',
   zona_horaria: 'America/Costa_Rica',
   pasarela_por_defecto: 'onvo' as const,
+  tipo_cambio_vigente: 445.79,
 }
 export const profile: components['schemas']['PublicBusiness'] = profileData
 

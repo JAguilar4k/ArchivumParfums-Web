@@ -1636,7 +1636,15 @@ export interface components {
                 vencimiento_sin_pago_minutos: number;
                 recordatorios_horas: number[];
                 pasarela_por_defecto: string;
+                /** @description Respaldo si la API no responde. */
                 tipo_cambio_usd: number | null;
+                /** @description Tipo de cambio de venta aplicado a PayPal. Fecha de publicación en Costa Rica o null si el respaldo es manual. */
+                tipo_cambio_vigente: {
+                    valor: number;
+                    /** Format: date */
+                    fecha: string | null;
+                    fuente: string;
+                } | null;
             };
         };
         /** CancelAppointmentRequest */
@@ -2216,6 +2224,7 @@ export interface components {
             zona_horaria: string;
             /** @enum {string} */
             pasarela_por_defecto: "onvo" | "paypal";
+            tipo_cambio_vigente: number | null;
         };
         /** PublicPackPlan */
         PublicPackPlan: {
@@ -8997,13 +9006,13 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problema"];
                 };
             };
-            /** @description Datos inválidos */
+            /** @description Datos inválidos (`datos-invalidos`) o texto rechazado por idioma, abuso o tema (`texto-recomendacion-invalido`). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["ProblemaDeValidacion"];
+                    "application/problem+json": components["schemas"]["ProblemaDeValidacion"] | components["schemas"]["Problema"];
                 };
             };
             /** @description Error interno */
