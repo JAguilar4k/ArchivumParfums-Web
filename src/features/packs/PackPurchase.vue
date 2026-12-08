@@ -12,6 +12,7 @@ import ProblemNotice from '@/shared/ProblemNotice.vue'
 import { formatColones } from '@/shared/money'
 import { leaveTo } from '@/shared/navigation'
 import { defaultPaymentMethod, paymentMethods } from '@/shared/paymentMethods'
+import PackCatalog from './PackCatalog.vue'
 
 type PackPayment = NonNullable<components['schemas']['PurchasedPackResource']['pago']>
 
@@ -22,6 +23,7 @@ const props = defineProps<{
 }>()
 
 const router = useRouter()
+const previewOpen = ref(false)
 const methodId = ref(defaultPaymentMethod(props.defaultGateway))
 const method = computed(() => paymentMethods[methodId.value])
 const buying = ref(false)
@@ -92,4 +94,16 @@ async function goToGateway(url: string | null): Promise<void> {
     <p v-if="problem?.kind === 'forbidden' || problem?.kind === 'not-found'" role="status">{{ problem.message }}</p>
     <ProblemNotice v-else-if="problem" :problem="problem" />
   </div>
+  <details class="pack-preview" @toggle="previewOpen = ($event.target as HTMLDetailsElement).open">
+    <summary>Perfumes que puedes canjear</summary>
+    <PackCatalog v-if="previewOpen" :tienda="tienda" :size="pack.ml_por_decant" :cap="pack.precio_maximo_por_ml" />
+  </details>
 </template>
+
+<style scoped>
+.pack-preview summary {
+  padding-block: 0.625rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+</style>

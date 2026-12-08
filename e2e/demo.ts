@@ -36,6 +36,7 @@ export const customerPack: Schemas['CustomerPack'] = {
   decants_totales: 5,
   decants_restantes: 3,
   ml_por_decant: 5,
+  precio_maximo_por_ml: packPlan.precio_maximo_por_ml,
   estado: 'activo',
   vence_en: '2027-06-01T12:00:00-06:00',
 }

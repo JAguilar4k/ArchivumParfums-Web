@@ -19,6 +19,7 @@ const router = useRouter()
 const slug = computed(() => String(route.params.tienda))
 const profile = inject(STORE_PROFILE)
 const query = { por_pagina: SHOWCASE_PAGE_SIZE }
+const decantsQuery = { ...query, con_decants: true }
 const collection = useApiData(
   () => loadShowcase(slug.value, query),
   (page) => page.data.length === 0,
@@ -32,6 +33,18 @@ const moments: { value: Moment; name: string; description: string; family: strin
 ]
 
 const wish = ref('')
+const photoSources = [
+  ...moments.map(({ value }) => ({ section: value, filters: { por_pagina: 1, momento: value } })),
+  { section: 'decants', filters: decantsQuery },
+].map(({ section, filters }) => ({
+  section,
+  showcase: useApiData(() => loadShowcase(slug.value, filters), undefined, {
+    cached: () => cachedShowcase(slug.value, filters),
+  }),
+}))
+const photos = computed(() => Object.fromEntries(photoSources.map(({ section, showcase }) => [
+  section, showcase.data.value?.data.find((perfume) => perfume.foto_url)?.foto_url ?? undefined,
+])))
 
 function recommend(): void {
   const text = wish.value.trim()
@@ -47,7 +60,10 @@ function preload(moment?: Moment): void {
 }
 
 watch(slug, () => {
-  if (route.name === 'store-home') void collection.reload()
+  if (route.name !== 'store-home') return
+
+  void collection.reload()
+  for (const { showcase } of photoSources) void showcase.reload()
 }, { immediate: true })
 </script>
 
@@ -133,7 +149,10 @@ watch(slug, () => {
             @pointerenter="preload(moment.value)"
             @focusin="preload(moment.value)"
           >
-            <span class="home-moment__art" aria-hidden="true"><BottleArt :id="moment.value" :family="moment.family" /></span>
+            <span class="home-moment__art" aria-hidden="true">
+              <img v-if="photos[moment.value]" :src="photos[moment.value]" alt="" loading="lazy" decoding="async" />
+              <BottleArt v-else :id="moment.value" :family="moment.family" />
+            </span>
             <strong>{{ moment.name }}</strong>
             <span>{{ moment.description }}</span>
           </RouterLink>
@@ -143,7 +162,8 @@ watch(slug, () => {
 
     <section class="home-split" aria-label="Prueba y elige una fragancia">
       <div class="home-split__appointment">
-        <div class="home-split__art" aria-hidden="true">
+        <img v-if="photos.decants" :src="photos.decants" class="home-split__photo" alt="" loading="lazy" decoding="async" />
+        <div v-else class="home-split__art" aria-hidden="true">
           <svg class="home-split__trail" viewBox="0 0 400 600" preserveAspectRatio="none">
             <path d="M260 600c-60-90 90-150 30-250S170 210 230 110 330 30 300 0" />
             <path d="M330 600c-40-80 60-140 20-230S260 220 300 140 380 50 360 0" />
@@ -161,6 +181,9 @@ watch(slug, () => {
           </p>
           <RouterLink class="button" :to="{ name: 'book-appointment', params: { tienda: slug } }">
             Ver horarios disponibles
+          </RouterLink>
+          <RouterLink class="button button--secondary" :to="{ ...storefront(), query: { con_decants: '1' } }">
+            Ver perfumes con decants
           </RouterLink>
         </div>
       </div>
@@ -366,15 +389,25 @@ watch(slug, () => {
 .home-moment--noche { background: radial-gradient(60% 60% at 50% 35%, #3f1a2c, #160c11 75%); }
 
 .home-moment__art {
+  display: grid;
+  place-items: center;
   justify-self: center;
-  width: 6.5rem;
+  width: 100%;
+  height: 13rem;
   margin-block-end: auto;
   filter: drop-shadow(0 18px 18px rgb(0 0 0 / 55%));
 }
 
 .home-moment__art :deep(.bottle-art) {
-  width: 100%;
+  width: min(100%, 6.5rem);
   height: auto;
+}
+
+.home-moment__art img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
 }
 
 .home-moment strong {
@@ -414,6 +447,14 @@ watch(slug, () => {
   inset: 0 0 0 auto;
   width: 50%;
   pointer-events: none;
+}
+
+.home-split__photo {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 38%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .home-split__trail {
@@ -529,12 +570,22 @@ watch(slug, () => {
     min-height: 17rem;
   }
 
+  .home-moment__art {
+    height: 10rem;
+  }
+
   .home-benefits__grid li {
     padding: 1rem 0.5rem;
   }
 
   .home-split__art {
     display: none;
+  }
+
+  .home-split__photo {
+    position: static;
+    width: 100%;
+    height: 12rem;
   }
 
   .home-split__copy {

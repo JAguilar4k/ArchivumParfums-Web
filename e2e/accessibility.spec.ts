@@ -49,7 +49,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
       // The store opens in Noir; the light colors are the choice of the visitor, kept in this browser.
       await page.addInitScript((theme) => localStorage.setItem('archivum.theme', theme), colorScheme)
-      await mockApi(page)
+      const api = await mockApi(page)
 
       await page.goto('/')
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Inicio')
@@ -167,6 +167,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
 
       const methods = page.getByRole('group', { name: 'Métodos de pago' })
       await expect(methods.getByRole('radio', { name: 'Tarjeta' })).toBeChecked()
+      await page.getByText('Perfumes que puedes canjear', { exact: true }).click()
+      await expect(page.locator('.pack-preview').getByText(featuredPerfume.nombre, { exact: true })).toBeVisible()
       await audit(page, 'Paquetes de decants con métodos de pago')
       await methods.getByRole('radio', { name: 'PayPal' }).check()
       await page.getByRole('button', { name: /^Pagar .+ con PayPal/ }).click()
@@ -193,6 +195,23 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await page.getByRole('dialog', { name: /^Tu carrito/ }).getByRole('link', { name: 'Hacer el pedido' }).click()
       await page.getByLabel('Cómo pagar este decant').selectOption({ label: `${packPlan.nombre} (3 de saldo)` })
       await audit(page, 'Carrito con canje de paquete')
+
+      api.confirmPackPurchase()
+      await page.goto('/cuenta/paquetes-comprados')
+      const purchased = page.getByRole('main').locator('.card').filter({ hasText: '5 de 5' })
+      const choose = purchased.getByRole('button', { name: 'Elegir mis decants' })
+      await choose.press('Enter')
+      const perfume = purchased.getByRole('checkbox', { name: /Sal Marina/ })
+      await expect(perfume).toBeVisible()
+      await perfume.check()
+      await expect(purchased.getByRole('status').filter({ hasText: '1 de 5 seleccionados.' })).toBeVisible()
+      await audit(page, 'Elegir los decants de un paquete')
+      await purchased.getByRole('button', { name: 'Agregar canjes al carrito' }).click()
+      await expect(purchased.getByRole('status').filter({ hasText: 'Agregaste un canje al carrito.' })).toBeVisible()
+      await purchased.getByRole('link', { name: 'Ver el carrito' }).click()
+      await page.reload()
+      const redemption = page.locator('.cart-line').filter({ hasText: 'Sal Marina' })
+      await expect(redemption.getByText('Cubierto con 1 decant de tu paquete')).toBeVisible()
     })
   }
 }

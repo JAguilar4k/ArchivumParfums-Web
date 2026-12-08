@@ -1786,6 +1786,7 @@ export interface components {
             decants_totales: number;
             decants_restantes: number;
             ml_por_decant: number;
+            precio_maximo_por_ml: number | null;
             estado: string;
             vence_en: string;
         };

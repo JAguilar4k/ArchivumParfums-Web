@@ -19,6 +19,7 @@ const props = withDefaults(defineProps<{
   /** The moment of the day that the showcase is filtered by: the badge names it when the perfume has it. */
   moment?: string | null
   compact?: boolean
+  readOnly?: boolean
   checked?: boolean
   disabled?: boolean
 }>(), { heading: 'h3', moment: undefined })
@@ -66,13 +67,13 @@ function add(event: MouseEvent): void {
       :variants="perfume.foto_variantes"
       sizes="auto, (max-width: 40rem) 45vw, 12rem"
     />
-    <label class="perfume-card__choice">
-      <input type="checkbox" :checked="checked" :disabled="disabled" @change="emit('toggle')" />
+    <component :is="readOnly ? 'div' : 'label'" class="perfume-card__choice">
+      <input v-if="!readOnly" type="checkbox" :checked="checked" :disabled="disabled" @change="emit('toggle')" />
       <span>
         <strong>{{ perfume.nombre }}</strong>{{ ' ' }}
         <span class="perfume-card__brand">{{ perfume.marca }}</span>
       </span>
-    </label>
+    </component>
   </li>
   <li v-else class="perfume-card" @pointerenter="preload" @focusin="preload">
     <PerfumeArt
@@ -145,7 +146,7 @@ function add(event: MouseEvent): void {
   z-index: 1;
 }
 
-.perfume-card__choice::after {
+label.perfume-card__choice::after {
   position: absolute;
   inset: 0;
   content: '';

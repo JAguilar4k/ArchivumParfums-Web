@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 
-import { fakeApi, json, problem } from '@/api/__tests__/fakeApi'
+import { fakeApi, json, pendingResponse, problem } from '@/api/__tests__/fakeApi'
 import { ORDER_ID, orderOf } from '@/features/orders/__tests__/fixtures'
 import type { CustomerPack } from '@/features/packs/customerPacks'
 import { cleanUp, open, plain, profile, STORE } from '@/features/storefront/__tests__/fixtures'
@@ -36,6 +36,7 @@ const activePack: CustomerPack = {
   decants_totales: 5,
   decants_restantes: 1,
   ml_por_decant: 5,
+  precio_maximo_por_ml: null,
   estado: 'activo',
   vence_en: '2027-06-01T12:00:00-06:00',
 }
@@ -176,6 +177,38 @@ describe('cart', () => {
     expect(plain(wrapper.get('.cart p[role="status"]:has(strong)').text())).toContain('₡134 500')
     expect(router.currentRoute.value.name).toBe('cart')
     expect(requests.filter(({ method }) => method === 'POST')).toHaveLength(1)
+  })
+
+  it('rechecks stored redemptions before an order and keeps only the ones covered by the current balance', async () => {
+    const decant = { ...inCart[1]!, packId: activePack.id }
+    withCart([decant, decant])
+    const pendingPacks = pendingResponse()
+    const { requests } = fakeApi({
+      [`GET /tiendas/${STORE}`]: () => json(200, { data: profile }),
+      'GET /cuenta/paquetes-comprados': () => pendingPacks.promise,
+      [`POST /tiendas/${STORE}/pedidos`]: () => json(201, { data: orderOf() }),
+      [`GET /cuenta/pedidos/${ORDER_ID}`]: () => json(200, { data: orderOf() }),
+    })
+    const { wrapper } = await open(`/tiendas/${STORE}/carrito`, 'cliente')
+    const submit = wrapper.get('.cart > .form-actions > button')
+
+    expect(submit.attributes('aria-disabled')).toBe('true')
+    await submit.trigger('click')
+    expect(requests.some(({ method }) => method === 'POST')).toBe(false)
+
+    pendingPacks.respond(json(200, { data: [activePack] }))
+    await flushPromises()
+    expect(wrapper.get<HTMLSelectElement>('#paquete-linea-0').element.value).toBe(activePack.id)
+    expect(wrapper.find('#paquete-linea-1').exists()).toBe(false)
+    expect(wrapper.get('.cart > .results-summary').text()).toContain('El saldo de tus paquetes ya no alcanza')
+    await submit.trigger('click')
+    await flushPromises()
+
+    const sent = requests.find(({ method }) => method === 'POST')
+    expect(await sent?.json()).toEqual({ lineas: [
+      { botella_id: 'b-1', ml: 5, paquete_id: activePack.id },
+      { botella_id: 'b-1', ml: 5 },
+    ] })
   })
 
   it('announces a removed line and takes the focus to the title, because its button disappears', async () => {

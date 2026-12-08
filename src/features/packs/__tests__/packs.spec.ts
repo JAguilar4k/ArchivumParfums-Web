@@ -3,10 +3,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { fakeApi, json, problem } from '@/api/__tests__/fakeApi'
 import type { components } from '@/api/schema'
+import { useCartStore } from '@/features/cart/store'
 import { PENDING_PAYMENT_KEY, POLL_INTERVAL_MS, readPendingPayment } from '@/features/orders/pendingPayment'
 import { paymentOf } from '@/features/orders/__tests__/fixtures'
 import { accountOf, tokenResponse } from '@/features/session/__tests__/accounts'
-import { cleanUp, open, plain, profile, STORE } from '@/features/storefront/__tests__/fixtures'
+import { cleanUp, open, page, plain, profile, showcasePerfume, STORE } from '@/features/storefront/__tests__/fixtures'
 import { leaveTo } from '@/shared/navigation'
 
 vi.mock('@/shared/navigation', async (original) => ({
@@ -38,6 +39,7 @@ const pack: components['schemas']['CustomerPack'] = {
   decants_totales: 5,
   decants_restantes: 3,
   ml_por_decant: 5,
+  precio_maximo_por_ml: plan.precio_maximo_por_ml,
   estado: 'activo',
   vence_en: '2027-06-01T12:00:00-06:00',
 }
@@ -56,6 +58,16 @@ const purchasePath = `POST ${storePacks}/${plan.id}/compra`
 const publicRoutes = {
   [`GET /tiendas/${STORE}`]: () => json(200, { data: profile }),
   [`GET ${storePacks}`]: () => json(200, { data: [plan] }),
+}
+const perfumesPath = `/tiendas/${STORE}/perfumes`
+
+function perfumeWithDecant(id: string, name: string, bottlePrice: number, ml = 5) {
+  return {
+    ...showcasePerfume(id, name, [[100, bottlePrice]]),
+    foto_url: `https://archivum.test/${id}.jpg`,
+    notas: { salida: [], corazon: [], fondo: [] },
+    decants: [{ botella_id: `b-${id}`, presentacion_ml: 100, ml, precio: 11100 }],
+  }
 }
 
 describe('decant packs', () => {
@@ -191,5 +203,71 @@ describe('decant packs', () => {
     expect(cards[0]?.text()).toContain('Decants restantes3 de 5')
     expect(cards[1]?.text()).toContain('Decants restantes0 de 5')
     expect(cards[0]?.get('time').attributes('datetime')).toBe(pack.vence_en)
+    expect(wrapper.findAll('main .card button[aria-expanded]')).toHaveLength(1)
+    await cards[0]?.get('button[aria-expanded]').trigger('click')
+    expect(cards[0]?.find('.pack-catalog').exists()).toBe(true)
+  })
+
+  it('previews matching decants and uses the cap from the purchase to select redemptions across pages', async () => {
+    const atCap = perfumeWithDecant('p-1', 'Cedro', 220000)
+    const tooExpensive = perfumeWithDecant('p-2', 'Oud', 220001)
+    const wrongSize = perfumeWithDecant('p-3', 'Sándalo', 100000, 2)
+    const later = perfumeWithDecant('p-4', 'Lavanda', 150000)
+    const { requests } = fakeApi({
+      ...publicRoutes,
+      [`GET ${perfumesPath}`]: (request) => {
+        const query = new URL(request.url).searchParams
+        if (query.get('pagina') === '2') return json(200, page([later], 2, 2))
+        return json(200, page([atCap, tooExpensive, wrongSize], 1, 2))
+      },
+      ...Object.fromEntries([atCap, tooExpensive, wrongSize, later].map((perfume) => [
+        `GET ${perfumesPath}/${perfume.id}`, () => json(200, { data: perfume }),
+      ])),
+      [purchasePath]: () => json(201, { data: purchase }),
+      [`GET ${myPacks}`]: () => json(200, { data: [{ ...pack, decants_restantes: 2 }] }),
+    })
+    const { wrapper, router } = await open(storePacks, 'cliente')
+    const preview = wrapper.get<HTMLDetailsElement>('.pack-preview')
+    preview.element.open = true
+    await preview.trigger('toggle')
+    await flushPromises()
+    expect(preview.findAll('.perfume-card--compact strong').map((name) => name.text())).toEqual([atCap.nombre])
+    expect(preview.get('img').attributes('src')).toBe(atCap.foto_url)
+    expect(preview.find('input').exists()).toBe(false)
+
+    await wrapper.get('main .pay-order > button').trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('payment-processing'))
+    await router.push(myPacks)
+    await flushPromises()
+    const cart = useCartStore()
+    expect(cart.addPackDecants(STORE, pack.id, 2, [{
+      perfumeId: later.id, perfume: later.nombre, bottleId: later.decants[0]!.botella_id, ml: 5, price: 11100,
+    }])).toBe(true)
+
+    await wrapper.get('main .card button[aria-expanded="false"]').trigger('click')
+    await flushPromises()
+    const catalog = wrapper.get('.pack-catalog')
+    expect(catalog.findAll('input')).toHaveLength(1)
+    expect(catalog.text()).toContain('0 de 1 seleccionados')
+    await catalog.get('input').setValue(true)
+    const pageButtons = catalog.get('[aria-label="Páginas de perfumes canjeables"]').findAll('button')
+    await pageButtons[1]?.trigger('click')
+    await flushPromises()
+
+    expect(catalog.get('label').text()).toContain(later.nombre)
+    expect(catalog.get('input').attributes('disabled')).toBeDefined()
+    expect(catalog.text()).toContain('1 de 1 seleccionados')
+    await catalog.get('.form-actions > button:not(.button--secondary)').trigger('click')
+    expect(catalog.text()).toContain('Agregaste un canje al carrito.')
+    expect(catalog.text()).toContain('Ya elegiste todos los decants')
+    expect(catalog.get('a').attributes('href')).toBe(`/tiendas/${STORE}/carrito`)
+    expect(cart.orderLines(STORE)).toEqual([
+      { botella_id: later.decants[0]!.botella_id, ml: 5, paquete_id: pack.id },
+      { botella_id: atCap.decants[0]!.botella_id, ml: 5, paquete_id: pack.id },
+    ])
+    const queries = requests.map(({ url }) => new URL(url).searchParams)
+    expect(queries.filter((query) => query.has('pagina')).map((query) => [
+      query.get('pagina'), query.get('por_pagina'), query.get('con_decants'),
+    ])).toEqual([['1', '6', 'true'], ['1', '6', 'true'], ['2', '6', 'true']])
   })
 })

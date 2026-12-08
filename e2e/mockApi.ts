@@ -486,6 +486,11 @@ export async function mockApi(page: Page, options: Options = {}) {
 
   return {
     requests,
+    confirmPackPurchase() {
+      const pack = packs.find(({ estado }) => estado === 'pendiente_de_pago')
+      if (!pack) throw new Error('The test must buy a pack before confirming its payment.')
+      pack.estado = 'activo'
+    },
     confirmPayment() {
       if (payment) payment = { ...payment, estado: 'confirmado' }
       order = { ...order, estado: 'confirmado', pagado: order.por_cobrar_ahora, por_cobrar_ahora: 0 }
