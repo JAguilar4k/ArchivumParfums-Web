@@ -100,6 +100,8 @@ describe('the agenda of the staff', () => {
     expect(wrapper.get('h1').text()).toBe('Agenda')
     expect(wrapper.get('nav[aria-label="Secciones del panel"] [aria-current="page"]').text()).toBe('Agenda')
     expect(wrapper.get('.results-summary').text()).toBe('miércoles, 9 de diciembre de 2026: 1 cita.')
+    // The day heading already names the day: the count is only announced, not shown twice.
+    expect(wrapper.get('.results-summary').classes()).toContain('visually-hidden')
 
     expect(wrapper.findAll('thead th').map((title) => title.text())).toEqual(['Hora', 'Leo Colaborador'])
     expect(wrapper.get('tbody th').text()).toBe('09:00')

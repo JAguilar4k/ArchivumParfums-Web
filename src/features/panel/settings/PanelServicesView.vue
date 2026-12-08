@@ -106,7 +106,7 @@ const saveHours = (tramos: Range[]) => callApi(() => api.PUT('/panel/horario', {
   <div class="panel-services">
     <div class="panel-head">
       <div>
-        <p class="panel-head__eyebrow">Agenda</p>
+        <p class="panel-head__eyebrow">Tienda</p>
         <h1 ref="heading" tabindex="-1">Servicios y horario</h1>
         <p class="panel-head__lead">Las citas que los clientes reservan y las horas en que la tienda las atiende.</p>
       </div>

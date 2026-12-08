@@ -122,7 +122,7 @@ async function toggled(offer: PackPlan): Promise<void> {
   <div v-else>
     <div class="panel-head">
       <div>
-        <p class="panel-head__eyebrow">Ventas</p>
+        <p class="panel-head__eyebrow">Catálogo</p>
         <h1 ref="heading" tabindex="-1">Paquetes de decants</h1>
         <p class="panel-head__lead">Configura las ofertas de decants prepagados de la tienda.</p>
       </div>

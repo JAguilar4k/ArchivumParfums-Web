@@ -301,7 +301,8 @@ onBeforeUnmount(() => {
     <LoadingState v-if="!zone || agenda.loading" message="Cargando la agenda…" />
     <ErrorState v-else-if="agenda.problem" :problem="agenda.problem" @retry="showRange" />
     <template v-else>
-      <p v-if="week || agenda.appointments.length" class="results-summary" role="status">{{ summary }}</p>
+      <!-- A single day already names itself in its heading: the count stays for screen readers only, so the day is not read twice on screen. -->
+      <p v-if="week || agenda.appointments.length" :class="week ? 'results-summary' : 'results-summary visually-hidden'" role="status">{{ summary }}</p>
       <section v-for="item in days" :key="item.date" class="panel-section" :aria-labelledby="`agenda-${item.date}`">
         <h2 :id="`agenda-${item.date}`" class="agenda__day">{{ item.name }}<template v-if="item.date === today"> (hoy)</template></h2>
         <p v-if="item.appointments.length === 0">Sin citas.</p>
