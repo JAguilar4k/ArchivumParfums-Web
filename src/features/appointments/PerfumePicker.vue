@@ -13,11 +13,14 @@ import type { Named } from './appointment'
 
 type ShowcasePerfume = components['schemas']['ShowcasePerfume']
 const PAGE_SIZE = 6
+// Only perfumes with an open bottle can be tried at the appointment (R12): con_decants keeps those, so the picker never
+// offers one that the booking would reject.
+const BASE_QUERY = { por_pagina: PAGE_SIZE, con_decants: true } as const
 
 const props = defineProps<{ tienda: string; max: number; problem: ApiProblem | null }>()
 const chosen = defineModel<Named[]>('chosen', { required: true })
 const text = ref('')
-const query = ref<ShowcaseQuery>({ por_pagina: PAGE_SIZE })
+const query = ref<ShowcaseQuery>({ ...BASE_QUERY })
 const showcase = useApiData(
   () => loadShowcase(props.tienda, query.value),
   undefined,
@@ -35,7 +38,7 @@ const resultNotice = computed(() => {
   if (total === 0) {
     return query.value.texto
       ? `No hay perfumes que coincidan con «${query.value.texto}».`
-      : 'La tienda no tiene perfumes en la vitrina.'
+      : 'La tienda no tiene ahora perfumes abiertos para probar.'
   }
 
   const count = total === 1 ? 'Un perfume.' : `${total} perfumes.`
@@ -43,7 +46,7 @@ const resultNotice = computed(() => {
 })
 
 function search(): void {
-  query.value = { por_pagina: PAGE_SIZE, texto: text.value.trim() || undefined }
+  query.value = { ...BASE_QUERY, texto: text.value.trim() || undefined }
   void showcase.reload()
 }
 
@@ -73,7 +76,9 @@ onMounted(showcase.reload)
 <template>
   <fieldset class="choice-group perfume-picker" name="perfumes" tabindex="-1" v-bind="groupAttributes(problem, 'perfumes', 'pista-perfumes')">
     <legend>Perfumes que quieres probar</legend>
-    <p id="pista-perfumes" class="field-hint">Puedes elegir hasta {{ max === 1 ? 'un perfume' : `${max} perfumes` }}.</p>
+    <p id="pista-perfumes" class="field-hint">
+      Puedes elegir hasta {{ max === 1 ? 'un perfume' : `${max} perfumes` }}. Solo aparecen los que la tienda tiene abiertos para probar.
+    </p>
     <p class="results-summary" role="status">{{ full ? 'Llegaste al máximo. Quita un perfume para elegir otro.' : '' }}</p>
     <FieldError :problem="problem" field="perfumes" />
 

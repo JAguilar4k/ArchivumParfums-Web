@@ -318,7 +318,9 @@ describe('booking an appointment', () => {
     const pages = requests.map(({ url }) => new URL(url))
       .filter((url) => url.pathname === `/api/v1/tiendas/${STORE}/perfumes` && url.searchParams.get('por_pagina') === '6')
       .map((url) => Object.fromEntries(url.searchParams))
-    expect(pages).toEqual([{ por_pagina: '6' }, { por_pagina: '6', pagina: '2' }, { por_pagina: '6', texto: 'Cuero' }])
+    // Every search asks only for the perfumes with an open bottle, the ones the booking accepts.
+    const openOnly = { por_pagina: '6', con_decants: 'true' }
+    expect(pages).toEqual([openOnly, { ...openOnly, pagina: '2' }, { ...openOnly, texto: 'Cuero' }])
     expect(wrapper.find('.perfume-picker nav').exists()).toBe(false)
     expect(wrapper.get('.perfume-picker__chosen').text()).toContain(PERFUME.nombre)
   })
