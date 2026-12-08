@@ -71,6 +71,18 @@ describe('store frame', () => {
     signedIn.unmount()
   })
 
+  it('offers a collaborator their agenda in the footer instead of an empty account block', async () => {
+    fakeApi({
+      [`GET /tiendas/${STORE}`]: () => json(200, { data: profile }),
+      [`GET /tiendas/${STORE}/perfumes`]: () => json(200, page([])),
+    })
+    const { wrapper } = await open('/ayuda', 'colaborador')
+    const collaborator = wrapper.get('nav[aria-label="Cuenta, pie de página"]').findAll('a').map((link) => link.text())
+
+    expect(collaborator).toEqual(['Mi agenda'])
+    wrapper.unmount()
+  })
+
   it('omits both WhatsApp links when no number is set', async () => {
     vi.stubEnv('VITE_STORE_WHATSAPP', '')
     const { wrapper } = await openFrame()
