@@ -112,33 +112,6 @@ async function submit(): Promise<void> {
       </div>
     </section>
     <slot name="photo" :busy="sending" />
-    <section class="panel-box" aria-labelledby="perfume-notas-titulo">
-      <h2 id="perfume-notas-titulo">Notas olfativas</h2>
-      <!-- The hint names the three layers, so it sits with them in their own group. -->
-      <fieldset class="panel-fieldset">
-        <legend>Notas</legend>
-        <p id="pista-perfume-notas" class="field-hint">
-          Escribe las notas de cada capa separadas por comas. Por ejemplo: Bergamota, Pimienta rosa.
-        </p>
-        <div class="panel-form">
-          <div class="form-field">
-            <label for="perfume-salida">Notas de salida</label>
-            <input id="perfume-salida" v-model="salida" name="notas.salida" type="text" autocomplete="off" v-bind="fieldAttributes(problem, 'notas.salida', 'pista-perfume-notas')" />
-            <FieldError :problem="problem" field="notas.salida" />
-          </div>
-          <div class="form-field">
-            <label for="perfume-corazon">Notas de corazón</label>
-            <input id="perfume-corazon" v-model="corazon" name="notas.corazon" type="text" autocomplete="off" v-bind="fieldAttributes(problem, 'notas.corazon', 'pista-perfume-notas')" />
-            <FieldError :problem="problem" field="notas.corazon" />
-          </div>
-          <div class="form-field panel-form__full">
-            <label for="perfume-fondo">Notas de fondo</label>
-            <input id="perfume-fondo" v-model="fondo" name="notas.fondo" type="text" autocomplete="off" v-bind="fieldAttributes(problem, 'notas.fondo', 'pista-perfume-notas')" />
-            <FieldError :problem="problem" field="notas.fondo" />
-          </div>
-        </div>
-      </fieldset>
-    </section>
     <section class="panel-box" aria-labelledby="perfume-etiquetas-titulo">
       <h2 id="perfume-etiquetas-titulo">Etiquetas para los filtros</h2>
       <div class="panel-form">
@@ -168,6 +141,34 @@ async function submit(): Promise<void> {
         </div>
       </div>
     </section>
+
+    <section class="panel-box" aria-labelledby="perfume-notas-titulo">
+      <h2 id="perfume-notas-titulo">Notas olfativas</h2>
+      <!-- The hint names the three layers, so it sits with them in their own group. -->
+      <fieldset class="panel-fieldset">
+        <legend>Notas</legend>
+        <p id="pista-perfume-notas" class="field-hint">
+          Escribe las notas de cada capa separadas por comas. Por ejemplo: Bergamota, Pimienta rosa.
+        </p>
+        <div class="panel-form">
+          <div class="form-field">
+            <label for="perfume-salida">Notas de salida</label>
+            <input id="perfume-salida" v-model="salida" name="notas.salida" type="text" autocomplete="off" v-bind="fieldAttributes(problem, 'notas.salida', 'pista-perfume-notas')" />
+            <FieldError :problem="problem" field="notas.salida" />
+          </div>
+          <div class="form-field">
+            <label for="perfume-corazon">Notas de corazón</label>
+            <input id="perfume-corazon" v-model="corazon" name="notas.corazon" type="text" autocomplete="off" v-bind="fieldAttributes(problem, 'notas.corazon', 'pista-perfume-notas')" />
+            <FieldError :problem="problem" field="notas.corazon" />
+          </div>
+          <div class="form-field panel-form__full">
+            <label for="perfume-fondo">Notas de fondo</label>
+            <input id="perfume-fondo" v-model="fondo" name="notas.fondo" type="text" autocomplete="off" v-bind="fieldAttributes(problem, 'notas.fondo', 'pista-perfume-notas')" />
+            <FieldError :problem="problem" field="notas.fondo" />
+          </div>
+        </div>
+      </fieldset>
+    </section>
     <div class="form-actions panel-form-footer">
       <button type="submit" :aria-disabled="sending ? 'true' : undefined">{{ sending ? 'Guardando…' : submitLabel }}</button>
     </div>
@@ -180,7 +181,11 @@ async function submit(): Promise<void> {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .perfume-form--new > :is(.problem-notice, .panel-form-footer) {
+  .perfume-form--new > section:first-of-type {
+    grid-row: span 2;
+  }
+
+  .perfume-form--new > :is(.problem-notice, section:last-of-type, .panel-form-footer) {
     grid-column: 1 / -1;
   }
 }

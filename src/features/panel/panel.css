@@ -187,6 +187,11 @@
   vertical-align: middle;
 }
 
+/* A column is never narrower than its longest word. */
+.panel-table :is(td, tbody th) {
+  overflow-wrap: break-word;
+}
+
 .panel-table tbody tr:last-child :is(th, td) {
   border-block-end: 0;
 }

@@ -8,6 +8,8 @@ const tags = ['wcag2a', 'wcag2aa', 'wcag2aaa', 'wcag21a', 'wcag21aa', 'wcag22aa'
 
 async function audit(page: Page, name: string) {
   await test.step(name, async () => {
+    // At the top of the page: the sticky header must not cover part of a link while axe measures it.
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
     const { violations } = await new AxeBuilder({ page }).withTags(tags).analyze()
     const findings = violations.map(({ id, nodes }) => ({ id, nodes: nodes.map(({ target, failureSummary }) => ({ target, failureSummary })) }))
     expect.soft(findings, name).toEqual([])

@@ -131,7 +131,7 @@ function isCurrent(link: { name: string; under?: readonly string[] }): boolean {
 .sidebar-layout__main {
   width: min(100%, 84rem);
   min-width: 0;
-  padding: 1rem var(--page-gutter) 4rem;
+  padding: 1rem 0 4rem var(--page-gutter);
   overflow-wrap: anywhere;
 }
 
@@ -142,6 +142,7 @@ function isCurrent(link: { name: string; under?: readonly string[] }): boolean {
 
 @media (max-width: 66rem) {
   .sidebar-layout { grid-template-columns: minmax(0, 1fr); }
+  .sidebar-layout__main { padding-inline: var(--page-gutter); }
 
   .sidebar-layout__side {
     padding-block: 0.75rem;

@@ -261,9 +261,41 @@ async function submit(): Promise<void> {
 </template>
 
 <style scoped>
+/* The logo goes beside the first card, so the cards of orders and appointments use the whole width. */
 @media (width > 75rem) {
   .panel-store__columns {
-    grid-template-columns: minmax(0, 3fr) minmax(14rem, 1fr);
+    grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr);
+    margin-block-start: 1rem;
+  }
+
+  .panel-store__columns > .panel-form-cards {
+    display: contents;
+  }
+
+  .panel-form-cards > * {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  .panel-form-cards > section:first-of-type {
+    grid-area: 2 / 1;
+    align-self: stretch;
+  }
+
+  .panel-store__columns > :last-child {
+    grid-area: 2 / 2;
+  }
+
+  .panel-form-cards > section:nth-of-type(2) {
+    grid-row: 3;
+  }
+
+  .panel-form-cards > section:nth-of-type(3) {
+    grid-row: 4;
+  }
+
+  .panel-form-cards > .panel-form-footer {
+    grid-row: 5;
   }
 }
 </style>
