@@ -16,7 +16,8 @@ test('opens Inicio, redirects old filters, and preserves the catalog URL and pag
   await expect(page.getByRole('main').getByRole('link', { name: /Alba de Azahar/ })).toBeVisible()
   await expect(page.getByRole('main').getByRole('link', { name: /Jardín de Orquídeas/ })).toHaveCount(0)
   await page.reload()
-  await expect(page.getByRole('button', { name: 'Filtrar (2)' })).toBeVisible()
+  await expect(page.getByRole('complementary', { name: 'Filtros' })).toBeVisible()
+  await expect(page.getByRole('list', { name: 'Filtros aplicados' }).getByRole('button', { name: /^Quitar filtro/ })).toHaveCount(2)
   await page.getByRole('button', { name: 'Quitar todos' }).click()
   await expect(page).toHaveURL(showcasePath)
 
@@ -42,6 +43,22 @@ test('opens the perfume from any part of its card, except from the button of the
 
   await card.click({ position: { x: 40, y: 80 } })
   await expect(page).toHaveURL(perfumePath())
+})
+
+test('shows a perfume photo for decants on Inicio and in the filtered showcase', async ({ page, baseURL }) => {
+  const photo = new URL('/favicon.ico', baseURL).href
+  await mockApi(page, { featuredPhoto: { foto_url: photo } })
+  await page.goto('/')
+
+  await expect(page.locator('.home-moment--dia .bottle-art')).toBeVisible()
+  const decants = page.getByRole('region', { name: 'Prueba y elige una fragancia' })
+  const picture = decants.locator('img')
+  await expect(picture).toHaveAttribute('src', photo)
+  await expect(picture).toHaveAttribute('alt', '')
+  await decants.getByRole('link', { name: 'Ver perfumes con decants' }).click()
+  await expect(page).toHaveURL(`${showcasePath}?con_decants=1`)
+  const featured = page.locator('.perfume-card').filter({ hasText: featuredPerfume.nombre })
+  await expect(featured.locator('img')).toHaveAttribute('src', photo)
 })
 
 test('requests a smaller photo for a catalog card than for the perfume detail', async ({ page }) => {
@@ -96,15 +113,19 @@ test('displays the original perfume photo when a transformation redirects', asyn
   await expect.poll(() => photo.evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
 })
 
-test('applies all catalog filters and keeps the previous results while loading', async ({ page }) => {
+test('applies and announces the catalog filters in the mobile dialog', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
   await mockApi(page, { slowSearch: { text: 'Noctis', delayMs: 750 } })
   await page.goto(`${showcasePath}?pagina=2`)
+  await expect(page.getByRole('main').getByRole('link', { name: new RegExp(followingPerfume.nombre) })).toBeVisible()
 
-  const filter = page.getByRole('button', { name: 'Filtrar (0)' })
+  const filter = page.getByRole('button', { name: 'Filtros (0)' })
   await filter.click()
-  const dialog = page.getByRole('dialog', { name: 'Filtrar', exact: true })
+  const dialog = page.getByRole('dialog', { name: 'Filtros', exact: true })
   await expect(dialog).toBeVisible()
-  await expect(dialog.locator(':focus')).toBeAttached()
+  await expect(dialog.getByRole('heading', { name: 'Filtros' })).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(dialog.getByRole('button', { name: 'Cerrar el panel de filtros' })).toBeFocused()
 
   const text = dialog.getByLabel('Marca, nombre o nota')
   await text.fill('Noctis')
@@ -115,30 +136,39 @@ test('applies all catalog filters and keeps the previous results while loading',
   await dialog.getByRole('radio', { name: 'Amaderada' }).check()
   await dialog.getByRole('radio', { name: 'Noche' }).check()
   await dialog.getByRole('radio', { name: 'Frío' }).check()
-  const noteIndex = dialog.getByRole('group', { name: 'Nota', exact: true })
-  const allNotes = noteIndex.getByRole('button', { name: /Todas las notas/ })
-  await expect(allNotes).toHaveAttribute('aria-expanded', 'false')
-  await allNotes.click()
-  const oud = noteIndex.getByRole('radio', { name: 'Oud', exact: true })
-  await oud.check()
-  await expect(oud).toBeChecked()
-  await expect(noteIndex.getByRole('button', { name: /Oud/ })).toHaveAttribute('aria-expanded', 'true')
-  await dialog.getByLabel('Ocasión', { exact: true }).fill('Cena')
+  const note = dialog.getByRole('combobox', { name: 'Nota', exact: true })
+  await note.fill('ou')
+  await expect(dialog.getByRole('option', { name: 'Oud', exact: true })).toBeVisible()
+  await note.press('Escape')
+  await expect(note).toHaveAttribute('aria-expanded', 'false')
+  await expect(dialog).toBeVisible()
+  await note.press('ArrowDown')
+  await note.press('Enter')
+  await expect(note).toHaveValue('Oud')
+
+  const occasion = dialog.getByRole('combobox', { name: 'Ocasión', exact: true })
+  await occasion.fill('ce')
+  await dialog.getByRole('option', { name: 'Cena', exact: true }).click()
+  await expect(occasion).toHaveValue('Cena')
+
+  await dialog.getByLabel('Precio mínimo en colones').fill('170000')
   const price = dialog.getByLabel('Precio máximo en colones')
   await price.fill('190000')
 
   await expect.poll(() => Object.fromEntries(new URL(page.url()).searchParams)).toEqual({
-    texto: 'Noctis', familia: 'Amaderada', momento: 'noche', clima: 'frio', nota: 'Oud', ocasion: 'Cena', precio_maximo: '190000',
+    texto: 'Noctis', familia: 'Amaderada', momento: 'noche', clima: 'frio', nota: 'Oud', ocasion: 'Cena',
+    precio_minimo: '170000', precio_maximo: '190000',
   })
-  await expect(dialog.getByRole('button', { name: /Ver 1 perfume/ })).toBeVisible()
+  await expect(dialog.getByRole('status').filter({ hasText: 'Mostrando 1–1 de 1 perfumes' })).toBeVisible()
 
   await price.fill('-1')
-  await expect(dialog.getByText('Escriba un precio positivo.')).toBeVisible()
+  await expect(dialog.getByText('Escribe un precio de cero o más.')).toBeVisible()
   await expect(price).toHaveAttribute('aria-invalid', 'true')
   await price.fill('190000')
+  await expect.poll(() => new URL(page.url()).searchParams.get('precio_maximo')).toBe('190000')
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Filtrar (7)' })).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Filtros (8)' })).toBeFocused()
   await expect(page.getByRole('main').getByRole('link', { name: new RegExp(featuredPerfume.nombre) })).toBeVisible()
 
   await page.goto(`${showcasePath}?texto=sin-coincidencias`)
@@ -147,6 +177,35 @@ test('applies all catalog filters and keeps the previous results while loading',
   await expect(page.getByRole('heading', { level: 1, name: 'No encontrado' })).toBeVisible()
   await page.goto(`${storePath}/perfumes/inexistente`)
   await expect(page.getByRole('heading', { level: 1, name: 'No encontrado' })).toBeVisible()
+})
+
+test('uses the desktop panel to set a price handle and change the order', async ({ page }) => {
+  const { requests } = await mockApi(page)
+  await page.goto(showcasePath)
+  const panel = page.getByRole('complementary', { name: 'Filtros' })
+  const maximum = panel.getByRole('slider', { name: /^Máximo/ })
+  const order = panel.getByLabel('Ordenar por')
+  const results = page.locator('.perfume-card__link')
+  await expect(maximum).toHaveValue('270000')
+  await expect(order).toHaveValue('')
+  expect(requests.filter((request) => new URL(request.url()).pathname.endsWith('/perfumes')).every((request) => {
+    const query = new URL(request.url()).searchParams
+    return !query.has('precio_minimo') && !query.has('precio_maximo') && !query.has('orden')
+  })).toBe(true)
+
+  await maximum.press('ArrowLeft')
+  await expect.poll(() => new URL(page.url()).searchParams.get('precio_maximo')).toBe('269999')
+  await maximum.press('End')
+  await expect(page).toHaveURL(showcasePath)
+
+  await order.selectOption('precio_asc')
+  await expect(page).toHaveURL(`${showcasePath}?orden=precio_asc`)
+  await expect(results.first()).toHaveAccessibleName(/Alba de Azahar/)
+  await order.selectOption('precio_desc')
+  await expect(results.first()).toHaveAccessibleName(/Tabaco Dulce/)
+  await order.selectOption('')
+  await expect(page).toHaveURL(showcasePath)
+  await expect(results.first()).toHaveAccessibleName(/Sal Marina/)
 })
 
 test('keeps the header, theme, help anchors, and route focus working on mobile', async ({ page }) => {

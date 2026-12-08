@@ -14,7 +14,7 @@ const oud = showcasePerfume('p-1', 'Oud Nocturno', [[50, 85000], [100, 125000]])
 const showcasePath = `/tiendas/${STORE}/vitrina`
 const openFilters = '.showcase__filter-button'
 const notesPath = `/tiendas/${STORE}/notas`
-const noteDisclosure = '.note-filter__disclosure'
+const occasionsPath = `/tiendas/${STORE}/ocasiones`
 
 describe('showcase', () => {
   it('opens the store of VITE_DEFAULT_BUSINESS_SLUG at the root', async () => {
@@ -77,21 +77,27 @@ describe('showcase', () => {
     expect(image.attributes('sizes')).toBeUndefined()
   })
 
-  it('describes each filter with an example', async () => {
+  it('shows the desktop sidebar and describes the text and price fields', async () => {
     fakeApi({
       [`GET /tiendas/${STORE}`]: () => json(200, { data: profile }),
       [`GET /tiendas/${STORE}/perfumes`]: () => json(200, page([oud])),
     })
 
     const { wrapper } = await open(showcasePath)
-    await wrapper.get(openFilters).trigger('click')
+    expect(wrapper.find(openFilters).exists()).toBe(false)
+    expect(wrapper.get('aside[aria-labelledby="showcase-filter-title"] h2').text()).toBe('Filtros')
 
     expect(wrapper.get('label[for="texto"]').text()).toBe('Marca, nombre o nota')
     expect(wrapper.get('#texto').attributes('aria-describedby')).toBe('pista-texto')
-    expect(wrapper.get('#pista-precio_maximo').text()).toContain('Solo números')
+    expect(wrapper.get('#showcase-price-hint').text()).toContain('Escribe un importe')
   })
 
   it('moves focus inside the filter drawer and back to its trigger on Escape', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(max-width: 57rem)',
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }))
     fakeApi({
       [`GET /tiendas/${STORE}`]: () => json(200, { data: profile }),
       [`GET /tiendas/${STORE}/perfumes`]: () => json(200, page([oud])),
@@ -119,94 +125,96 @@ describe('showcase', () => {
       [`GET ${notesPath}`]: () => json(200, { data: ['oud'] }),
     })
 
-    const { wrapper, router } = await open(`/tiendas/${STORE}?nota=vainilla&momento=noche&precio_maximo=90000`)
-    await wrapper.get(openFilters).trigger('click')
-    await flushPromises()
+    const { wrapper, router } = await open(`/tiendas/${STORE}?nota=vainilla&momento=noche&precio_minimo=50000&precio_maximo=90000&orden=precio_desc`)
 
     expect(router.currentRoute.value.path).toBe(showcasePath)
     const sent = new URL(requests.find((request) => request.url.includes('nota=vainilla'))?.url ?? '')
-    expect(Object.fromEntries(sent.searchParams)).toEqual({ por_pagina: '12', nota: 'vainilla', momento: 'noche', precio_maximo: '90000' })
-    expect(wrapper.get(noteDisclosure).text()).toContain('Vainilla')
-    expect(wrapper.get(noteDisclosure).text()).toContain('1 nota')
-    await wrapper.get(noteDisclosure).trigger('click')
-    expect(wrapper.get<HTMLInputElement>('input[name="nota"][value="vainilla"]').element.checked).toBe(true)
+    expect(Object.fromEntries(sent.searchParams)).toEqual({
+      por_pagina: '12', nota: 'vainilla', momento: 'noche', precio_minimo: '50000', precio_maximo: '90000', orden: 'precio_desc',
+    })
+    expect(wrapper.get<HTMLInputElement>('#nota').element.value).toBe('vainilla')
     expect(wrapper.get<HTMLInputElement>('input[name="momento"][value="noche"]').element.checked).toBe(true)
-    expect((wrapper.get('#precio_maximo').element as HTMLInputElement).value).toBe('90000')
+    expect(wrapper.get<HTMLInputElement>('#precio_maximo').element.value).toBe('90000')
+    expect(wrapper.get<HTMLSelectElement>('#orden').element.value).toBe('precio_desc')
   })
 
-  it('loads notes on opening, groups the accented initials, and reuses the list on reopening', async () => {
+  it('preloads notes and occasions for the store and suggests only matching entries', async () => {
     const notes = pendingResponse()
     const { requests } = fakeApi({
       [`GET /tiendas/${STORE}`]: () => json(200, { data: profile }),
       [`GET /tiendas/${STORE}/perfumes`]: () => json(200, page([oud])),
       [`GET ${notesPath}`]: () => notes.promise,
+      [`GET ${occasionsPath}`]: () => json(200, { data: ['Cena', 'Boda'] }),
     })
     const { wrapper } = await open(showcasePath)
-    const noteRequests = () => requests.filter((request) => new URL(request.url).pathname.endsWith(notesPath))
-    expect(noteRequests()).toHaveLength(0)
+    for (const path of [notesPath, occasionsPath]) {
+      const reads = requests.filter((request) => new URL(request.url).pathname.endsWith(path))
+      expect(reads).toHaveLength(1)
+      expect(reads[0]?.credentials).toBe('omit')
+    }
 
-    await wrapper.get(openFilters).trigger('click')
-    expect(wrapper.get('.note-filter [role="status"]').text()).toBe('Cargando notas…')
-    expect(noteRequests()).toHaveLength(1)
-    expect(noteRequests()[0]?.credentials).toBe('omit')
-
-    notes.respond(json(200, { data: ['vetiver', 'Ámbar', 'almizcle', 'azahar', 'Bergamota'] }))
+    const input = wrapper.get('#nota')
+    await input.setValue('Ambar')
+    expect(input.attributes('aria-expanded')).toBe('false')
+    notes.respond(json(200, { data: ['vetiver', 'Ámbar', 'almizcle', 'Ámbar gris'] }))
     await flushPromises()
-    expect(wrapper.get(noteDisclosure).text()).toContain('5 notas')
-    expect(wrapper.get(noteDisclosure).attributes('aria-expanded')).toBe('false')
-    await wrapper.get(noteDisclosure).trigger('click')
-    expect(wrapper.findAll('.note-filter__letter').map((letter) => letter.text())).toEqual(['A', 'B', 'V'])
-    expect(wrapper.findAll('.note-filter__row')[0]?.findAll('label').map((label) => label.text()))
-      .toEqual(['Almizcle', 'Ámbar', 'Azahar'])
+    expect(input.attributes('aria-expanded')).toBe('true')
+    expect(wrapper.findAll('#nota-suggestions [role="option"]').map((option) => option.text())).toEqual(['Ámbar', 'Ámbar gris'])
 
-    await wrapper.get('#showcase-filter-drawer').trigger('cancel')
-    await wrapper.get(openFilters).trigger('click')
-    expect(wrapper.get(noteDisclosure).text()).toContain('5 notas')
-    expect(noteRequests()).toHaveLength(1)
+    const occasion = wrapper.get('#ocasion')
+    await occasion.setValue('bo')
+    const option = wrapper.get('#ocasion-suggestions [role="option"]')
+    expect(option.text()).toBe('Boda')
+    await option.trigger('click')
+    expect(wrapper.get<HTMLInputElement>('#ocasion').element.value).toBe('Boda')
   })
 
-  it('applies the exact note immediately and clears it with the all-notes option', async () => {
+  it('navigates suggestions with the arrow keys, selects with Enter and dismisses with Escape', async () => {
     const { requests } = fakeApi({
       [`GET /tiendas/${STORE}`]: () => json(200, { data: profile }),
       [`GET /tiendas/${STORE}/perfumes`]: () => json(200, page([oud])),
-      [`GET ${notesPath}`]: () => json(200, { data: ['  ámbar gris '] }),
+      [`GET ${notesPath}`]: () => json(200, { data: ['  ámbar gris ', 'ámbar blanco'] }),
     })
     const { wrapper, router } = await open(`${showcasePath}?pagina=3`)
-    await wrapper.get(openFilters).trigger('click')
-    await flushPromises()
-    await wrapper.get(noteDisclosure).trigger('click')
-
-    const note = wrapper.get('input[name="nota"][value="  ámbar gris "]')
-    await note.setValue()
+    const note = wrapper.get<HTMLInputElement>('#nota')
+    note.element.focus()
+    await note.setValue('ambar')
+    await note.trigger('keydown', { key: 'ArrowDown' })
+    expect(note.attributes('aria-activedescendant')).toBe('nota-suggestions-0')
+    await note.trigger('keydown', { key: 'ArrowDown' })
+    expect(note.attributes('aria-activedescendant')).toBe('nota-suggestions-1')
+    await note.trigger('keydown', { key: 'Escape' })
+    expect(note.attributes('aria-activedescendant')).toBeUndefined()
+    expect(note.attributes('aria-expanded')).toBe('false')
+    expect(note.element.value).toBe('ambar')
+    await note.trigger('keydown', { key: 'ArrowUp' })
+    await note.trigger('keydown', { key: 'ArrowUp' })
+    await note.trigger('keydown', { key: 'Enter' })
     await flushPromises()
     expect(router.currentRoute.value.query).toEqual({ nota: '  ámbar gris ' })
     expect(new URL(requests[requests.length - 1]?.url ?? '').searchParams.get('nota')).toBe('  ámbar gris ')
-    expect(wrapper.get(noteDisclosure).text()).toContain('Ámbar gris')
-    expect(note.element.parentElement?.textContent).toContain('◆')
-
-    await wrapper.get('input[name="nota"][value=""]').setValue()
-    await flushPromises()
-    expect(router.currentRoute.value.query).toEqual({})
+    expect(note.attributes('aria-expanded')).toBe('false')
+    expect(document.activeElement).toBe(note.element)
   })
 
-  it.each([404, 500])('keeps the editable text filter when the notes request returns %i', async (status) => {
+  it.each([404, 500])('debounces free text when the suggestions request returns %i', async (status) => {
     fakeApi({
       [`GET /tiendas/${STORE}`]: () => json(200, { data: profile }),
       [`GET /tiendas/${STORE}/perfumes`]: () => json(200, page([oud])),
       [`GET ${notesPath}`]: () => json(status, {}),
+      [`GET ${occasionsPath}`]: () => json(status, {}),
     })
     const { wrapper, router } = await open(`${showcasePath}?nota=oud`)
-    await wrapper.get(openFilters).trigger('click')
-    await flushPromises()
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
 
-    expect(wrapper.find(noteDisclosure).exists()).toBe(false)
     const input = wrapper.get<HTMLInputElement>('#nota')
     expect(input.element.value).toBe('oud')
     await input.setValue('  vainilla ')
-    await vi.advanceTimersByTimeAsync(300)
+    await wrapper.get('#ocasion').setValue(' reunión ')
+    await vi.advanceTimersByTimeAsync(400)
     await flushPromises()
-    expect(router.currentRoute.value.query).toEqual({ nota: 'vainilla' })
+    expect(router.currentRoute.value.query).toEqual({ nota: 'vainilla', ocasion: 'reunión' })
+    expect(input.element.value).toBe('  vainilla ')
   })
 
   it('debounces writing and applies radio changes immediately, sharing combined filters in the URL', async () => {
@@ -215,19 +223,20 @@ describe('showcase', () => {
       [`GET /tiendas/${STORE}/perfumes`]: () => json(200, page([oud])),
     })
     const { wrapper, router } = await open(`${showcasePath}?pagina=3`)
-    await wrapper.get(openFilters).trigger('click')
+    const replace = vi.spyOn(router, 'replace')
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
 
     await wrapper.get('#texto').setValue('ou')
     await vi.advanceTimersByTimeAsync(225)
     await wrapper.get('#texto').setValue('oud')
-    await vi.advanceTimersByTimeAsync(299)
+    await vi.advanceTimersByTimeAsync(399)
     expect(router.currentRoute.value.query).toEqual({ pagina: '3' })
     expect(requests.some((request) => request.url.includes('texto='))).toBe(false)
 
     await vi.advanceTimersByTimeAsync(1)
     await flushPromises()
     expect(router.currentRoute.value.query).toEqual({ texto: 'oud' })
+    expect(replace).toHaveBeenCalledTimes(1)
 
     await wrapper.get('input[name="clima"][value="frio"]').setValue()
     await flushPromises()
@@ -239,21 +248,73 @@ describe('showcase', () => {
     expect(latest.searchParams.has('pagina')).toBe(false)
   })
 
-  it('searches by the maximum price written in its number field', async () => {
+  it('searches between prices written in the number fields', async () => {
     const { requests } = fakeApi({
       [`GET /tiendas/${STORE}`]: () => json(200, { data: profile }),
       [`GET /tiendas/${STORE}/perfumes`]: () => json(200, page([oud])),
     })
     const { wrapper, router } = await open(showcasePath)
-    await wrapper.get(openFilters).trigger('click')
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
 
+    await wrapper.get('#precio_minimo').setValue('50000')
     await wrapper.get('#precio_maximo').setValue('150000')
-    await vi.advanceTimersByTimeAsync(300)
+    await vi.advanceTimersByTimeAsync(400)
     await flushPromises()
 
-    expect(router.currentRoute.value.query).toEqual({ precio_maximo: '150000' })
+    expect(router.currentRoute.value.query).toEqual({ precio_minimo: '50000', precio_maximo: '150000' })
+    expect(requests[requests.length - 1]?.url).toContain('precio_minimo=50000')
     expect(requests[requests.length - 1]?.url).toContain('precio_maximo=150000')
+  })
+
+  it('previews the two price handles and commits only when released', async () => {
+    const { requests } = fakeApi({
+      [`GET /tiendas/${STORE}`]: () => json(200, { data: profile }),
+      [`GET /tiendas/${STORE}/perfumes`]: () => json(200, page([oud])),
+    })
+    const { wrapper, router } = await open(showcasePath)
+    const min = wrapper.get<HTMLInputElement>('#showcase-price-min-slider')
+    const max = wrapper.get<HTMLInputElement>('#showcase-price-max-slider')
+    expect(min.element.value).toBe('0')
+    expect(max.element.value).toBe('250000')
+    expect(requests.some(({ url }) => /precio_(minimo|maximo)/.test(url))).toBe(false)
+
+    min.element.value = '50000'
+    await min.trigger('input')
+    expect(plain(min.attributes('aria-valuetext') ?? '')).toBe('₡50 000')
+    expect(router.currentRoute.value.query).toEqual({})
+    await min.trigger('change')
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({ precio_minimo: '50000' })
+
+    max.element.value = '10000'
+    await max.trigger('input')
+    expect(max.element.value).toBe('50000')
+    await max.trigger('change')
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({ precio_minimo: '50000', precio_maximo: '50000' })
+
+    await max.setValue('250000')
+    await flushPromises()
+    await min.setValue('0')
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({})
+  })
+
+  it('applies the two price orders and omits the parameter for relevance', async () => {
+    const { requests } = fakeApi({
+      [`GET /tiendas/${STORE}`]: () => json(200, { data: profile }),
+      [`GET /tiendas/${STORE}/perfumes`]: () => json(200, page([oud])),
+    })
+    const { wrapper, router } = await open(`${showcasePath}?pagina=2&por_pagina=24`)
+    const order = wrapper.get<HTMLSelectElement>('#orden')
+    expect(order.element.selectedOptions[0]?.text).toBe('Relevancia')
+
+    for (const value of ['precio_asc', 'precio_desc', '']) {
+      await order.setValue(value)
+      await flushPromises()
+      expect(router.currentRoute.value.query).toEqual(value ? { orden: value, por_pagina: '24' } : { por_pagina: '24' })
+      expect(new URL(requests[requests.length - 1]!.url).searchParams.get('orden')).toBe(value || null)
+    }
   })
 
   it('links the next page keeping the filters', async () => {
@@ -341,7 +402,7 @@ describe('showcase', () => {
     expect(wrapper.get('#precio_maximo').attributes('aria-invalid')).toBe('true')
   })
 
-  it('shows the note validation error and focuses the disclosure even while the notes are loading', async () => {
+  it('shows the note validation error and focuses the text input while suggestions are loading', async () => {
     const notes = pendingResponse()
     fakeApi({
       [`GET /tiendas/${STORE}`]: () => json(200, { data: profile }),
@@ -353,10 +414,10 @@ describe('showcase', () => {
     })
 
     const { wrapper } = await open(`${showcasePath}?nota=inválida`)
-    const disclosure = wrapper.get(noteDisclosure)
-    expect(disclosure.attributes('aria-describedby')).toContain('error-nota')
+    const note = wrapper.get('#nota')
+    expect(note.attributes('aria-describedby')).toContain('error-nota')
     expect(wrapper.get('#error-nota').text()).toBe('Revisa la nota.')
-    expect(document.activeElement).toBe(disclosure.element)
+    expect(document.activeElement).toBe(note.element)
 
     notes.respond(json(404, {}))
     await flushPromises()

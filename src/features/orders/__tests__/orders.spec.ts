@@ -167,6 +167,7 @@ describe('an order', () => {
     const { wrapper } = await open(ORDER_PATH, 'cliente')
 
     expect(wrapper.get<HTMLInputElement>('.pay-order input:checked').element.value).toBe('paypal')
+    expect(plain(wrapper.get('.pay-order > .field-hint').text())).toContain('Son aproximadamente USD 161,51, a ₡445,79 por dólar.')
     await wrapper.get('.pay-order > button').trigger('click')
     await flushPromises()
 

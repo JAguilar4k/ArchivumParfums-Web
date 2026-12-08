@@ -11,7 +11,7 @@ export const panelRoutes: RouteRecordRaw[] = [
   {
     path: '/panel',
     component: () => import('./PanelLayout.vue'),
-    meta: { roles: ['dueno'] },
+    meta: { roles: ['dueno'], screenHelp: true },
     children: [
       { path: '', name: 'panel', redirect: { name: 'panel-orders' } },
       agendaRoute,

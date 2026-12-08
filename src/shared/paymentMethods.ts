@@ -25,7 +25,7 @@ export const paymentMethods = {
   },
   paypal: {
     label: 'PayPal',
-    description: 'Con tu cuenta de PayPal. Se cobra en dólares, al tipo de cambio de la tienda.',
+    description: 'Con tu cuenta de PayPal. Se cobra en dólares, al tipo de cambio del día.',
     buttonLabel: 'PayPal',
     hint: 'Se abre la página segura de PayPal. El cobro es en dólares.',
     body: { medio: 'tarjeta', pasarela: 'paypal' },

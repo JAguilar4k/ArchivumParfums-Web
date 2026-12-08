@@ -15,6 +15,7 @@ const storeProfileData = {
   lugar_cita: 'San Carlos, Costa Rica',
   zona_horaria: 'America/Costa_Rica',
   pasarela_por_defecto: 'onvo' as const,
+  tipo_cambio_vigente: 445.79,
 }
 export const storeProfile: Schemas['PublicBusiness'] = storeProfileData
 
@@ -35,6 +36,7 @@ export const customerPack: Schemas['CustomerPack'] = {
   decants_totales: 5,
   decants_restantes: 3,
   ml_por_decant: 5,
+  precio_maximo_por_ml: packPlan.precio_maximo_por_ml,
   estado: 'activo',
   vence_en: '2027-06-01T12:00:00-06:00',
 }
@@ -275,6 +277,7 @@ export const panelProfile: Schemas['BusinessProfileResource'] = {
   ajustes: {
     margen_botella: 20_000, tamanos_decant_ml: [2, 5, 10], anticipacion_minima_horas: 2, horizonte_reserva_dias: 30, plazo_cambio_cita_horas: 12,
     apartado_lista_espera_horas: 24, vencimiento_sin_pago_minutos: 30, recordatorios_horas: [24, 2], pasarela_por_defecto: 'onvo', tipo_cambio_usd: null,
+    tipo_cambio_vigente: { valor: 445.79, fecha: '2026-12-08', fuente: 'hacienda' },
   },
 }
 export const panelServices: Schemas['PanelService'][] = [

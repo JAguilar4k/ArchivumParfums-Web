@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { onMounted, ref } from 'vue'
 
 import { formatDay, formatHour } from '@/features/appointments/time'
 import EmptyState from '@/shared/EmptyState.vue'
@@ -8,8 +8,10 @@ import LoadingState from '@/shared/LoadingState.vue'
 import MlAmount from '@/shared/MlAmount.vue'
 import { useApiData } from '@/shared/useApiData'
 import { loadCustomerPacks } from './customerPacks'
+import PackCatalog from './PackCatalog.vue'
 
 const packs = useApiData(loadCustomerPacks, (result) => result.data.length === 0)
+const openPackId = ref('')
 const labels = new Map([
   ['pendiente_de_pago', 'Pendiente de pago'],
   ['activo', 'Activo'],
@@ -39,6 +41,25 @@ onMounted(packs.reload)
             <dd><time :datetime="pack.vence_en">{{ formatDay(pack.vence_en) }}, {{ formatHour(pack.vence_en) }}</time></dd>
           </div>
         </dl>
+        <template v-if="pack.estado === 'activo' && pack.decants_restantes > 0">
+          <div class="form-actions">
+            <button
+              type="button"
+              :aria-expanded="openPackId === pack.id"
+              :aria-controls="`canjes-${pack.id}`"
+              @click="openPackId = openPackId === pack.id ? '' : pack.id"
+            >{{ openPackId === pack.id ? 'Cerrar selección de decants' : 'Elegir mis decants' }}</button>
+          </div>
+          <div :id="`canjes-${pack.id}`" :hidden="openPackId !== pack.id">
+            <PackCatalog
+              v-if="openPackId === pack.id"
+              :tienda="pack.tienda.slug"
+              :size="pack.ml_por_decant"
+              :cap="pack.precio_maximo_por_ml"
+              :pack="pack"
+            />
+          </div>
+        </template>
       </li>
     </ul>
   </div>

@@ -4,14 +4,16 @@ import { formFromQuery, queryFromForm, showcaseQuery } from '../filters'
 
 describe('filters', () => {
   it('fill the form from the URL, so a shared search opens with its filters', () => {
-    expect(formFromQuery({ texto: 'oud', momento: 'noche', precio_maximo: '90000', otra: 'x' })).toEqual({
+    expect(formFromQuery({ texto: 'oud', momento: 'noche', precio_minimo: '0', precio_maximo: '90000', orden: 'precio_desc', otra: 'x' })).toEqual({
       texto: 'oud',
       familia: '',
       nota: '',
       momento: 'noche',
       clima: '',
       ocasion: '',
+      precio_minimo: '0',
       precio_maximo: '90000',
+      orden: 'precio_desc',
       con_decants: '',
     })
     expect(formFromQuery({ con_decants: '1' }).con_decants).toBe('1')
@@ -24,15 +26,16 @@ describe('filters', () => {
     expect(queryFromForm(form)).toEqual({ texto: 'oud', clima: 'frio', precio_maximo: '90000' })
   })
 
-  it('put in the URL the maximum price that v-model gives as a number', () => {
-    const form = { ...formFromQuery({}), precio_maximo: 150000 }
-
-    expect(queryFromForm(form)).toEqual({ precio_maximo: '150000' })
+  it('omit default prices and order, and keep an explicitly entered zero', () => {
+    expect(queryFromForm(formFromQuery({}))).toEqual({})
+    expect(showcaseQuery({})).toEqual({ por_pagina: 12 })
+    expect(queryFromForm(formFromQuery({ precio_maximo: '0' }))).toEqual({ precio_maximo: '0' })
+    expect(showcaseQuery({ precio_maximo: '0' })).toEqual({ por_pagina: 12, precio_maximo: '0' })
   })
 
   it('send to the API the filters of the URL and the page after the first one', () => {
     expect(
-      showcaseQuery({ texto: 'oud', familia: 'Amaderada', nota: 'vainilla', ocasion: 'cena', momento: 'noche', clima: 'frio', precio_maximo: '90000', pagina: '2' }),
+      showcaseQuery({ texto: 'oud', familia: 'Amaderada', nota: 'vainilla', ocasion: 'cena', momento: 'noche', clima: 'frio', precio_minimo: '20000', precio_maximo: '90000', orden: 'precio_asc', pagina: '2' }),
     ).toEqual({
       por_pagina: 12,
       texto: 'oud',
@@ -41,7 +44,9 @@ describe('filters', () => {
       ocasion: 'cena',
       momento: 'noche',
       clima: 'frio',
+      precio_minimo: '20000',
       precio_maximo: '90000',
+      orden: 'precio_asc',
       pagina: 2,
     })
     expect(showcaseQuery({ pagina: '1' })).toEqual({ por_pagina: 12 })

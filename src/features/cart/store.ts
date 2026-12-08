@@ -34,9 +34,11 @@ export interface DecantLine extends CartMedia {
   bottleId: string
   ml: number
   price: number
+  packId?: string
 }
 
 export type CartLine = BottleLine | DecantLine
+type DecantInput = Omit<DecantLine, 'kind' | 'packId'>
 
 /**
  * The cart of each store (#130). It keeps only what the customer chose, in localStorage under the slug of the store,
@@ -79,8 +81,27 @@ export const useCartStore = defineStore('cart', () => {
   }
 
   /** Adds one decant. */
-  function addDecant(tienda: string, line: Omit<DecantLine, 'kind'>): void {
+  function addDecant(tienda: string, line: DecantInput): void {
     load(tienda).push({ kind: 'decant', ...line })
+    save(tienda)
+  }
+
+  function packDecantCount(tienda: string, packId: string): number {
+    return linesOf(tienda).filter((line) => line.kind === 'decant' && line.packId === packId).length
+  }
+
+  function addPackDecants(tienda: string, packId: string, balance: number, decants: DecantInput[]): boolean {
+    const lines = load(tienda)
+    if (!decants.length || packDecantCount(tienda, packId) + decants.length > balance) return false
+
+    lines.push(...decants.map((decant): DecantLine => ({ kind: 'decant', ...decant, packId })))
+    save(tienda)
+    return true
+  }
+
+  function setDecantPack(tienda: string, line: DecantLine, packId?: string): void {
+    if (packId) line.packId = packId
+    else delete line.packId
     save(tienda)
   }
 
@@ -130,14 +151,13 @@ export const useCartStore = defineStore('cart', () => {
   }
 
   /** The body of the order: identities and quantities only, never a price. */
-  function orderLines(tienda: string, packs?: ReadonlyMap<CartLine, string>): OrderLineInput[] {
+  function orderLines(tienda: string): OrderLineInput[] {
     return linesOf(tienda).map((line) => {
       if (line.kind === 'bottle') {
         return { presentacion_id: line.presentationId, cantidad: line.quantity }
       }
 
-      const packId = packs?.get(line)
-      return { botella_id: line.bottleId, ml: line.ml, ...(packId ? { paquete_id: packId } : {}) }
+      return { botella_id: line.bottleId, ml: line.ml, ...(line.packId ? { paquete_id: line.packId } : {}) }
     })
   }
 
@@ -160,7 +180,10 @@ export const useCartStore = defineStore('cart', () => {
     }
   }
 
-  return { carts, linesOf, load, addBottle, addDecant, setQuantity, remove, clear, clearAll, count, orderLines }
+  return {
+    carts, linesOf, load, addBottle, addDecant, packDecantCount, addPackDecants, setDecantPack,
+    setQuantity, remove, clear, clearAll, count, orderLines,
+  }
 })
 
 /** Keeps only the lines that this version of the client wrote, so an old or edited value cannot break the cart. */
@@ -183,4 +206,5 @@ function isCartLine(value: unknown): value is CartLine {
   }
 
   return line.kind === 'decant' && common && typeof line.bottleId === 'string'
+    && (line.packId === undefined || typeof line.packId === 'string')
 }

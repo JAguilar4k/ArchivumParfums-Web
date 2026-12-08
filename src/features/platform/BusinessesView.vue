@@ -98,7 +98,7 @@ async function submit(): Promise<void> {
     <p class="status-message" role="status">{{ notice }}</p>
     <ProblemNotice v-if="problem" :problem="problem" />
 
-    <div class="panel-columns">
+    <div class="panel-columns platform-businesses__columns">
       <section aria-labelledby="businesses-heading">
         <h2 id="businesses-heading" class="visually-hidden">Tiendas registradas</h2>
         <LoadingState v-if="businesses.loading.value" message="Cargando las tiendas…" />
@@ -236,6 +236,15 @@ async function submit(): Promise<void> {
 </template>
 
 <style scoped>
+/* One column: beside the form the table had a third of the width and broke the store names and addresses mid-word. */
+.platform-businesses__columns {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.platform-businesses__form {
+  max-width: 48rem;
+}
+
 .platform-businesses__table table {
   min-width: 0;
   table-layout: fixed;
@@ -244,6 +253,12 @@ async function submit(): Promise<void> {
 .platform-businesses__table :is(th, td) {
   padding-inline: clamp(0.4rem, 1.5vw, 1.25rem);
   white-space: normal;
+}
+
+/* On a phone the addresses and America/Costa_Rica are longer than their column: they break inside the cell instead of
+   running over the next one. */
+.platform-businesses__table :is(tbody th, td, td a) {
+  overflow-wrap: anywhere;
 }
 
 /* As tall as a button (2.5.5), also when the address takes two lines. */

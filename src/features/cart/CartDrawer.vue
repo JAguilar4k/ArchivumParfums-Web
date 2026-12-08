@@ -30,7 +30,8 @@ watch(cartDrawerRequest, (request) => {
 watch(() => route.path, closeCartDrawer)
 
 function lineTotal(line: CartLine): number {
-  return line.price * (line.kind === 'bottle' ? line.quantity : 1)
+  if (line.kind === 'bottle') return line.price * line.quantity
+  return line.packId ? 0 : line.price
 }
 
 function lineDescription(line: CartLine): string {
@@ -83,7 +84,8 @@ function remove(index: number, line: CartLine): void {
             ><StoreIcon name="plus" :size="16" /></button>
           </div>
           <span v-else class="cart-drawer__variant">1 unidad</span>
-          <strong>{{ formatColones(lineTotal(line)) }}</strong>
+          <strong v-if="line.kind === 'decant' && line.packId">Cubierto con tu paquete</strong>
+          <strong v-else>{{ formatColones(lineTotal(line)) }}</strong>
         </div>
         <button
           type="button"

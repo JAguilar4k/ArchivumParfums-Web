@@ -159,9 +159,12 @@ describe('a new hour for an appointment', () => {
       'Tu cita es el sábado, 23 de noviembre de 2030, de 9:00 a. m. a 9:45 a. m., con Luis Mora.',
     )
     // The person is already chosen, so the options do not repeat it.
-    expect(plain(wrapper.findAll('.slot-list .choice')[1]?.text() ?? '')).toBe('11:00 a. m. a 11:45 a. m.')
+    expect(plain(wrapper.findAll('.slot-list__option')[1]?.text() ?? '')).toBe('11:00 a. m. a 11:45 a. m.')
 
-    await wrapper.get(`input[value="${slotAt('11:00').inicia_en}"]`).setValue()
+    await wrapper.get(`button[value="${slotAt('11:00').inicia_en}"]`).trigger('click')
+    expect(wrapper.find('.slot-list__option').exists()).toBe(false)
+    expect(button(wrapper, 'Cambiar').attributes('aria-expanded')).toBe('false')
+    expect(document.activeElement).toBe(button(wrapper, 'Cambiar').element)
     await wrapper.get('.reschedule form').trigger('submit')
     await flushPromises()
 
@@ -184,13 +187,13 @@ describe('a new hour for an appointment', () => {
     })
     const { wrapper } = await open(RESCHEDULE, 'cliente')
 
-    await wrapper.get(`input[value="${slotAt('10:00').inicia_en}"]`).setValue()
+    await wrapper.get(`button[value="${slotAt('10:00').inicia_en}"]`).trigger('click')
     await wrapper.get('.reschedule form').trigger('submit')
     await flushPromises()
 
     expect(requests.filter((request) => request.url.includes('/disponibilidad'))).toHaveLength(2)
     expect(wrapper.get('[role="alert"]').text()).toBe('Ese horario ya no está disponible.')
-    expect(wrapper.findAll('input[name="inicia_en"]')).toHaveLength(1)
+    expect(wrapper.findAll('button[name="inicia_en"]')).toHaveLength(1)
   })
 
   it('asks for an hour before sending the change', async () => {
@@ -204,7 +207,7 @@ describe('a new hour for an appointment', () => {
     await flushPromises()
 
     expect(wrapper.get('#error-inicia_en').text()).toBe('Elige una hora de la lista.')
-    expect(document.activeElement).toBe(wrapper.get('input[name="inicia_en"]').element)
+    expect(document.activeElement).toBe(wrapper.get('button[name="inicia_en"]').element)
     expect(requests.some((request) => request.method === 'PATCH')).toBe(false)
   })
 })

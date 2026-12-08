@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, inject, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
-import { fieldAttributes, fieldMessages, focusFirstInvalidField, groupAttributes } from '@/api/problem'
+import { fieldAttributes, fieldMessages } from '@/api/problem'
 import ErrorState from '@/shared/ErrorState.vue'
 import FieldError from '@/shared/FieldError.vue'
 import LoadingState from '@/shared/LoadingState.vue'
@@ -10,34 +10,47 @@ import { formatColones } from '@/shared/money'
 import SideDrawer from '@/shared/SideDrawer.vue'
 import { useApiData } from '@/shared/useApiData'
 import {
-  CLIMATES,
   formFromQuery,
-  MOMENTS,
   queryFromForm,
   SHOWCASE_PAGE_SIZES,
   showcaseQuery,
   type FilterForm,
+  type SuggestionFilter,
 } from './filters'
 import { tagLabel } from './labels'
-import NoteFilter from './NoteFilter.vue'
 import PerfumeCard from './PerfumeCard.vue'
-import { STORE_FAMILIES } from './profile'
-import { cachedShowcase, loadShowcase, prefetchShowcase } from './publicStore'
+import { cachedNotes, cachedOccasions, cachedShowcase, loadNotes, loadOccasions, loadShowcase, prefetchShowcase } from './publicStore'
+import ShowcaseFilters from './ShowcaseFilters.vue'
 
 const route = useRoute()
 const router = useRouter()
 const slug = computed(() => String(route.params.tienda))
-const families = inject(STORE_FAMILIES)
+const compactQuery = window.matchMedia?.('(max-width: 57rem)')
+const compact = ref(compactQuery?.matches ?? false)
 const filterOpen = ref(false)
 const filterButton = useTemplateRef<HTMLButtonElement>('filterButton')
-const filterForm = useTemplateRef<HTMLFormElement>('filterForm')
+const filterForm = useTemplateRef<InstanceType<typeof ShowcaseFilters>>('filterForm')
 const title = useTemplateRef<HTMLElement>('title')
 const listTitle = useTemplateRef<HTMLElement>('listTitle')
 const focusListAfterLoad = ref(false)
 const filterAnnouncement = ref('')
 const form = ref(formFromQuery(route.query))
+const typedSuggestions = new Set<SuggestionFilter>()
 let debounce: ReturnType<typeof setTimeout> | undefined
-let editingNoteText = false
+
+const panelProps = computed(() => compact.value ? {
+  id: 'showcase-filter-drawer',
+  class: 'showcase-filter-drawer',
+  open: filterOpen.value,
+  trigger: filterButton.value,
+  headingId: 'showcase-filter-title',
+  title: 'Filtros',
+  side: 'left',
+  closeLabel: 'Cerrar el panel de filtros',
+} : {
+  class: 'showcase__sidebar',
+  'aria-labelledby': 'showcase-filter-title',
+})
 
 const query = computed(() => showcaseQuery(route.query))
 const showcase = useApiData(
@@ -45,6 +58,9 @@ const showcase = useApiData(
   (page) => page.data.length === 0,
   { cached: () => cachedShowcase(slug.value, query.value), keepPrevious: true },
 )
+const notes = useApiData(() => loadNotes(slug.value), undefined, { cached: () => cachedNotes(slug.value) })
+const occasions = useApiData(() => loadOccasions(slug.value), undefined, { cached: () => cachedOccasions(slug.value) })
+const priceCeiling = ref<number | null>(null)
 
 const meta = computed(() => showcase.data.value?.meta)
 const problem = computed(() => showcase.problem.value)
@@ -68,54 +84,65 @@ const pageNumbers = computed(() => {
   return numbers
 })
 
-const filterTitles: Record<keyof FilterForm, string> = {
+const filterTitles: Record<Exclude<keyof FilterForm, 'orden'>, string> = {
   texto: 'Búsqueda',
   familia: 'Familia',
   momento: 'Momento',
   clima: 'Clima',
   nota: 'Nota',
   ocasion: 'Ocasión',
+  precio_minimo: 'Precio mínimo',
   precio_maximo: 'Precio máximo',
   con_decants: 'Decants',
 }
-const filterKeys = Object.keys(filterTitles) as (keyof FilterForm)[]
+const filterKeys = Object.keys(filterTitles) as (keyof typeof filterTitles)[]
+const formKeys = [...filterKeys, 'orden'] as const
 const active = computed(() => {
   const applied = formFromQuery(route.query)
   return filterKeys.flatMap((key) => {
-    const value = String(applied[key]).trim()
+    const value = applied[key].trim()
     if (!value) return []
     const label = key === 'con_decants'
       ? 'Disponibles'
-      : key === 'precio_maximo' && Number.isFinite(Number(value)) ? formatColones(Number(value)) : tagLabel(value)
+      : (key === 'precio_minimo' || key === 'precio_maximo') && Number.isFinite(Number(value))
+        ? formatColones(Number(value))
+        : tagLabel(value)
     return [{ key, title: filterTitles[key], label }]
   })
 })
 
-// A store whose perfumes have no olfactory family gets no family group: "Todas" alone would filter nothing. A family
-// that the address already applies keeps the group, so it can be cleared.
-const choiceGroups = computed(() => ([
-  { name: 'familia', title: 'Familia olfativa', any: 'Todas', options: families?.value ?? [] },
-  { name: 'momento', title: 'Momento del día', any: 'Cualquiera', options: MOMENTS },
-  { name: 'clima', title: 'Clima', any: 'Cualquiera', options: CLIMATES },
-] as const).filter((group) => group.name !== 'familia' || group.options.length > 0 || form.value.familia !== ''))
+watch(slug, () => {
+  if (route.name !== 'storefront') return
+  void notes.reload()
+  void occasions.reload()
+}, { immediate: true })
 
 watch(
-  () => [slug.value, route.query],
-  async (_current, _previous, onCleanup) => {
+  [slug, () => route.query],
+  async ([store], [previousStore], onCleanup) => {
     if (route.name !== 'storefront') return
     let current = true
     onCleanup(() => { current = false })
     clearTimeout(debounce)
-    editingNoteText = false
-    form.value = formFromQuery(route.query)
+    const nextForm = formFromQuery(route.query)
+    const applied = queryFromForm(nextForm)
+    const draft = queryFromForm(form.value, typedSuggestions)
+    if (store !== previousStore || formKeys.some((key) => applied[key] !== draft[key])) {
+      typedSuggestions.clear()
+      form.value = nextForm
+    }
+    if (store !== previousStore) {
+      priceCeiling.value = null
+      showcase.data.value = null
+    }
     await showcase.reload()
     if (!current || route.name !== 'storefront') return
 
     const validation = problem.value
-    if (validation?.kind === 'validation' && filterKeys.some((key) => fieldMessages(validation, key).length)) {
-      filterOpen.value = true
+    if (validation?.kind === 'validation' && formKeys.some((key) => fieldMessages(validation, key).length)) {
+      if (compact.value) filterOpen.value = true
       await nextTick()
-      if (filterForm.value) focusFirstInvalidField(filterForm.value, validation)
+      filterForm.value?.focusInvalid(validation)
     }
     if (focusListAfterLoad.value) {
       focusListAfterLoad.value = false
@@ -127,52 +154,59 @@ watch(
 )
 
 watch(meta, (page) => {
+  if (page) priceCeiling.value = page.precio_tope ?? null
   if (page && page.current_page < page.last_page) preloadPage(page.current_page + 1)
 })
 
-onBeforeUnmount(() => clearTimeout(debounce))
-
-function choiceOptions(group: (typeof choiceGroups.value)[number]): string[] {
-  const current = form.value[group.name]
-  return ['', ...new Set([...group.options, ...(current ? [current] : [])])]
+async function changeLayout(event: MediaQueryListEvent): Promise<void> {
+  const focused = document.activeElement
+  const focusFilters = filterOpen.value || focused === filterButton.value || focused?.closest('.showcase__sidebar')
+  filterOpen.value = false
+  compact.value = event.matches
+  if (focusFilters) {
+    await nextTick()
+    const target = compact.value ? filterButton.value : document.getElementById('showcase-filter-title')
+    target?.focus({ preventScroll: true })
+  }
 }
+onMounted(() => compactQuery?.addEventListener('change', changeLayout))
+onBeforeUnmount(() => {
+  clearTimeout(debounce)
+  compactQuery?.removeEventListener('change', changeLayout)
+})
 
 function applyFilters(): void {
   clearTimeout(debounce)
-  const filters = queryFromForm(form.value, editingNoteText)
+  const filters = queryFromForm(form.value, typedSuggestions)
   const applied = queryFromForm(formFromQuery(route.query))
-  if (filterKeys.every((key) => filters[key] === applied[key])) return
+  if (formKeys.every((key) => filters[key] === applied[key])) return
 
   if (route.query.por_pagina) filters.por_pagina = route.query.por_pagina
-  void router.push({ name: 'storefront', params: { tienda: slug.value }, query: filters })
+  void router.replace({ name: 'storefront', params: { tienda: slug.value }, query: filters })
 }
 
-function editText(name: keyof FilterForm, event: Event): void {
-  if (name === 'nota') editingNoteText = true
-  form.value[name] = (event.target as HTMLInputElement).value
+function editText(name: keyof FilterForm, value: string): void {
+  if (name === 'nota' || name === 'ocasion') typedSuggestions.add(name)
+  form.value[name] = value
   clearTimeout(debounce)
-  debounce = setTimeout(applyFilters, 300)
+  debounce = setTimeout(applyFilters, 400)
 }
 
-function choose(name: 'familia' | 'momento' | 'clima' | 'con_decants' | 'nota', value: string): void {
-  if (name === 'nota') editingNoteText = false
+function choose(name: keyof FilterForm, value: string): void {
+  if (name === 'nota' || name === 'ocasion') typedSuggestions.delete(name)
   form.value[name] = value
   applyFilters()
 }
 
-async function removeFilter(name: keyof FilterForm): Promise<void> {
-  const filters = formFromQuery(route.query)
-  filters[name] = ''
-  editingNoteText = false
-  form.value = filters
-  applyFilters()
+async function removeFilter(name: keyof typeof filterTitles): Promise<void> {
+  choose(name, '')
   await nextTick()
   title.value?.focus()
   filterAnnouncement.value = `Se quitó el filtro ${filterTitles[name]}.`
 }
 
 async function clearFilters(keepFocus: boolean): Promise<void> {
-  editingNoteText = false
+  typedSuggestions.clear()
   form.value = formFromQuery({})
   applyFilters()
   if (!keepFocus) {
@@ -197,11 +231,6 @@ function preloadPage(page: number): void {
   const params = { ...query.value, pagina: page > 1 ? page : undefined }
   void prefetchShowcase(slug.value, params)
 }
-
-function viewResults(): void {
-  applyFilters()
-  filterOpen.value = false
-}
 </script>
 
 <template>
@@ -220,6 +249,7 @@ function viewResults(): void {
 
     <div class="showcase__tools">
       <button
+        v-if="compact"
         ref="filterButton"
         type="button"
         class="button--secondary showcase__filter-button"
@@ -230,9 +260,9 @@ function viewResults(): void {
         <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <path d="M3 6h18M7 12h10m-7 6h4" />
         </svg>
-        Filtrar ({{ active.length }})
+        Filtros ({{ active.length }})
       </button>
-      <p class="results-summary showcase__summary" role="status">{{ summary }}</p>
+      <p class="results-summary showcase__summary" :role="filterOpen ? undefined : 'status'">{{ summary }}</p>
       <div class="showcase__per-page">
         <label for="showcase-page-size">Por página</label>
         <select
@@ -263,172 +293,83 @@ function viewResults(): void {
     </ul>
     <p class="visually-hidden" role="status">{{ filterAnnouncement }}</p>
 
-    <section aria-labelledby="perfumes-titulo">
-      <h2 id="perfumes-titulo" ref="listTitle" class="visually-hidden" tabindex="-1">Perfumes</h2>
-      <div class="showcase__results" :aria-busy="showcase.loading.value">
-        <LoadingState v-if="showcase.loading.value && !showcase.data.value" message="Cargando perfumes…" />
-        <ErrorState v-if="problem && problem.kind !== 'validation'" :problem="problem" @retry="showcase.reload" />
-        <ul v-if="showcase.data.value?.data.length" class="catalog-grid card-list">
-          <PerfumeCard
-            v-for="perfume in showcase.data.value.data"
-            :key="perfume.id"
-            :perfume="perfume"
-            :slug="slug"
-            :moment="query.momento"
-          />
-        </ul>
-      </div>
-
-      <nav v-if="meta && meta.last_page > 1" class="showcase__pagination pagination" aria-label="Páginas de la vitrina">
-        <RouterLink
-          v-if="meta.current_page > 1"
-          class="button button--secondary"
-          :to="pageLink(meta.current_page - 1)"
-          @click="focusListAfterLoad = true"
-          @pointerenter="preloadPage(meta.current_page - 1)"
-          @focusin="preloadPage(meta.current_page - 1)"
-        >Anterior</RouterLink>
-        <span v-else class="showcase__page-end">Anterior</span>
-
-        <template v-for="page in pageNumbers" :key="page">
-          <span v-if="page < 0" aria-hidden="true">…</span>
-          <span v-else-if="page === meta.current_page" class="showcase__page-current" aria-current="page">{{ page }}</span>
-          <RouterLink
-            v-else
-            class="button button--secondary showcase__page-link"
-            :aria-label="`Página ${page}`"
-            :to="pageLink(page)"
-            @click="focusListAfterLoad = true"
-            @pointerenter="preloadPage(page)"
-            @focusin="preloadPage(page)"
-          >{{ page }}</RouterLink>
-        </template>
-
-        <RouterLink
-          v-if="meta.current_page < meta.last_page"
-          class="button button--secondary"
-          :to="pageLink(meta.current_page + 1)"
-          @click="focusListAfterLoad = true"
-          @pointerenter="preloadPage(meta.current_page + 1)"
-          @focusin="preloadPage(meta.current_page + 1)"
-        >Siguiente</RouterLink>
-        <span v-else class="showcase__page-end">Siguiente</span>
-      </nav>
-    </section>
-
-    <SideDrawer
-      id="showcase-filter-drawer"
-      v-model:open="filterOpen"
-      v-bind="filterButton ? { trigger: filterButton } : {}"
-      heading-id="showcase-filter-title"
-      title="Filtrar"
-      side="left"
-      close-label="Cerrar el panel de filtros"
-      class="showcase-filter-drawer"
-    >
-      <p class="showcase-filter__intro">La lista cambia al elegir cada filtro.</p>
-      <form ref="filterForm" class="showcase-filter" aria-labelledby="showcase-filter-title" novalidate @submit.prevent="applyFilters">
-        <div class="form-field">
-          <label for="texto">Marca, nombre o nota</label>
-          <p id="pista-texto" class="field-hint">Por ejemplo: Maison Noctis. Para filtrar una nota, usa el campo «Nota».</p>
-          <input
-            id="texto"
-            name="texto"
-            type="search"
-            :value="form.texto"
-            v-bind="fieldAttributes(problem, 'texto', 'pista-texto')"
-            @input="editText('texto', $event)"
-          />
-          <FieldError :problem="problem" field="texto" />
-        </div>
-
-        <fieldset
-          v-for="group in choiceGroups"
-          :key="group.name"
-          class="choice-group showcase-filter__group"
-          v-bind="groupAttributes(problem, group.name)"
-        >
-          <legend>{{ group.title }}</legend>
-          <div class="showcase-filter__choices">
-            <label v-for="choice in choiceOptions(group)" :key="choice" class="showcase-filter__choice">
-              <input
-                type="radio"
-                :name="group.name"
-                :value="choice"
-                :checked="form[group.name] === choice"
-                @change="choose(group.name, choice)"
-              />
-              <span>{{ choice ? tagLabel(choice) : group.any }}</span>
-            </label>
-          </div>
-          <FieldError :problem="problem" :field="group.name" />
-        </fieldset>
-
-        <fieldset class="choice-group showcase-filter__group" v-bind="groupAttributes(problem, 'con_decants')">
-          <legend>Decants</legend>
-          <div class="showcase-filter__choices">
-            <label v-for="choice in ['', '1']" :key="choice" class="showcase-filter__choice">
-              <input
-                type="radio"
-                name="con_decants"
-                :value="choice"
-                :checked="form.con_decants === choice"
-                @change="choose('con_decants', choice)"
-              />
-              <span>{{ choice ? 'Solo con decants' : 'Todos los perfumes' }}</span>
-            </label>
-          </div>
-          <FieldError :problem="problem" field="con_decants" />
-        </fieldset>
-
-        <div class="showcase-filter__pair">
-          <NoteFilter
-            :key="slug"
-            :slug="slug"
-            :value="form.nota"
+    <div class="showcase__layout">
+      <component :is="compact ? SideDrawer : 'aside'" v-bind="panelProps" @update:open="filterOpen = $event">
+        <div class="showcase__filter-content">
+          <h2 v-if="!compact" id="showcase-filter-title" tabindex="-1">Filtros</h2>
+          <ShowcaseFilters
+            ref="filterForm"
+            :form="form"
             :problem="problem"
-            @choose="choose('nota', $event)"
-            @edit="editText('nota', $event)"
+            :notes="notes.data.value?.data ?? []"
+            :occasions="occasions.data.value?.data ?? []"
+            :notes-unavailable="notes.problem.value !== null"
+            :occasions-unavailable="occasions.problem.value !== null"
+            :price-ceiling="priceCeiling"
+            @edit="editText"
+            @choose="choose"
+            @apply="applyFilters"
+            @clear="clearFilters(true)"
           />
-          <div class="form-field">
-            <label for="ocasion">Ocasión</label>
-            <p id="pista-ocasion" class="field-hint">Por ejemplo: boda.</p>
-            <input
-              id="ocasion"
-              name="ocasion"
-              :value="form.ocasion"
-              v-bind="fieldAttributes(problem, 'ocasion', 'pista-ocasion')"
-              @input="editText('ocasion', $event)"
+        </div>
+        <template v-if="compact" #footer>
+          <p class="results-summary" role="status">{{ summary }}</p>
+        </template>
+      </component>
+
+      <section class="showcase__listing" aria-labelledby="perfumes-titulo">
+        <h2 id="perfumes-titulo" ref="listTitle" class="visually-hidden" tabindex="-1">Perfumes</h2>
+        <div class="showcase__results" :aria-busy="showcase.loading.value">
+          <LoadingState v-if="showcase.loading.value && !showcase.data.value" message="Cargando perfumes…" />
+          <ErrorState v-if="problem && problem.kind !== 'validation'" :problem="problem" @retry="showcase.reload" />
+          <ul v-if="showcase.data.value?.data.length" class="catalog-grid card-list">
+            <PerfumeCard
+              v-for="perfume in showcase.data.value.data"
+              :key="perfume.id"
+              :perfume="perfume"
+              :slug="slug"
+              :moment="query.momento"
             />
-            <FieldError :problem="problem" field="ocasion" />
-          </div>
+          </ul>
         </div>
 
-        <div class="form-field">
-          <label for="precio_maximo">Precio máximo en colones</label>
-          <p id="pista-precio_maximo" class="field-hint">Solo números, sin puntos ni espacios.</p>
-          <input
-            id="precio_maximo"
-            name="precio_maximo"
-            type="number"
-            min="0"
-            step="1"
-            inputmode="numeric"
-            :value="form.precio_maximo"
-            v-bind="fieldAttributes(problem, 'precio_maximo', 'pista-precio_maximo')"
-            @input="editText('precio_maximo', $event)"
-          />
-          <FieldError :problem="problem" field="precio_maximo" />
-        </div>
-      </form>
+        <nav v-if="meta && meta.last_page > 1" class="showcase__pagination pagination" aria-label="Páginas de la vitrina">
+          <RouterLink
+            v-if="meta.current_page > 1"
+            class="button button--secondary"
+            :to="pageLink(meta.current_page - 1)"
+            @click="focusListAfterLoad = true"
+            @pointerenter="preloadPage(meta.current_page - 1)"
+            @focusin="preloadPage(meta.current_page - 1)"
+          >Anterior</RouterLink>
+          <span v-else class="showcase__page-end">Anterior</span>
 
-      <template #footer>
-        <div class="showcase-filter__actions">
-          <button type="button" class="button--secondary" @click="clearFilters(true)">Limpiar</button>
-          <button type="button" @click="viewResults">{{ meta ? `Ver ${meta.total} perfumes` : 'Ver perfumes' }}</button>
-        </div>
-      </template>
-    </SideDrawer>
+          <template v-for="page in pageNumbers" :key="page">
+            <span v-if="page < 0" aria-hidden="true">…</span>
+            <span v-else-if="page === meta.current_page" class="showcase__page-current" aria-current="page">{{ page }}</span>
+            <RouterLink
+              v-else
+              class="button button--secondary showcase__page-link"
+              :aria-label="`Página ${page}`"
+              :to="pageLink(page)"
+              @click="focusListAfterLoad = true"
+              @pointerenter="preloadPage(page)"
+              @focusin="preloadPage(page)"
+            >{{ page }}</RouterLink>
+          </template>
+
+          <RouterLink
+            v-if="meta.current_page < meta.last_page"
+            class="button button--secondary"
+            :to="pageLink(meta.current_page + 1)"
+            @click="focusListAfterLoad = true"
+            @pointerenter="preloadPage(meta.current_page + 1)"
+            @focusin="preloadPage(meta.current_page + 1)"
+          >Siguiente</RouterLink>
+          <span v-else class="showcase__page-end">Siguiente</span>
+        </nav>
+      </section>
+    </div>
   </div>
 </template>
 
@@ -446,15 +387,35 @@ function viewResults(): void {
 
 .showcase__tools {
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr) max-content;
+  grid-template-columns: minmax(0, 1fr) max-content;
   align-items: center;
   gap: .75rem 1rem;
   padding-block: .75rem;
   border-block: 1px solid var(--color-divider);
 }
 
-.showcase__filter-button { border-color: var(--color-text); color: var(--color-text); }
-.showcase__summary { justify-self: center; color: var(--color-text-muted); }
+.showcase__summary { color: var(--color-text-muted); }
+
+.showcase__layout {
+  display: grid;
+  grid-template-columns: minmax(15rem, 18rem) minmax(0, 1fr);
+  align-items: start;
+  gap: 1.25rem;
+}
+
+.showcase__sidebar {
+  position: sticky;
+  inset-block-start: calc(var(--header-block-size, 7rem) + 1rem);
+  max-block-size: calc(100dvh - var(--header-block-size, 7rem) - 2rem);
+  overflow: auto;
+  scroll-padding-block: 1rem;
+  border: 1px solid var(--color-divider);
+  background: var(--color-surface);
+}
+
+.showcase__filter-content { padding: 1rem; }
+.showcase__filter-content h2 { margin-block-end: 1rem; font-size: 1.5rem; }
+.showcase-filter-drawer { --drawer-width: 24rem; }
 
 .showcase__per-page {
   display: grid;
@@ -491,7 +452,7 @@ function viewResults(): void {
 .showcase__results[aria-busy='true'] :deep(.perfume-art svg) { opacity: .55; }
 
 .showcase__results .catalog-grid {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   margin-block: .5rem 2.5rem;
 }
 
@@ -523,63 +484,15 @@ function viewResults(): void {
   font-weight: 700;
 }
 
-.showcase-filter-drawer { --drawer-width: 24rem; }
-.showcase-filter { display: grid; gap: 1rem; padding: 0 1.25rem 1rem; }
-.showcase-filter__intro { padding: 1rem 1.25rem; color: var(--color-text-muted); font-size: .9375rem; }
-.showcase-filter__group { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
-.showcase-filter__group legend { margin-block-end: .5rem; }
-
-.showcase-filter__pair,
-.showcase-filter__choices,
-.showcase-filter__actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: .5rem;
+@media (57rem < width <= 72rem) {
+  .showcase__results .catalog-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-
-.showcase-filter__choice { position: relative; min-width: 0; }
-
-.showcase-filter__choice input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-
-.showcase-filter__choice span {
-  display: grid;
-  place-items: center;
-  min-height: var(--target-size);
-  padding: .25rem .5rem;
-  border: 1px solid var(--color-border);
-  border-radius: 0;
-  background: var(--color-surface);
-  color: var(--color-text);
-  text-align: center;
-  overflow-wrap: anywhere;
-}
-
-.showcase-filter__choice input:checked + span {
-  border-color: var(--color-accent);
-  background: var(--color-accent);
-  color: var(--color-on-accent);
-  font-weight: 700;
-}
-
-.showcase-filter__choice input:focus-visible + span {
-  outline: 3px solid var(--color-focus);
-  outline-offset: 2px;
-}
-
-.showcase-filter__pair .form-field { min-width: 0; }
-.showcase-filter__pair > fieldset { grid-column: 1 / -1; }
-.showcase-filter__actions button { padding-inline: .375rem; font-size: .9375rem; }
 
 @media (max-width: 57rem) {
-  .showcase__results .catalog-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .showcase__layout { grid-template-columns: minmax(0, 1fr); }
+  .showcase__tools { grid-template-columns: max-content minmax(0, 1fr) max-content; }
+  .showcase__filter-button { border-color: var(--color-text); color: var(--color-text); }
+  .showcase__summary { justify-self: center; }
 }
 
 @media (max-width: 40rem) {

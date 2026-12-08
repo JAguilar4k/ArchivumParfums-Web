@@ -180,8 +180,12 @@ describe('Purchase orders in the owner panel', () => {
     const first = `input[value="${customerLine}"]`
     const second = `input[value="${secondCustomerLine}"]`
     await vi.waitFor(() => expect(wrapper.find(first).exists()).toBe(true))
+    const lines = wrapper.get('.purchase-lines')
+    expect(lines.findAll('thead th').map((cell) => cell.text())).toEqual(['Perfume', 'Presentación', 'Cantidad', 'Cliente', 'Pedido'])
+    expect(lines.findAll('tbody td').slice(1, 4).map((cell) => cell.text())).toEqual(['100 ml', '2', 'Ana Cliente'])
     await wrapper.get('select[name="proveedor_id"]').setValue(supplier.id)
     await wrapper.get(first).setValue(true)
+    expect(lines.get('.purchase-lines__count[role="status"]').text()).toBe('1 línea seleccionada')
     await button(wrapper, 'Pedidos siguientes').trigger('click')
     await vi.waitFor(() => expect(wrapper.find(second).exists()).toBe(true))
     expect((wrapper.get(first).element as HTMLInputElement).checked).toBe(true)

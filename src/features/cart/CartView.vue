@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, reactive, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import { api } from '@/api/client'
@@ -13,7 +13,7 @@ import ProblemNotice from '@/shared/ProblemNotice.vue'
 import { formatColones } from '@/shared/money'
 import { useApiData } from '@/shared/useApiData'
 import { soldOutDecants } from './availability'
-import { useCartStore, type CartLine } from './store'
+import { useCartStore, type CartLine, type DecantLine } from './store'
 
 /**
  * The cart of a store (#130). "Crear pedido" sends `POST /tiendas/{tienda}/pedidos` with identities and quantities
@@ -34,7 +34,6 @@ const sending = ref(false)
 const problem = ref<ApiProblem | null>(null)
 const soldOut = ref<Set<number>>(new Set())
 const notice = ref('')
-const selectedPacks = reactive(new Map<CartLine, string>())
 const packs = useApiData(loadCustomerPacks)
 const showPacks = computed(() => session.role === 'cliente' && lines.value.some((line) => line.kind === 'decant'))
 const activePacks = computed(() => showPacks.value
@@ -42,17 +41,11 @@ const activePacks = computed(() => showPacks.value
     && pack.estado === 'activo' && pack.decants_restantes > 0)
   : [],
 )
-const assignedDecants = computed(() => {
-  const counts = new Map<string, number>()
-  for (const line of lines.value) {
-    const id = selectedPacks.get(line)
-    if (id) counts.set(id, (counts.get(id) ?? 0) + 1)
-  }
-  return counts
-})
+const hasRedemptions = computed(() => lines.value.some((line) => line.kind === 'decant' && line.packId))
+const waitingForPacks = computed(() => hasRedemptions.value && (packs.loading.value || !!packs.problem.value))
 const subtotal = computed(() => lines.value.reduce((total, line) => {
   if (line.kind === 'bottle') return total + line.price * line.quantity
-  return selectedPacks.has(line) ? total : total + line.price
+  return line.packId ? total : total + line.price
 }, 0))
 /** What the customer wrote in a quantity that is not a whole number from 1, by the position of its line. */
 const invalidQuantities = ref<Record<number, string>>({})
@@ -61,36 +54,39 @@ const heading = useTemplateRef<HTMLElement>('heading')
 const QUANTITY_MESSAGE = 'Escribe una cantidad de 1 botella o más. Para no pedir esta botella, usa «Quitar».'
 
 watch(tienda, (slug) => void cart.load(slug), { immediate: true })
-watch(showPacks, (show) => {
-  if (show) void packs.reload()
-  else selectedPacks.clear()
+watch([tienda, showPacks], ([, show]) => {
+  if (show) void refreshPacks()
 }, { immediate: true })
 
-function packOptions(line: CartLine) {
+function packOptions(line: DecantLine) {
   return activePacks.value.filter((pack) => pack.ml_por_decant === line.ml
-    && (selectedPacks.get(line) === pack.id || (assignedDecants.value.get(pack.id) ?? 0) < pack.decants_restantes))
+    && (line.packId === pack.id || cart.packDecantCount(tienda.value, pack.id) < pack.decants_restantes))
 }
 
-function changePack(line: CartLine, event: Event): void {
-  const id = (event.target as HTMLSelectElement).value
-  if (id) selectedPacks.set(line, id)
-  else selectedPacks.delete(line)
+function changePack(line: DecantLine, event: Event): void {
+  const select = event.target as HTMLSelectElement
+  if (!select.value || packOptions(line).some((pack) => pack.id === select.value)) {
+    cart.setDecantPack(tienda.value, line, select.value)
+  } else {
+    select.value = line.packId ?? ''
+  }
 }
 
 async function refreshPacks(): Promise<void> {
+  const store = tienda.value
   await packs.reload()
-  if (packs.problem.value) return
+  if (store !== tienda.value || !showPacks.value || packs.loading.value || packs.problem.value) return
 
   const remaining = new Map(activePacks.value.map((pack) => [pack.id, pack.decants_restantes]))
   let removed = false
   for (const line of lines.value) {
-    const id = selectedPacks.get(line)
-    if (!id) continue
+    if (line.kind !== 'decant' || !line.packId) continue
+    const id = line.packId
     const balance = remaining.get(id) ?? 0
     if (balance > 0 && activePacks.value.some((pack) => pack.id === id && pack.ml_por_decant === line.ml)) {
       remaining.set(id, balance - 1)
     } else {
-      selectedPacks.delete(line)
+      cart.setDecantPack(store, line)
       removed = true
     }
   }
@@ -148,7 +144,6 @@ function changeQuantity(index: number, event: Event): void {
 function remove(index: number): void {
   const line = lines.value[index]
 
-  if (line) selectedPacks.delete(line)
   cart.remove(tienda.value, index)
   problem.value = null
   soldOut.value = new Set()
@@ -159,7 +154,7 @@ function remove(index: number): void {
 }
 
 async function placeOrder(): Promise<void> {
-  if (sending.value || (assignedDecants.value.size > 0 && (packs.loading.value || packs.problem.value))) {
+  if (sending.value || waitingForPacks.value) {
     return
   }
 
@@ -177,7 +172,7 @@ async function placeOrder(): Promise<void> {
   soldOut.value = new Set()
   notice.value = ''
   const storeSlug = tienda.value
-  const orderLines = cart.orderLines(storeSlug, selectedPacks)
+  const orderLines = cart.orderLines(storeSlug)
 
   const outcome = await callApi(() =>
     api.POST('/tiendas/{tienda}/pedidos', {
@@ -239,7 +234,7 @@ async function placeOrder(): Promise<void> {
           <p :id="`linea-${index}`" class="cart-line__text">
             {{ line.perfume }} · {{ line.kind === 'bottle' ? 'botella' : 'decant' }} de <MlAmount :amount="line.ml" />
           </p>
-          <p v-if="selectedPacks.has(line)" class="cart-line__price">Cubierto con 1 decant de tu paquete</p>
+          <p v-if="line.kind === 'decant' && line.packId" class="cart-line__price">Cubierto con 1 decant de tu paquete</p>
           <p v-else class="cart-line__price">{{ formatColones(line.price) }} en la vitrina</p>
           <div v-if="line.kind === 'bottle'" class="form-field cart-line__quantity">
             <label :for="`cantidad-${index}`">Cantidad de botellas</label>
@@ -262,7 +257,7 @@ async function placeOrder(): Promise<void> {
             <select
               :id="`paquete-linea-${index}`"
               :name="`lineas.${index}.paquete_id`"
-              :value="selectedPacks.get(line) ?? ''"
+              :value="line.packId ?? ''"
               :disabled="sending || packs.loading.value || !!packs.problem.value"
               :aria-invalid="lineMessages(index).length > 0 ? 'true' : undefined"
               :aria-describedby="lineMessages(index).length > 0 ? `linea-${index} error-linea-${index}` : `linea-${index}`"
@@ -300,7 +295,7 @@ async function placeOrder(): Promise<void> {
         <button
           v-if="session.isSignedIn"
           type="button"
-          :aria-disabled="sending || (assignedDecants.size > 0 && (packs.loading.value || !!packs.problem.value)) || undefined"
+          :aria-disabled="sending || waitingForPacks || undefined"
           @click="placeOrder"
         >
           {{ sending ? 'Creando el pedido…' : 'Crear pedido' }}

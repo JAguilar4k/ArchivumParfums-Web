@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
 
-import { groupAttributes, type ApiProblem } from '@/api/problem'
+import { fieldAttributes, groupAttributes, type ApiProblem } from '@/api/problem'
 import FieldError from '@/shared/FieldError.vue'
 import { peopleOf, type Slot } from './appointment'
 import { formatCalendarDay, formatHour, formatHours } from './time'
 
 /**
- * The free slots of one day as a group of options (#129), one per slot, with who can attend it. The value is the start
+ * The free slots of one day (#129), with who can attend each slot. The value is the start
  * of the slot as the API wrote it, so it goes back to the API unchanged. Its messages are those of `inicia_en`.
  * `withPeople` leaves out who attends when the person is already chosen, as in a new time for an appointment.
  */
@@ -24,6 +24,35 @@ const props = withDefaults(defineProps<{
   chosenPerson: '',
 })
 const start = defineModel<string | null>('start', { required: true })
+const editing = ref(false)
+const selected = computed(() => props.slots.find((slot) => slot.inicia_en === start.value))
+const expanded = computed(() => !selected.value || editing.value)
+const panelId = useId()
+const selectionId = useId()
+const panel = useTemplateRef<HTMLFieldSetElement>('panel')
+const changeButton = useTemplateRef<HTMLButtonElement>('changeButton')
+
+watch(() => props.problem?.fieldErrors.inicia_en, (messages) => {
+  if (messages?.length) editing.value = true
+})
+
+async function open(): Promise<void> {
+  editing.value = true
+  await nextTick()
+  const current = panel.value?.querySelector<HTMLButtonElement>('[aria-current="true"]')
+  const first = panel.value?.querySelector<HTMLButtonElement>('button[name="inicia_en"]')
+  const target = current ?? first
+  target?.focus()
+}
+
+async function choose(slot: Slot): Promise<void> {
+  start.value = slot.inicia_en
+  editing.value = false
+  await nextTick()
+  changeButton.value?.focus()
+}
+
+defineExpose({ open })
 
 const rows = computed(() => {
   if (!props.agenda) return props.slots.map((slot) => ({ slot, gapStart: '' }))
@@ -40,9 +69,31 @@ const rows = computed(() => {
 </script>
 
 <template>
-  <fieldset class="choice-group slot-list" :class="{ 'slot-list--agenda': agenda }" v-bind="groupAttributes(problem, 'inicia_en')">
+  <div v-if="selected" class="slot-list__selection">
+    <p :id="selectionId">
+      <strong>Franja elegida</strong>
+      {{ formatHours(selected.inicia_en, selected.termina_en, agenda) }}
+    </p>
+    <button
+      ref="changeButton"
+      type="button"
+      class="button--secondary"
+      :aria-expanded="expanded"
+      :aria-controls="panelId"
+      :aria-describedby="selectionId"
+      @click="open"
+    >Cambiar</button>
+  </div>
+  <fieldset
+    v-show="expanded"
+    :id="panelId"
+    ref="panel"
+    class="choice-group slot-list"
+    :class="{ 'slot-list--agenda': agenda }"
+    v-bind="groupAttributes(problem, 'inicia_en')"
+  >
     <legend :class="{ 'visually-hidden': agenda }">Hora de la cita, el {{ formatCalendarDay(day) }}</legend>
-    <div class="choice-group__options">
+    <div v-if="expanded" class="choice-group__options">
       <template v-for="{ slot, gapStart } in rows" :key="slot.inicia_en">
         <div v-if="gapStart" class="slot-list__row">
           <time :datetime="gapStart" aria-hidden="true">{{ formatHour(gapStart, true) }}</time>
@@ -50,8 +101,15 @@ const rows = computed(() => {
         </div>
         <div :class="{ 'slot-list__row': agenda }">
           <time v-if="agenda" :datetime="slot.inicia_en" aria-hidden="true">{{ formatHour(slot.inicia_en, true) }}</time>
-          <label class="choice">
-            <input v-model="start" type="radio" name="inicia_en" :value="slot.inicia_en" />
+          <button
+            type="button"
+            class="button--secondary slot-list__option"
+            name="inicia_en"
+            :value="slot.inicia_en"
+            :aria-current="start === slot.inicia_en || undefined"
+            v-bind="fieldAttributes(problem, 'inicia_en')"
+            @click="choose(slot)"
+          >
             <span v-if="agenda" class="choice__text">
               <template v-if="start === slot.inicia_en">
                 <span>Tu cita · {{ formatHours(slot.inicia_en, slot.termina_en, true) }}</span>
@@ -66,7 +124,7 @@ const rows = computed(() => {
               {{ formatHours(slot.inicia_en, slot.termina_en) }}
               <span v-if="withPeople && peopleOf(slot)" class="choice__detail">Te atiende {{ peopleOf(slot) }}</span>
             </span>
-          </label>
+          </button>
         </div>
       </template>
     </div>
@@ -75,6 +133,18 @@ const rows = computed(() => {
 </template>
 
 <style scoped>
+.slot-list__selection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.slot-list__selection strong {
+  display: block;
+}
+
 .slot-list--agenda {
   max-width: none;
   padding: 0;
@@ -95,22 +165,17 @@ const rows = computed(() => {
   font-variant-numeric: tabular-nums;
 }
 
-.slot-list__row .choice {
-  position: relative;
-  min-width: 0;
-}
-
-.slot-list__row input {
-  position: absolute;
-  inset: 0;
+.slot-list__option {
   width: 100%;
-  height: 100%;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
+  justify-content: flex-start;
+  min-width: 0;
+  letter-spacing: normal;
+  text-transform: none;
+  text-align: start;
+  overflow-wrap: anywhere;
 }
 
-.slot-list__row .choice__text,
+.slot-list__row .slot-list__option,
 .slot-list__gap {
   display: flex;
   align-items: center;
@@ -119,28 +184,22 @@ const rows = computed(() => {
   padding: 0.5rem 0.75rem;
 }
 
-.slot-list__row .choice__text {
+.slot-list__row .slot-list__option .choice__text {
   flex-flow: row wrap;
   justify-content: space-between;
   gap: 0.25rem 0.75rem;
-  border: 1px dashed var(--color-border);
+  width: 100%;
 }
 
-.slot-list__row input:hover + .choice__text {
-  border-style: solid;
-  border-color: var(--color-accent);
+.slot-list__row .slot-list__option {
+  border-style: dashed;
 }
 
-.slot-list__row input:checked + .choice__text {
+.slot-list__option[aria-current='true'] {
   background: var(--color-accent);
   border: 1px solid var(--color-accent);
   color: var(--color-on-accent);
   font-weight: 700;
-}
-
-.slot-list__row input:focus-visible + .choice__text {
-  outline: 3px solid var(--color-focus);
-  outline-offset: 2px;
 }
 
 .slot-list__gap {

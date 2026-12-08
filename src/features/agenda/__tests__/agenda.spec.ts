@@ -44,7 +44,7 @@ function agendaApi(citas: () => AgendaAppointment[], routes: Parameters<typeof f
 
 async function openAgenda(query = '?fecha=2026-12-09', role: 'dueno' | 'colaborador' = 'dueno') {
   const opened = await open(`/panel/agenda${query}`, role)
-  await vi.waitFor(() => expect(opened.wrapper.find('.results-summary').exists()).toBe(true))
+  await vi.waitFor(() => expect(opened.wrapper.find('.agenda__day').exists()).toBe(true))
 
   return opened
 }
@@ -100,6 +100,8 @@ describe('the agenda of the staff', () => {
     expect(wrapper.get('h1').text()).toBe('Agenda')
     expect(wrapper.get('nav[aria-label="Secciones del panel"] [aria-current="page"]').text()).toBe('Agenda')
     expect(wrapper.get('.results-summary').text()).toBe('miércoles, 9 de diciembre de 2026: 1 cita.')
+    // The day heading already names the day: the count is only announced, not shown twice.
+    expect(wrapper.get('.results-summary').classes()).toContain('visually-hidden')
 
     expect(wrapper.findAll('thead th').map((title) => title.text())).toEqual(['Hora', 'Leo Colaborador'])
     expect(wrapper.get('tbody th').text()).toBe('09:00')
@@ -111,14 +113,53 @@ describe('the agenda of the staff', () => {
     expect(row).toMatch(/9:00\sa\.\sm\. a 9:45\sa\.\sm\./)
 
     await wrapper.get('#agenda-persona').setValue(MEMBER_ID)
-    await wrapper.get('form[aria-label="Elegir los días de la agenda"]').trigger('submit')
     await flushPromises()
 
     expect(router.currentRoute.value.query).toEqual({ fecha: '2026-12-09', persona: MEMBER_ID })
+    expect(wrapper.get('.status-message[role="status"]').text()).toContain('atiende Leo Colaborador')
     const asked = agendaRequests(requests)
     expect(Object.fromEntries(asked[asked.length - 1]!.searchParams)).toEqual({
       desde: '2026-12-09', hasta: '2026-12-09', persona: MEMBER_ID,
     })
+  })
+
+  it('replaces the route when a date is picked in the navigation row', async () => {
+    const { requests } = agendaApi(() => [])
+    const { wrapper, router } = await openAgenda()
+    const replace = vi.spyOn(router, 'replace')
+    const date = wrapper.get('.panel-pages input[type="date"]')
+
+    await date.setValue('2026-12-10')
+    await flushPromises()
+
+    expect(replace).toHaveBeenCalledOnce()
+    expect(router.currentRoute.value.query).toEqual({ fecha: '2026-12-10' })
+    expect(agendaRequests(requests).slice(-1)[0]?.searchParams.get('desde')).toBe('2026-12-10')
+    expect(wrapper.get('.status-message[role="status"]').text()).toContain('10 de diciembre de 2026')
+    expect(wrapper.findAll('button').some((button) => button.text() === 'Ver la agenda')).toBe(false)
+  })
+
+  it('keeps the chosen person on both navigation links and syncs filters from the route', async () => {
+    const { requests } = agendaApi(() => [])
+    const { wrapper, router } = await openAgenda()
+    const select = wrapper.get<HTMLSelectElement>('#agenda-persona')
+    const date = wrapper.get<HTMLInputElement>('#agenda-fecha')
+
+    await select.setValue(MEMBER_ID)
+    await flushPromises()
+    for (const [label, expectedDay] of [['Día anterior', '2026-12-08'], ['Día siguiente', '2026-12-09']]) {
+      await wrapper.findAll('.panel-pages a').find((link) => link.text() === label)!.trigger('click')
+      await flushPromises()
+
+      expect(router.currentRoute.value.query).toEqual({ fecha: expectedDay, persona: MEMBER_ID })
+      expect(select.element.value).toBe(MEMBER_ID)
+      expect(date.element.value).toBe(expectedDay)
+      expect(agendaRequests(requests).slice(-1)[0]?.searchParams.get('persona')).toBe(MEMBER_ID)
+    }
+
+    await router.push({ name: 'agenda', query: { fecha: '2026-12-11' } })
+    expect(select.element.value).toBe('')
+    expect(date.element.value).toBe('2026-12-11')
   })
 
   it('shows a week and asks again for the days when they change', async () => {
@@ -143,7 +184,10 @@ describe('the agenda of the staff', () => {
     const { wrapper } = await openAgenda('')
 
     expect(agendaRequests(requests)[0]?.searchParams.get('desde')).toBe('2026-12-09')
-    expect(wrapper.text()).toContain('Sin citas.')
+    expect(wrapper.get('.panel-section .agenda__day').text()).toContain('9 de diciembre de 2026')
+    expect(wrapper.get('.panel-section p').text()).toBe('Sin citas.')
+    expect(wrapper.find('.results-summary').exists()).toBe(false)
+    expect(wrapper.text().match(/sin citas/gi)).toHaveLength(1)
   })
 
   it('shows a collaborator only the agenda, without the people of the store', async () => {

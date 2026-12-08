@@ -38,6 +38,7 @@ const problem = ref<ApiProblem | null>(null)
 const sending = ref(false)
 const formElement = useTemplateRef<HTMLFormElement>('formElement')
 const dayField = useTemplateRef<HTMLInputElement>('dayField')
+const slotHeading = useTemplateRef<HTMLElement>('slotHeading')
 
 const today = computed(() => (appointment.value ? todayAtOffsetOf(appointment.value.inicia_en) : ''))
 
@@ -45,6 +46,9 @@ async function showSlots(): Promise<void> {
   if (!appointment.value) {
     return
   }
+
+  start.value = null
+  slots.clear()
 
   if (!day.value) {
     problem.value = {
@@ -63,13 +67,21 @@ async function showSlots(): Promise<void> {
   }
 
   problem.value = null
-  start.value = null
   await slots.load({
     tienda: appointment.value.tienda.slug,
     servicio: appointment.value.servicio.id,
     fecha: day.value,
     persona: appointment.value.persona.id,
   })
+}
+
+async function openSlots(): Promise<void> {
+  const loading = showSlots()
+  if (day.value) {
+    await nextTick()
+    slotHeading.value?.focus()
+  }
+  await loading
 }
 
 async function reschedule(): Promise<void> {
@@ -86,7 +98,7 @@ async function reschedule(): Promise<void> {
       fieldErrors:
         slots.slots.value.length > 0
           ? { inicia_en: ['Elige una hora de la lista.'] }
-          : { fecha: ['Elige el día y pulsa «Ver los horarios libres» para escoger la hora.'] },
+          : { fecha: ['Elige un día con horas libres para escoger la hora.'] },
       requestId: null,
       retryAfterSeconds: null,
     }
@@ -130,14 +142,6 @@ async function reschedule(): Promise<void> {
   leaveNotice(appointmentId.value, 'Se cambió la hora de tu cita.')
   await router.push({ name: 'appointment', params: { cita: appointmentId.value } })
 }
-
-// Another day makes the slots of the list useless.
-watch(day, (current) => {
-  if (slots.day.value && current !== slots.day.value) {
-    slots.clear()
-    start.value = null
-  }
-})
 
 watch(
   appointmentId,
@@ -184,7 +188,7 @@ watch(
         <form ref="formElement" class="form" novalidate @submit.prevent="reschedule">
           <div class="form-field">
             <label for="fecha">Día de la cita</label>
-            <p id="pista-fecha" class="field-hint">Elige el día y pulsa «Ver los horarios libres».</p>
+            <p id="pista-fecha" class="field-hint">Elige el día para ver los horarios libres.</p>
             <input
               id="fecha"
               ref="dayField"
@@ -193,25 +197,17 @@ watch(
               name="fecha"
               :min="today"
               v-bind="fieldAttributes(problem, 'fecha', 'pista-fecha')"
-              @keydown.enter.prevent="showSlots"
+              @change="openSlots"
+              @keydown.enter.prevent="openSlots"
             />
             <FieldError :problem="problem" field="fecha" />
           </div>
-          <div class="form-actions">
-            <button
-              type="button"
-              class="button--secondary"
-              :aria-disabled="slots.loading.value ? 'true' : undefined"
-              @click="showSlots"
-            >
-              Ver los horarios libres
-            </button>
-          </div>
+          <h2 v-if="day" ref="slotHeading" tabindex="-1">Horarios de la cita</h2>
           <!-- Always in the page, so screen readers announce how many slots there are. -->
           <p class="results-summary" role="status">
             {{ slots.loading.value ? 'Buscando horarios libres…' : slots.summary.value }}
           </p>
-          <ProblemNotice v-if="slots.problem.value" :problem="slots.problem.value" />
+          <ErrorState v-if="slots.problem.value" :problem="slots.problem.value" @retry="openSlots" />
 
           <SlotList
             v-if="slots.slots.value.length > 0"

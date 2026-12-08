@@ -7,6 +7,7 @@ import NoticeBar from '@/features/accessibility/NoticeBar.vue'
 import CartDrawer from '@/features/cart/CartDrawer.vue'
 import { openCartDrawer } from '@/features/cart/drawer'
 import { useCartStore } from '@/features/cart/store'
+import ScreenHelp from '@/features/help/ScreenHelp.vue'
 import SessionMenu from '@/features/session/SessionMenu.vue'
 import { useSessionStore } from '@/features/session/store'
 import { provideStoreFrame } from '@/features/storefront/profile'
@@ -94,7 +95,7 @@ function skipToContent(event: MouseEvent): void {
   <a class="skip-link" :href="`#${MAIN_CONTENT_ID}`" @click="skipToContent">Saltar al contenido</a>
   <NoticeBar :notices="notices" />
   <header ref="header" class="app-header">
-    <div class="frame-inner app-header__row">
+    <div class="frame-inner app-header__row" :class="{ 'app-header__row--with-help': !route.meta.screenHelp }">
       <div class="app-header__actions">
         <button ref="menuTrigger" type="button" class="icon-button app-header__menu" aria-label="Abrir el menú" aria-haspopup="dialog" @click="menuOpen = true">
           <StoreIcon name="menu" />
@@ -105,7 +106,13 @@ function skipToContent(event: MouseEvent): void {
       </div>
       <RouterLink :to="{ name: 'store-home', params: { tienda } }" class="app-header__brand">
         <img v-if="store?.logo_url" :src="store.logo_url" alt="" width="40" height="40" decoding="async" class="app-header__logo" />
-        <span v-else class="app-header__monogram" aria-hidden="true">AP</span>
+        <svg v-else class="app-header__monogram" aria-hidden="true" focusable="false" width="40" height="40" viewBox="0 0 180 180">
+          <g fill="none" stroke="var(--color-gold)">
+            <path d="M90 6L174 90 90 174 6 90Z" stroke-width="4" />
+            <path d="M90 22L158 90 90 158 22 90Z" stroke-width="3" />
+          </g>
+          <text x="90" y="110" text-anchor="middle" font-size="58" letter-spacing="-2" fill="var(--color-text)">A<tspan fill="var(--color-gold)" font-style="italic">P</tspan></text>
+        </svg>
         <span class="app-header__name">{{ store?.nombre }}</span>
         <span v-if="!store?.nombre" class="visually-hidden">Inicio</span>
       </RouterLink>
@@ -118,6 +125,7 @@ function skipToContent(event: MouseEvent): void {
           @click="toggleTheme"
         ><StoreIcon :name="dark ? 'sun' : 'moon'" :size="20" /></button>
         <AccessibilityMenu :dark="dark" @update:dark="setDark" />
+        <ScreenHelp v-if="!route.meta.screenHelp" />
         <SessionMenu />
         <button
           type="button"
@@ -134,7 +142,10 @@ function skipToContent(event: MouseEvent): void {
     <StoreCategories :tienda="tienda" :families="families" class="app-header__categories frame-inner" />
   </header>
   <main :id="MAIN_CONTENT_ID" tabindex="-1">
-    <RouterView />
+    <RouterView
+      v-if="!route.meta.roles || session.isSignedIn"
+      :key="route.meta.roles ? session.account?.id : undefined"
+    />
   </main>
   <footer class="app-footer">
     <div class="frame-inner app-footer__columns">

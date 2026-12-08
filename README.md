@@ -123,7 +123,7 @@ La sesión ([#126](https://github.com/JAguilar4k/ArchivumParfums-Hexagonal/issue
 El store `session` de Pinia (`src/features/session/store.ts`, [#126](https://github.com/JAguilar4k/ArchivumParfums-Hexagonal/issues/126)) guarda el token, su `vence_en` y la cuenta con su rol y su tienda:
 
 - **Iniciar sesión:** `POST /sesiones` y luego `GET /cuenta`. Unas credenciales incorrectas responden 401 `credenciales-invalidas` y la vista "Iniciar sesión" (`/iniciar-sesion`) muestra su mensaje; un 422 marca los campos.
-- **Dónde vive el token:** en `sessionStorage` (se pierde al cerrar la pestaña), nunca en la URL ni en los registros. La contraseña no se guarda en ningún lado.
+- **Dónde vive el token:** en `localStorage`, para recuperar la sesión al volver a abrir el navegador. El inicio y el cierre de sesión se sincronizan entre pestañas. El token se borra al cerrar sesión o al vencer. La URL y los registros nunca incluyen el token, y la contraseña no se guarda.
 - **Renovación:** `POST /sesiones/actual/renovacion` cinco minutos antes de `vence_en`; si no hay respuesta, se reintenta cada 30 segundos mientras el token siga vigente.
 - **Un 401 con token** (vencido o revocado, que ya no se puede renovar) borra la sesión y lleva al inicio de sesión, que después regresa a la ruta que estaba abierta. Un 401 sin token, como una contraseña equivocada, no termina ninguna sesión.
 - **Cerrar sesión:** `DELETE /sesiones/actual`, y se borran el token y la cuenta del navegador.
@@ -382,6 +382,12 @@ El registro de asistencia y revisiones previo a la separación está en el READM
 
 | Parte | Asistente | Qué generó la IA | Qué verificó el equipo |
 |---|---|---|---|
+| Filtros de la vitrina en panel lateral | Codex | El panel adaptable, las sugerencias de notas y ocasiones, el intervalo de precios, el orden y las pruebas de Vitest y Playwright con la API simulada. | Revisión del equipo pendiente. |
+| Menú de Mi cuenta, ayuda lateral y sesión guardada ([#52](https://github.com/JAguilar4k/ArchivumParfums-Web/issues/52)) | Codex | El layout compartido del panel y Mi cuenta, la ayuda contextual, la persistencia y sincronización de sesión y las pruebas de Vitest y Playwright. | Revisión del equipo pendiente. |
+| Fotos del inicio y elección de decants ([#52](https://github.com/JAguilar4k/ArchivumParfums-Web/issues/52)) | Codex | Las fotos por momento y para decants, la mini vitrina de canje y su vista previa, la asignación de canjes en el carrito y las pruebas con la API simulada. | Revisión del equipo pendiente. |
+| Nueva imagen del inicio y logo ([#52](https://github.com/JAguilar4k/ArchivumParfums-Web/issues/52)) | Codex | La ilustración Estela y la disposición adaptable del inicio, el monograma en rombo de la cabecera, el favicon SVG y las pruebas de Vitest y Playwright. | Revisión del equipo pendiente. |
+| Ajustes del panel del dueño | Codex | Los filtros de la agenda, la foto al crear perfumes, la distribución de formularios y acciones, y las pruebas de Vitest y Playwright con la API simulada. | Revisión del equipo pendiente. |
+| Reserva de cita y mini vitrina ([#52](https://github.com/JAguilar4k/ArchivumParfums-Web/issues/52)) | Codex | El tiquete fijo, el selector plegable de horarios, la selección paginada de perfumes y las pruebas de Vitest y Playwright con axe. | Revisión del equipo pendiente. |
 | Índice de notas de la vitrina | Codex | El filtro alfabético, la consulta pública con caché por tienda, el campo de texto de respaldo y las pruebas de Vitest y Playwright. | Revisión del equipo pendiente. |
 | Rediseño del recomendador | Codex | La vista según el mockup aprobado, los tipos de foto y familia y las pruebas del recomendador. | Revisión del equipo pendiente. |
 | Calendario para reservar citas de prueba | Codex | El calendario mensual, la agenda diaria, el resumen de la cita y las pruebas de reserva y accesibilidad. | Revisión del equipo pendiente. |

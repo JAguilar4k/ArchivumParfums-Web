@@ -1,133 +1,16 @@
 <script setup lang="ts">
-import { RouterLink } from 'vue-router'
-
-/**
- * Help and glossary (#128): plain explanations of the pages and of the words of perfumery that they use. Each term
- * of the glossary has an id, so a page can link to it (`/ayuda#decant`).
- */
+import HelpSectionBody from './HelpSectionBody.vue'
+import { generalHelp, helpSections } from './content'
 </script>
 
 <template>
   <div class="page help">
-    <h1>Ayuda y glosario</h1>
-    <p class="form-intro">
-      Aquí se explica cómo usar la tienda y qué significan las palabras de perfumería que aparecen en sus páginas.
-    </p>
+    <h1 :id="generalHelp.id" tabindex="-1">Ayuda y glosario</h1>
+    <div class="form-intro"><HelpSectionBody :section="generalHelp" /></div>
 
-    <section class="page-section prose" aria-labelledby="ayuda-buscar">
-      <h2 id="ayuda-buscar">Buscar un perfume</h2>
-      <p>
-        En la vitrina puedes buscar por marca o nombre, familia olfativa, nota, momento del día, clima, ocasión o precio
-        máximo. Llena solo los campos que te interesen y pulsa «Buscar». «Limpiar filtros» muestra otra vez todos los
-        perfumes.
-      </p>
-      <p>
-        Cada perfume tiene su propia página, con sus notas, cuándo usarlo y los precios de sus botellas y decants.
-      </p>
-    </section>
-
-    <section class="page-section prose" aria-labelledby="ayuda-recomendacion">
-      <h2 id="ayuda-recomendacion">Pedir una recomendación</h2>
-      <p>
-        En «Pedir una recomendación» describe con tus palabras lo que te gusta: notas, momento del día, clima, ocasión
-        o cuánto quieres gastar. La página te sugiere hasta cinco perfumes de la tienda y te dice por qué.
-      </p>
-      <p>
-        El texto se envía a un proveedor externo de inteligencia artificial. No escribas tu nombre, correo, teléfono ni
-        otros datos personales. Si ese servicio no responde, la tienda recomienda con sus propias reglas y la página lo
-        indica.
-      </p>
-    </section>
-
-    <section class="page-section prose" aria-labelledby="ayuda-cuenta">
-      <h2 id="ayuda-cuenta" tabindex="-1">Tu cuenta</h2>
-      <p>
-        Para hacer pedidos necesitas una cuenta de cliente. Puedes
-        <RouterLink :to="{ name: 'register' }">crear una cuenta de cliente</RouterLink> con tu nombre, tu correo y una
-        contraseña, después de leer y aceptar el aviso de privacidad. Al crearla, la tienda inicia tu sesión.
-        Si la contraseña no es válida, el formulario indica junto al campo qué le falta.
-      </p>
-      <p>
-        «Mostrar la contraseña» te deja revisar lo que escribiste. Tu navegador o tu gestor de contraseñas también puede
-        llenar el correo y la contraseña.
-      </p>
-      <p>Las cuentas del personal de la tienda no se crean aquí: las crea la persona dueña de la tienda.</p>
-    </section>
-
-    <section class="page-section prose" aria-labelledby="ayuda-pedidos">
-      <h2 id="ayuda-pedidos" tabindex="-1">Pedidos y pagos</h2>
-      <p>
-        Agrega al carrito las botellas y los decants que quieras desde la página de cada perfume. En el carrito puedes
-        cambiar la cantidad de botellas o quitar productos. Para crear el pedido necesitas iniciar sesión.
-      </p>
-      <p>
-        Al crear el pedido, la tienda calcula el subtotal y lo que se cobra ahora: los decants completos y una parte de
-        las botellas. Tienes un tiempo para pagarlo, y la página del pedido dice hasta cuándo. Si no lo pagas a tiempo, el
-        pedido vence y, si tiene decants, sus decants vuelven a quedar disponibles para otras personas.
-      </p>
-      <p>
-        «Pagar» abre la página segura de la pasarela de pago. Al volver, la tienda muestra el pago cuando la pasarela lo
-        confirma, lo que puede tardar unos segundos. Con PayPal el cobro es en dólares, y la página te muestra el monto
-        antes de continuar.
-      </p>
-      <p>
-        Puedes cancelar un pedido mientras no se hayan encargado sus botellas ni preparado sus decants. Si ya pagaste algo, se
-        te devolverá todo lo pagado.
-      </p>
-
-      <h3 id="estados-del-pedido" tabindex="-1">Estados de un pedido</h3>
-      <dl class="glossary">
-        <dt>Pendiente de pago</dt>
-        <dd>El pedido espera el pago de lo que se cobra ahora.</dd>
-        <dt>Confirmado</dt>
-        <dd>La tienda recibió el pago y prepara el pedido.</dd>
-        <dt>Encargado al proveedor</dt>
-        <dd>La tienda pidió las botellas a su proveedor.</dd>
-        <dt>Listo para entregar</dt>
-        <dd>El pedido está listo. Si queda saldo, se paga antes de la entrega.</dd>
-        <dt>Entregado</dt>
-        <dd>El pedido ya se entregó.</dd>
-        <dt>Cancelado</dt>
-        <dd>El pedido se canceló. Si había un pago, se devuelve.</dd>
-        <dt>Vencido sin pago</dt>
-        <dd>Pasó el tiempo para pagar y el pago no llegó.</dd>
-      </dl>
-    </section>
-
-    <section class="page-section prose" aria-labelledby="ayuda-citas">
-      <h2 id="ayuda-citas" tabindex="-1">Citas de prueba</h2>
-      <p>
-        En una <RouterLink to="/ayuda#prueba-de-olores">prueba de olores</RouterLink> tú hueles y pruebas en la piel los
-        perfumes que quieras, con la ayuda de una persona de la tienda. Para reservarla, elige el día, pulsa «Ver los
-        horarios libres» y escoge una hora de la lista. Las horas son siempre las de la tienda, aunque estés en otro
-        país.
-      </p>
-      <p>
-        Puedes escoger quién te atiende o dejar que la tienda asigne a la persona con menos citas ese día. También puedes
-        elegir los perfumes que quieres probar, para que la tienda los tenga listos. Para reservar necesitas iniciar sesión
-        con una cuenta de cliente; si inicias sesión a mitad de la reserva, vuelves a ella con lo que ya habías elegido.
-      </p>
-      <p>
-        Si otra persona reserva la misma hora antes que tú, la página te lo dice y te muestra otra vez los horarios que
-        quedan libres. En «Mis citas» puedes cambiar la hora de una cita o cancelarla, hasta el plazo que da la tienda. Si
-        el plazo ya pasó, la página se lo explica.
-      </p>
-
-      <h3 id="estados-de-la-cita" tabindex="-1">Estados de una cita</h3>
-      <dl class="glossary">
-        <dt>Confirmada</dt>
-        <dd>La cita está reservada y la tienda la espera.</dd>
-        <dt>Apartada para ti</dt>
-        <dd>La tienda le guarda un espacio que se liberó, por un tiempo corto.</dd>
-        <dt>Cancelada</dt>
-        <dd>La cita se canceló y su espacio quedó libre.</dd>
-        <dt>Atendida</dt>
-        <dd>La cita ya se hizo.</dd>
-        <dt>No asistió</dt>
-        <dd>La persona no llegó a la cita.</dd>
-        <dt>Vencida</dt>
-        <dd>Pasó el tiempo para aceptar un espacio apartado.</dd>
-      </dl>
+    <section v-for="section in helpSections" :key="section.id" class="page-section prose" :aria-labelledby="section.id">
+      <h2 :id="section.id" tabindex="-1">{{ section.title }}</h2>
+      <HelpSectionBody :section="section" anchors />
     </section>
 
     <section class="page-section" aria-labelledby="glosario">

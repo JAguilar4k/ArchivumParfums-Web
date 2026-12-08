@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180" viewBox="0 0 180 180">
+  <style>
+    @media (prefers-color-scheme: light) {
+      .ground { fill: #f7f2ea; }
+      .diamond { stroke: #5c4110; }
+      .initial-a { fill: #1a1210; }
+      .initial-p { fill: #5c4110; }
+    }
+  </style>
+  <path class="ground" fill="#0e0a09" d="M0 0h180v180H0z" />
+  <g class="diamond" fill="none" stroke="#e8cf9c">
+    <path d="M90 6L174 90 90 174 6 90Z" stroke-width="5" />
+    <path d="M90 22L158 90 90 158 22 90Z" stroke-width="2.5" />
+  </g>
+  <g transform="translate(90 90) scale(.85) translate(-90 -88)">
+    <path class="initial-a" fill="#f4ece1" fill-rule="evenodd" d="M45 107h6l16-41h5l16 41h2v4H74v-4h6l-5-13H61l-5 13h6v4H45Zm18-17h11l-5.5-15Z" />
+    <path class="initial-p" fill="#e8cf9c" fill-rule="evenodd" d="M99 66h21c10 0 15 5 13 13-2 9-10 14-21 14h-5l-4 14h7l-1 4H93l1-4h2l10-37h-8Zm15 4-6 19h5c7 0 11-4 13-11 2-6-1-8-7-8Z" />
+  </g>
+</svg>

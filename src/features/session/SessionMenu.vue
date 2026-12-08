@@ -88,8 +88,10 @@ async function signOut(): Promise<void> {
   inset-block-start: calc(100% + 0.25rem);
   inset-inline-end: 0;
   display: grid;
-  min-width: 11rem;
-  max-width: min(18rem, 65vw);
+  /* Wide enough for "Panel de la tienda" on one line; on a phone it still fits the screen. */
+  width: max-content;
+  min-width: 14rem;
+  max-width: min(20rem, 80vw);
   padding: 0.75rem 1rem;
   border: 1px solid var(--color-border);
   border-radius: var(--radius);

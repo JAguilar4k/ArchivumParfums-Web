@@ -88,7 +88,11 @@ for (const gateway of ['onvo', 'paypal'] as const) {
       const paypal = methods.getByRole('radio', { name: 'PayPal' })
       await expect(paypal).toBeChecked()
       await expect(paypal).toBeFocused()
-      await expect(pay).toHaveAccessibleDescription('Se abre la página segura de PayPal. El cobro es en dólares.')
+      await expect(pay).toHaveAccessibleDescription(
+        /^Se abre la página segura de PayPal\. El cobro es en dólares\. Son aproximadamente USD\s.+ por dólar\.$/,
+      )
+      // Back to the top: the sticky header must not cover part of a link while axe measures it.
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
       const { violations } = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag2aaa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
         .analyze()

@@ -18,10 +18,11 @@ export const orderRoutes: RouteRecordRaw[] = [
     // The view replaces it with the date of the order once it arrives.
     meta: { roles: ['cliente'], title: 'Pedido' },
   },
-  {
-    path: '/pagos/procesando',
-    name: 'payment-processing',
-    component: () => import('./PaymentProcessingView.vue'),
-    meta: { roles: ['cliente'], title: 'Pago del pedido' },
-  },
 ]
+
+export const paymentProcessingRoute: RouteRecordRaw = {
+  path: '/pagos/procesando',
+  name: 'payment-processing',
+  component: () => import('./PaymentProcessingView.vue'),
+  meta: { roles: ['cliente'], title: 'Pago del pedido' },
+}

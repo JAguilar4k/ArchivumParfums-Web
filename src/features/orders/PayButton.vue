@@ -8,7 +8,7 @@ import ForeignChargeNotice from '@/shared/ForeignChargeNotice.vue'
 import LoadingState from '@/shared/LoadingState.vue'
 import PaymentMethods from '@/shared/PaymentMethods.vue'
 import ProblemNotice from '@/shared/ProblemNotice.vue'
-import { formatColones } from '@/shared/money'
+import { formatCharge, formatColones, formatExchangeRate } from '@/shared/money'
 import { leaveTo } from '@/shared/navigation'
 import { defaultPaymentMethod, paymentMethods, type PaymentMethodId } from '@/shared/paymentMethods'
 import { amountToPay, type Order, type Payment } from './order'
@@ -32,9 +32,21 @@ const paying = ref(false)
 const problem = ref<ApiProblem | null>(null)
 const gatewayMismatch = ref(false)
 const foreignCharge = ref<Payment | null>(null)
+const colonesPerDollar = ref<number | null>(null)
+
+/** An estimate before paying with PayPal, at the rate of the day; the API reports the amount that is charged. */
+const dollars = computed(() => {
+  if (methodId.value !== 'paypal' || !colonesPerDollar.value) return ''
+
+  const cents = Math.round((amountToPay(props.order) * 100) / colonesPerDollar.value)
+
+  return `Son aproximadamente ${formatCharge(cents, 'USD')}, a ${formatExchangeRate(colonesPerDollar.value)} por dólar.`
+})
+
 onMounted(async () => {
   const store = await loadOrderStore(props.order.tienda)
   methodId.value = defaultPaymentMethod(store?.pasarela_por_defecto)
+  colonesPerDollar.value = store?.tipo_cambio_vigente ?? null
 })
 
 // The amount in dollars belongs to the PayPal payment: choosing another method discards it.
@@ -111,7 +123,7 @@ async function goToGateway(payment: Payment): Promise<void> {
     >
       Pagar {{ formatColones(amountToPay(order)) }} con {{ selected.buttonLabel }}
     </button>
-    <p :id="`pista-pago-${order.id}`" class="field-hint">{{ selected.hint }}</p>
+    <p :id="`pista-pago-${order.id}`" class="field-hint">{{ selected.hint }} {{ dollars }}</p>
     <ForeignChargeNotice v-if="foreignCharge" :payment="foreignCharge" @continue="goToGateway(foreignCharge)" />
     <ProblemNotice v-if="problem" :problem="problem" />
     <p class="status-message" role="status">{{ gatewayMismatch ? 'Hay un pago anterior por verificar. Intenta de nuevo en unos minutos.' : '' }}</p>

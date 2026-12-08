@@ -181,6 +181,19 @@ describe('recommender', () => {
     expect(document.activeElement).toBe(field.element)
   })
 
+  it('shows next to the text why the API rejects its language', async () => {
+    const message = 'Escribe tu pedido en español o en inglés.'
+    fakeApi({
+      [`GET /tiendas/${STORE}`]: () => json(200, { data: profile }),
+      [`POST /tiendas/${STORE}/recomendaciones`]: () => problem(422, 'texto-recomendacion-invalido', message),
+    })
+
+    const { wrapper } = await ask('Ich möchte etwas für den Abend')
+
+    expect(wrapper.get('.field-error').text()).toContain(message)
+    expect(document.activeElement?.id).toBe('texto-recomendacion')
+  })
+
   it('says when no perfume matches the description', async () => {
     fakeApi({
       [`GET /tiendas/${STORE}`]: () => json(200, { data: profile }),

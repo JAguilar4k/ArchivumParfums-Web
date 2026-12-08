@@ -55,6 +55,25 @@ describe('cart store', () => {
     expect(after.linesOf('otra')).toEqual([{ kind: 'decant', ...decant }])
   })
 
+  it('keeps selected redemptions across reloads and rejects an entire selection that exceeds the balance', () => {
+    const original = freshCart()
+    original.addDecant('archivum', decant)
+    const line = original.linesOf('archivum')[0]!
+    if (line.kind === 'decant') original.setDecantPack('archivum', line, 'pack-1')
+
+    const cart = freshCart()
+    expect(cart.addPackDecants('archivum', 'pack-1', 2, [decant, decant])).toBe(false)
+    expect(cart.addPackDecants('archivum', 'pack-1', 2, [decant])).toBe(true)
+    expect(cart.addPackDecants('archivum', 'pack-1', 2, [decant])).toBe(false)
+    expect(cart.orderLines('archivum')).toEqual([
+      { botella_id: 'b-1', ml: 5, paquete_id: 'pack-1' },
+      { botella_id: 'b-1', ml: 5, paquete_id: 'pack-1' },
+    ])
+    cart.remove('archivum', 0)
+    expect(cart.packDecantCount('archivum', 'pack-1')).toBe(1)
+    expect(cart.packDecantCount('otra', 'pack-1')).toBe(0)
+  })
+
   it('changes the quantity only to a whole number from 1, removes a line and empties the cart', () => {
     const cart = freshCart()
     cart.addBottle('archivum', bottle)

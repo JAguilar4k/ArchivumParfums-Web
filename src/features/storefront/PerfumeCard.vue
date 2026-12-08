@@ -18,7 +18,12 @@ const props = withDefaults(defineProps<{
   heading?: 'h2' | 'h3'
   /** The moment of the day that the showcase is filtered by: the badge names it when the perfume has it. */
   moment?: string | null
+  compact?: boolean
+  readOnly?: boolean
+  checked?: boolean
+  disabled?: boolean
 }>(), { heading: 'h3', moment: undefined })
+const emit = defineEmits<{ toggle: [] }>()
 
 const cart = useCartStore()
 const fullName = computed(() => perfumeName(props.perfume.marca, props.perfume.nombre))
@@ -54,7 +59,23 @@ function add(event: MouseEvent): void {
 </script>
 
 <template>
-  <li class="perfume-card" @pointerenter="preload" @focusin="preload">
+  <li v-if="compact" class="perfume-card--compact">
+    <PerfumeArt
+      :id="perfume.id"
+      :family="perfume.familia"
+      :photo="perfume.foto_url"
+      :variants="perfume.foto_variantes"
+      sizes="auto, (max-width: 40rem) 45vw, 12rem"
+    />
+    <component :is="readOnly ? 'div' : 'label'" class="perfume-card__choice">
+      <input v-if="!readOnly" type="checkbox" :checked="checked" :disabled="disabled" @change="emit('toggle')" />
+      <span>
+        <strong>{{ perfume.nombre }}</strong>{{ ' ' }}
+        <span class="perfume-card__brand">{{ perfume.marca }}</span>
+      </span>
+    </component>
+  </li>
+  <li v-else class="perfume-card" @pointerenter="preload" @focusin="preload">
     <PerfumeArt
       :id="perfume.id"
       :family="perfume.familia"
@@ -90,3 +111,60 @@ function add(event: MouseEvent): void {
 </template>
 
 <style src="./catalog.css"></style>
+
+<style scoped>
+.perfume-card--compact {
+  position: relative;
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  overflow-wrap: anywhere;
+}
+
+.perfume-card--compact .perfume-art {
+  aspect-ratio: 2 / 1;
+  --bottle-width: 3rem;
+  border-block-end: 1px solid var(--color-divider);
+}
+
+.perfume-card--compact:has(input:checked) {
+  border-color: var(--color-accent);
+  background: var(--color-selected);
+}
+
+.perfume-card__choice {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--target-size);
+  padding: 0.5rem;
+  font-weight: 400;
+}
+
+.perfume-card__choice input {
+  position: relative;
+  z-index: 1;
+}
+
+label.perfume-card__choice::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+  cursor: pointer;
+}
+
+.perfume-card__choice:has(input:disabled)::after {
+  cursor: default;
+}
+
+.perfume-card__choice:has(input:focus-visible)::after {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.perfume-card__brand {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+</style>

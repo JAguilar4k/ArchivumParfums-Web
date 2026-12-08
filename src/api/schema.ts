@@ -1487,6 +1487,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tiendas/{tienda}/ocasiones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the occasions available for filtering the store's showcase */
+        get: operations["catalog.showcase.occasions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/panel/paquetes-vendidos": {
         parameters: {
             query?: never;
@@ -1619,7 +1636,15 @@ export interface components {
                 vencimiento_sin_pago_minutos: number;
                 recordatorios_horas: number[];
                 pasarela_por_defecto: string;
+                /** @description Respaldo si la API no responde. */
                 tipo_cambio_usd: number | null;
+                /** @description Tipo de cambio de venta aplicado a PayPal. Fecha de publicación en Costa Rica o null si el respaldo es manual. */
+                tipo_cambio_vigente: {
+                    valor: number;
+                    /** Format: date */
+                    fecha: string | null;
+                    fuente: string;
+                } | null;
             };
         };
         /** CancelAppointmentRequest */
@@ -1761,6 +1786,7 @@ export interface components {
             decants_totales: number;
             decants_restantes: number;
             ml_por_decant: number;
+            precio_maximo_por_ml: number | null;
             estado: string;
             vence_en: string;
         };
@@ -2199,6 +2225,7 @@ export interface components {
             zona_horaria: string;
             /** @enum {string} */
             pasarela_por_defecto: "onvo" | "paypal";
+            tipo_cambio_vigente: number | null;
         };
         /** PublicPackPlan */
         PublicPackPlan: {
@@ -2373,6 +2400,10 @@ export interface components {
         };
         /** ShowcaseNotes */
         ShowcaseNotes: {
+            data: string[];
+        };
+        /** ShowcaseOccasions */
+        ShowcaseOccasions: {
             data: string[];
         };
         /** ShowcasePerfume */
@@ -8976,13 +9007,13 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problema"];
                 };
             };
-            /** @description Datos inválidos */
+            /** @description Datos inválidos (`datos-invalidos`) o texto rechazado por idioma, abuso o tema (`texto-recomendacion-invalido`). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["ProblemaDeValidacion"];
+                    "application/problem+json": components["schemas"]["ProblemaDeValidacion"] | components["schemas"]["Problema"];
                 };
             };
             /** @description Error interno */
@@ -9694,7 +9725,9 @@ export interface operations {
                 momento?: "dia" | "tarde" | "noche" | null;
                 clima?: "calido" | "templado" | "frio" | null;
                 ocasion?: string | null;
+                precio_minimo?: number | null;
                 precio_maximo?: number | null;
+                orden?: "precio_asc" | "precio_desc" | null;
                 con_decants?: boolean | null;
                 pagina?: number;
                 por_pagina?: number;
@@ -9739,6 +9772,7 @@ export interface operations {
                             to: number | null;
                             /** @description Total number of items being paginated. */
                             total: number;
+                            precio_tope: number;
                         };
                     };
                 };
@@ -9833,6 +9867,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ShowcaseNotes"];
+                };
+            };
+            /** @description Recurso no encontrado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Error interno */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "catalog.showcase.occasions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tienda: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `ShowcaseOccasions` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShowcaseOccasions"];
                 };
             };
             /** @description Recurso no encontrado */

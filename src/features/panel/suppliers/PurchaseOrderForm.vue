@@ -22,11 +22,24 @@ const form = useTemplateRef<HTMLFormElement>('form')
 const linesHeading = useTemplateRef<HTMLElement>('linesHeading')
 const supplierId = ref('')
 const notes = ref(props.draft?.notas ?? '')
+type PurchaseLine = {
+  id: string
+  perfume: string
+  ml: number | null
+  quantity: number | null
+  customer: string | null
+  order: string
+}
+
 const initialLines = props.draft?.lineas.flatMap((line) => line.lineas_de_pedido.map((id, index) => ({
   id,
-  label: `${line.perfume}, ${line.ml} ml · Línea vinculada ${index + 1}`,
+  perfume: line.perfume,
+  ml: line.ml,
+  quantity: null,
+  customer: null,
+  order: `Línea vinculada ${index + 1}`,
 }))) ?? []
-const selected = ref([...initialLines])
+const selected = ref<PurchaseLine[]>([...initialLines])
 const problem = ref<ApiProblem | null>(null)
 const sending = ref(false)
 
@@ -58,7 +71,11 @@ const lastPage = computed(() => orders.data.value?.meta.last_page ?? 1)
 const candidates = computed(() => (orders.data.value?.data ?? []).flatMap((order) =>
   order.lineas.filter((line) => line.tipo === 'botella' && line.estado === 'pendiente').map((line) => ({
     id: line.id,
-    label: `${line.perfume ?? 'Botella'}${line.presentacion_ml ? `, ${line.presentacion_ml} ml` : ''} × ${line.cantidad} · ${order.cliente.nombre ?? 'Cliente'} · ${orderTitle(order)}`,
+    perfume: line.perfume ?? 'Botella',
+    ml: line.presentacion_ml,
+    quantity: line.cantidad,
+    customer: order.cliente.nombre ?? 'Cliente',
+    order: orderTitle(order),
   })),
 ))
 const visibleLines = computed(() => [
@@ -68,7 +85,7 @@ const visibleLines = computed(() => [
 
 watch(page, orders.reload, { immediate: true })
 
-function toggleLine(line: (typeof initialLines)[number], checked: boolean): void {
+function toggleLine(line: PurchaseLine, checked: boolean): void {
   // Indexed errors refer to the previous selection.
   problem.value = null
   if (checked) {
@@ -138,25 +155,49 @@ async function submit(): Promise<void> {
         <legend ref="linesHeading" tabindex="-1">Líneas de pedidos confirmados</legend>
         <FieldError :problem="problem" field="lineas_de_pedido" />
         <p class="field-hint">Selecciona las botellas que quieres incluir en la orden.</p>
-        <p class="results-summary" role="status">{{ selected.length === 1 ? '1 línea seleccionada' : `${selected.length} líneas seleccionadas` }}</p>
-        <div v-for="line in visibleLines" :key="line.id">
-          <label class="checkbox-field">
-            <input
-              type="checkbox"
-              :value="line.id"
-              :name="lineField(line.id)"
-              :checked="selected.some((item) => item.id === line.id)"
-              :disabled="sending"
-              v-bind="fieldAttributes(problem, lineField(line.id))"
-              @change="toggleLine(line, ($event.target as HTMLInputElement).checked)"
-            />
-            {{ line.label }}
-          </label>
-          <FieldError v-if="selected.some((item) => item.id === line.id)" :problem="problem" :field="lineField(line.id)" />
+        <div v-if="visibleLines.length" class="panel-table" role="region" :aria-labelledby="`${id}-lineas-tabla`" tabindex="0">
+          <table>
+            <caption :id="`${id}-lineas-tabla`" class="visually-hidden">Botellas para la orden de compra</caption>
+            <thead>
+              <tr>
+                <th scope="col">Perfume</th>
+                <th scope="col" class="num">Presentación</th>
+                <th scope="col" class="num">Cantidad</th>
+                <th scope="col">Cliente</th>
+                <th scope="col">Pedido</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="line in visibleLines" :key="line.id">
+                <td>
+                  <label class="checkbox-field">
+                    <input
+                      type="checkbox"
+                      :value="line.id"
+                      :name="lineField(line.id)"
+                      :checked="selected.some((item) => item.id === line.id)"
+                      :disabled="sending"
+                      v-bind="fieldAttributes(problem, lineField(line.id))"
+                      @change="toggleLine(line, ($event.target as HTMLInputElement).checked)"
+                    />
+                    <span>
+                      {{ line.perfume }}<span class="visually-hidden">, {{ line.order }}{{ line.customer ? `, ${line.customer}` : '' }}</span>
+                    </span>
+                  </label>
+                  <FieldError v-if="selected.some((item) => item.id === line.id)" :problem="problem" :field="lineField(line.id)" />
+                </td>
+                <td class="num">{{ line.ml ? `${line.ml} ml` : '—' }}</td>
+                <td class="num">{{ line.quantity ?? '—' }}</td>
+                <td>{{ line.customer ?? '—' }}</td>
+                <td>{{ line.order }}</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
         <LoadingState v-if="orders.loading.value" message="Cargando los pedidos confirmados…" />
         <ErrorState v-else-if="orders.problem.value" :problem="orders.problem.value" @retry="orders.reload" />
         <EmptyState v-else-if="candidates.length === 0" message="No hay líneas de botellas pendientes en esta página de pedidos." />
+        <p class="results-summary purchase-lines__count" role="status">{{ selected.length === 1 ? '1 línea seleccionada' : `${selected.length} líneas seleccionadas` }}</p>
         <div v-if="lastPage > 1 || page > 1" class="panel-pages">
           <button type="button" class="button--secondary" :aria-disabled="page <= 1 || orders.loading.value" @click="page > 1 && !orders.loading.value && page--">Pedidos anteriores</button>
           <span role="status">Página {{ page }} de {{ lastPage }}</span>
@@ -183,7 +224,23 @@ async function submit(): Promise<void> {
   min-inline-size: 0;
 }
 
-.purchase-lines label {
+.purchase-lines .panel-table {
+  margin-block-start: 0.75rem;
+}
+
+.purchase-lines table {
+  min-width: 36rem;
+}
+
+.purchase-lines :is(th, td) {
+  padding: 0.5rem 0.75rem;
+}
+
+.purchase-lines td {
   overflow-wrap: anywhere;
+}
+
+.purchase-lines__count {
+  margin-block-start: 0.75rem;
 }
 </style>

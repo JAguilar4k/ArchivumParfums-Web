@@ -122,7 +122,7 @@ async function toggled(offer: PackPlan): Promise<void> {
   <div v-else>
     <div class="panel-head">
       <div>
-        <p class="panel-head__eyebrow">Ventas</p>
+        <p class="panel-head__eyebrow">Catálogo</p>
         <h1 ref="heading" tabindex="-1">Paquetes de decants</h1>
         <p class="panel-head__lead">Configura las ofertas de decants prepagados de la tienda.</p>
       </div>
@@ -137,10 +137,8 @@ async function toggled(offer: PackPlan): Promise<void> {
         <caption id="paquetes-tabla">Ofertas de paquetes</caption>
         <thead>
           <tr>
-            <th scope="col">Nombre</th>
-            <th scope="col">Contenido</th>
+            <th scope="col">Paquete</th>
             <th scope="col" class="num">Precio</th>
-            <th scope="col" class="num">Vigencia en días</th>
             <th scope="col" class="num">Tope por ml</th>
             <th scope="col">Estado</th>
             <th scope="col"><span class="visually-hidden">Acciones</span></th>
@@ -148,10 +146,14 @@ async function toggled(offer: PackPlan): Promise<void> {
         </thead>
         <tbody>
           <tr v-for="offer in offers.data.value.data" :key="offer.id">
-            <td :id="`paquete-${offer.id}`">{{ offer.nombre }}</td>
-            <td>{{ offer.cantidad_decants }} × <MlAmount :amount="offer.ml_por_decant" /></td>
+            <td>
+              <span :id="`paquete-${offer.id}`">{{ offer.nombre }}</span>
+              <small>
+                {{ offer.cantidad_decants }} × <MlAmount :amount="offer.ml_por_decant" />,
+                {{ offer.vigencia_dias === 1 ? '1 día' : `${offer.vigencia_dias} días` }}
+              </small>
+            </td>
             <td class="num">{{ formatColones(offer.precio) }}</td>
-            <td class="num">{{ offer.vigencia_dias }}</td>
             <td class="num">
               {{ offer.precio_maximo_por_ml === null ? 'Sin tope' : formatColones(offer.precio_maximo_por_ml) }}
             </td>
@@ -161,10 +163,9 @@ async function toggled(offer: PackPlan): Promise<void> {
               </span>
             </td>
             <td>
-              <div class="panel-table__actions">
+              <div class="panel-table__actions pack-actions">
                 <button
                   type="button"
-                  class="button--secondary"
                   :aria-describedby="`paquete-${offer.id}`"
                   :disabled="saving"
                   @click="edit(offer)"
@@ -232,3 +233,15 @@ async function toggled(offer: PackPlan): Promise<void> {
     </form>
   </div>
 </template>
+
+<style scoped>
+.pack-actions:not(:has(.panel-confirm, .problem-notice)) {
+  flex-flow: column;
+  align-items: stretch;
+  white-space: nowrap;
+}
+
+.pack-actions:not(:has(.panel-confirm, .problem-notice)) :deep(button) {
+  width: 100%;
+}
+</style>
