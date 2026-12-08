@@ -120,10 +120,10 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await page.goto(`${storePath}/citas/nueva?fecha=${appointmentDay}`)
       const booking = page.getByRole('main')
       await expect(booking.getByRole('grid')).toBeVisible()
-      const time = booking.getByRole('radio', { name: /09:00 a 09:45/ })
+      const time = booking.getByRole('button', { name: /09:00 a 09:45/ })
       await expect(time).toBeVisible()
       await audit(page, 'Calendario de citas y horas libres')
-      await time.check()
+      await time.click()
       await expect(booking.getByRole('group', { name: 'Con quién' })).toBeVisible()
       await capture(page, info, `cita-calendario-${colorScheme}-${width}`)
       await audit(page, 'Calendario con hora elegida y personas disponibles')
@@ -270,7 +270,7 @@ test('keeps the accessibility options across pages and passes axe with the large
 
   await page.goto(`${storePath}/citas/nueva?fecha=${appointmentDay}`)
   await expect(page.getByRole('grid')).toBeVisible()
-  await page.getByRole('radio', { name: /09:00 a 09:45/ }).check()
+  await page.getByRole('button', { name: /09:00 a 09:45/ }).click()
   await audit(page, 'Calendario de citas con letra AAA y contraste alto')
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
 

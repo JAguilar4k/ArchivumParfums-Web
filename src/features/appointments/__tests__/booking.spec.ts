@@ -60,11 +60,11 @@ describe('booking an appointment', () => {
 
     expect(availability).toHaveBeenCalledTimes(2)
     expect(wrapper.get('.booking__day [role="status"]').text()).toBe('Buscando horarios libres…')
-    expect(wrapper.find('input[name="inicia_en"]').exists()).toBe(false)
+    expect(wrapper.find('button[name="inicia_en"]').exists()).toBe(false)
     expect(wrapper.find('.join-waitlist').exists()).toBe(false)
     current.respond(json(200, { data: [slotAt('11:00')] }))
     await flushPromises()
-    expect(wrapper.get('input[name="inicia_en"]').attributes('value')).toBe(slotAt('11:00').inicia_en)
+    expect(wrapper.get('button[name="inicia_en"]').attributes('value')).toBe(slotAt('11:00').inicia_en)
   })
 
   it('books a slot with the chosen person and perfumes, and opens the appointment with its day, hour and place', async () => {
@@ -75,8 +75,7 @@ describe('booking an appointment', () => {
     const { wrapper, router } = await open(DATED_BOOKING, 'cliente')
 
     expect(wrapper.get('h1').text()).toBe('Reservar una cita de prueba')
-    expect(wrapper.get('.booking__service').text()).toBe('Servicio: Prueba de olores: 45 minutos, sin costo.')
-
+    expect(wrapper.get('.booking__details dd').text()).toBe('Prueba de olores: 45 minutos, sin costo')
 
     const availability = requests.find((request) => request.url.includes('/disponibilidad'))
     expect(Object.fromEntries(new URL(availability?.url ?? 'http://x').searchParams)).toEqual({
@@ -87,16 +86,17 @@ describe('booking an appointment', () => {
       'Hay 2 horarios libres el sábado, 23 de noviembre de 2030.',
     )
     expect(plain(wrapper.get('.slot-list legend').text())).toBe('Hora de la cita, el sábado, 23 de noviembre de 2030')
-    expect(wrapper.get('.slot-list .choice').text()).toMatch(/Libre\s*09:00 a 09:45/)
+    expect(wrapper.get('.slot-list__option').text()).toMatch(/Libre\s*09:00 a 09:45/)
     expect(wrapper.get('.slot-list__gap').text()).toBe('Sin horas libres de 09:45 a 10:00')
 
-    await wrapper.get(`input[value="${slotAt('09:00').inicia_en}"]`).setValue()
+    await wrapper.get(`button[value="${slotAt('09:00').inicia_en}"]`).trigger('click')
     await wrapper.get('input[name="persona_id"][value="' + LUIS.id + '"]').setValue(true)
-    expect(wrapper.get('.slot-list .choice').text()).toContain('Tu cita · 09:00 a 09:45')
+    expect(wrapper.find('.slot-list__option').exists()).toBe(false)
+    expect(plain(wrapper.get('.slot-list__selection').text())).toContain('Franja elegida 09:00 a 09:45')
     expect(wrapper.get('.booking__details').text()).toContain(LUIS.nombre)
-    expect(wrapper.get('.booking__details').text()).toContain(profile.lugar_cita)
-    await button(wrapper, 'Agregar').trigger('click')
-    expect(plain(wrapper.get('.perfume-picker .results-summary').text())).toBe('Se agregó Ámbar Nocturno a la cita. Lleva 1 de 5.')
+    expect(wrapper.get('.booking__place').text()).toContain(profile.lugar_cita)
+    await wrapper.get('input[type="checkbox"]').setValue(true)
+    expect(wrapper.get('.perfume-picker__count').text()).toBe('Elegidos: 1 de 5')
 
     await wrapper.get('form.booking__form').trigger('submit')
     await flushPromises()
@@ -127,25 +127,25 @@ describe('booking an appointment', () => {
     })
     const { wrapper } = await open(DATED_BOOKING, 'cliente')
 
-    await wrapper.get(`input[value="${slotAt('09:00').inicia_en}"]`).setValue()
+    await wrapper.get(`button[value="${slotAt('09:00').inicia_en}"]`).trigger('click')
     await wrapper.get('input[name="persona_id"][value="' + LUIS.id + '"]').setValue(true)
-    await button(wrapper, 'Agregar').trigger('click')
+    await wrapper.get('input[type="checkbox"]').setValue(true)
     await wrapper.get('form.booking__form').trigger('submit')
     await flushPromises()
 
     expect(requests.filter((request) => request.url.includes('/disponibilidad'))).toHaveLength(2)
     expect(wrapper.get('[role="alert"]').text()).toBe('Ese horario ya no está disponible.')
     expect(plain(wrapper.get('.booking .results-summary').text())).toBe('Hay un horario libre el sábado, 23 de noviembre de 2030.')
-    expect(wrapper.findAll('input[name="inicia_en"]').map((input) => (input.element as HTMLInputElement).value)).toEqual([
+    expect(wrapper.findAll('button[name="inicia_en"]').map((option) => (option.element as HTMLButtonElement).value)).toEqual([
       slotAt('10:00').inicia_en,
     ])
     // The focus goes to the hours that are left, none chosen; the day, the person and the perfume stay.
-    expect(document.activeElement).toBe(wrapper.get('input[name="inicia_en"]').element)
-    expect((wrapper.get('input[name="inicia_en"]').element as HTMLInputElement).checked).toBe(false)
+    expect(document.activeElement).toBe(wrapper.get('button[name="inicia_en"]').element)
+    expect(wrapper.get('button[name="inicia_en"]').attributes('aria-current')).toBeUndefined()
     expect(wrapper.get('button[name="fecha"]').attributes('value')).toBe(DAY)
     expect(wrapper.get('.perfume-picker__count').text()).toBe('Elegidos: 1 de 5')
 
-    await wrapper.get(`input[value="${slotAt('10:00').inicia_en}"]`).setValue()
+    await wrapper.get(`button[value="${slotAt('10:00').inicia_en}"]`).trigger('click')
 
     expect(wrapper.get<HTMLInputElement>('input[name="persona_id"][value="' + LUIS.id + '"]').element.checked).toBe(true)
   })
@@ -156,10 +156,12 @@ describe('booking an appointment', () => {
     })
     const { wrapper } = await open(DATED_BOOKING, 'cliente')
 
-    await wrapper.get(`input[value="${slotAt('09:00').inicia_en}"]`).setValue()
+    await wrapper.get(`button[value="${slotAt('09:00').inicia_en}"]`).trigger('click')
     await wrapper.get('input[name="persona_id"][value="' + LUIS.id + '"]').setValue(true)
-    await wrapper.get(`input[value="${slotAt('10:00').inicia_en}"]`).setValue()
-    await wrapper.get(`input[value="${slotAt('11:00').inicia_en}"]`).setValue()
+    await button(wrapper, 'Cambiar').trigger('click')
+    await wrapper.get(`button[value="${slotAt('10:00').inicia_en}"]`).trigger('click')
+    await button(wrapper, 'Cambiar').trigger('click')
+    await wrapper.get(`button[value="${slotAt('11:00').inicia_en}"]`).trigger('click')
 
     expect(wrapper.get<HTMLInputElement>('input[name="persona_id"][value=""]').element.checked).toBe(true)
   })
@@ -173,8 +175,8 @@ describe('booking an appointment', () => {
     })
     const { wrapper } = await open(DATED_BOOKING, 'cliente')
 
-    await wrapper.get(`input[value="${slotAt('09:00').inicia_en}"]`).setValue()
-    await button(wrapper, 'Agregar').trigger('click')
+    await wrapper.get(`button[value="${slotAt('09:00').inicia_en}"]`).trigger('click')
+    await wrapper.get('input[type="checkbox"]').setValue(true)
     await wrapper.get('form.booking__form').trigger('submit')
     await flushPromises()
 
@@ -191,8 +193,8 @@ describe('booking an appointment', () => {
     })
     const { wrapper } = await open(DATED_BOOKING, 'cliente')
 
-    await wrapper.get(`input[value="${slotAt('09:00').inicia_en}"]`).setValue()
-    await button(wrapper, 'Agregar').trigger('click')
+    await wrapper.get(`button[value="${slotAt('09:00').inicia_en}"]`).trigger('click')
+    await wrapper.get('input[type="checkbox"]').setValue(true)
     await wrapper.get('form.booking__form').trigger('submit')
     await flushPromises()
 
@@ -210,7 +212,7 @@ describe('booking an appointment', () => {
     })
     const { wrapper } = await open(`${BOOKING}?fecha=${DAY}&perfumes=${PERFUME.id},${OTHER.id}`, 'cliente')
 
-    await wrapper.get(`input[value="${slotAt('09:00').inicia_en}"]`).setValue()
+    await wrapper.get(`button[value="${slotAt('09:00').inicia_en}"]`).trigger('click')
     await wrapper.get('form.booking__form').trigger('submit')
     await flushPromises()
 
@@ -234,7 +236,7 @@ describe('booking an appointment', () => {
     expect(requests.some((request) => request.url.includes('/disponibilidad'))).toBe(false)
   })
 
-  it('loads today in the store time zone, then only the day selected in the calendar', async () => {
+  it('marks today in the store time zone and loads hours only for the selected day', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2030-11-23T03:00:00Z'))
     try {
@@ -244,41 +246,114 @@ describe('booking an appointment', () => {
       const { wrapper } = await open(BOOKING, 'cliente')
       const selected = wrapper.get('button[aria-current="date"]')
       expect(selected.attributes('value')).toBe('2030-11-22')
-      expect(selected.attributes('aria-pressed')).toBe('true')
-      expect(wrapper.get('button[aria-label="Día anterior"]').attributes('aria-disabled')).toBe('true')
+      expect(selected.attributes('aria-pressed')).toBe('false')
+      expect(wrapper.find('.booking__day').exists()).toBe(false)
+      expect(requests.some(({ url }) => url.includes('/disponibilidad'))).toBe(false)
 
       await wrapper.get('button[value="' + DAY + '"]').trigger('click')
       await flushPromises()
       const dates = requests.filter(({ url }) => url.includes('/disponibilidad'))
         .map(({ url }) => new URL(url).searchParams.get('fecha'))
-      expect(dates).toEqual(['2030-11-22', DAY])
+      expect(dates).toEqual([DAY])
       expect(wrapper.get('button[name="fecha"]').attributes('value')).toBe(DAY)
     } finally {
       vi.useRealTimers()
     }
   })
 
+  it('opens the slot panel from the calendar and returns focus to Cambiar after each choice', async () => {
+    storeApi({
+      [`GET /tiendas/${STORE}/disponibilidad`]: (request) =>
+        json(200, { data: new URL(request.url).searchParams.get('fecha') === DAY ? [slotAt('09:00'), slotAt('10:00')] : [] }),
+    })
+    const { wrapper } = await open(BOOKING + '?fecha=2030-11-22', 'cliente')
+    expect(wrapper.find('button[name="inicia_en"]').exists()).toBe(false)
+
+    await wrapper.get(`button[value="${DAY}"]`).trigger('click')
+    expect(document.activeElement).toBe(wrapper.get('#booking-day').element)
+    await flushPromises()
+
+    const time = `button[value="${slotAt('10:00').inicia_en}"]`
+    await wrapper.get(time).trigger('click')
+    expect(wrapper.find(time).exists()).toBe(false)
+    expect(button(wrapper, 'Cambiar').attributes('aria-expanded')).toBe('false')
+    expect(document.activeElement).toBe(button(wrapper, 'Cambiar').element)
+
+    await button(wrapper, 'Cambiar').trigger('click')
+    expect(button(wrapper, 'Cambiar').attributes('aria-expanded')).toBe('true')
+    expect(document.activeElement).toBe(wrapper.get(time).element)
+    await wrapper.get(time).trigger('click')
+    expect(wrapper.find(time).exists()).toBe(false)
+    expect(document.activeElement).toBe(button(wrapper, 'Cambiar').element)
+  })
+
+  it('shows photos and bottle drawings, and keeps the choice across pages and searches', async () => {
+    const photo = 'https://example.test/ambar.webp'
+    const { requests } = storeApi({
+      [`GET /tiendas/${STORE}/perfumes`]: (request) => {
+        const query = new URL(request.url).searchParams
+        const next = query.get('pagina') === '2'
+        const search = query.get('texto') === 'Cuero'
+        const items = showcaseOf(next || search ? [OTHER] : [PERFUME])
+        return json(200, page(items.map((item) => ({ ...item, foto_url: next || search ? null : photo })),
+          next ? 2 : 1, search ? 1 : 2))
+      },
+    })
+    const { wrapper } = await open(DATED_BOOKING, 'cliente')
+    expect(wrapper.get('.perfume-picker img').attributes('src')).toBe(photo)
+    expect(wrapper.get('.perfume-picker label:has(input[type="checkbox"])').text()).toContain('Maison Archivum')
+    await wrapper.get('input[type="checkbox"]').setValue(true)
+    await button(wrapper, 'Página siguiente').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('.perfume-picker .bottle-art').exists()).toBe(true)
+    expect(wrapper.get('.perfume-picker label:has(input[type="checkbox"])').text()).toContain(OTHER.nombre)
+    expect(wrapper.get('.perfume-picker__chosen').text()).toContain(PERFUME.nombre)
+    expect(wrapper.get('input[type="checkbox"]').element).toHaveProperty('checked', false)
+
+    await wrapper.get('input[type="search"]').setValue(' Cuero ')
+    await button(wrapper, 'Buscar perfumes').trigger('click')
+    await flushPromises()
+
+    const pages = requests.map(({ url }) => new URL(url))
+      .filter((url) => url.pathname === `/api/v1/tiendas/${STORE}/perfumes` && url.searchParams.get('por_pagina') === '6')
+      .map((url) => Object.fromEntries(url.searchParams))
+    expect(pages).toEqual([{ por_pagina: '6' }, { por_pagina: '6', pagina: '2' }, { por_pagina: '6', texto: 'Cuero' }])
+    expect(wrapper.find('.perfume-picker nav').exists()).toBe(false)
+    expect(wrapper.get('.perfume-picker__chosen').text()).toContain(PERFUME.nombre)
+  })
+
   it('keeps the perfumes up to the maximum of the service', async () => {
     storeApi({ [`GET /tiendas/${STORE}/servicios`]: () => json(200, { data: [serviceOf({ maximo_perfumes: 1 })] }) })
     const { wrapper } = await open(DATED_BOOKING, 'cliente')
 
-    await wrapper.findAll('.perfume-picker__results button')[0]?.trigger('click')
-    await wrapper.findAll('.perfume-picker__results button')[1]?.trigger('click')
+    const [first, second] = wrapper.findAll<HTMLInputElement>('.perfume-picker input[type="checkbox"]')
+    await first!.setValue(true)
 
     expect(wrapper.get('.perfume-picker__count').text()).toBe('Elegidos: 1 de 1')
-    expect(wrapper.findAll('.perfume-picker__results button')[1]?.attributes('aria-disabled')).toBe('true')
-    expect(plain(wrapper.get('.perfume-picker .results-summary').text())).toBe(
-      'Ya eligió un perfume, el máximo de este servicio. Quite uno para agregar otro.',
-    )
+    expect(wrapper.get('.booking__summary').text()).toContain(PERFUME.nombre)
+    expect(first!.element.checked).toBe(true)
+    expect(second!.element.disabled).toBe(true)
+
+    await wrapper.get(`button[aria-label="Quitar ${PERFUME.nombre}"]`).trigger('click')
+
+    expect(wrapper.get('.perfume-picker__count').text()).toBe('Elegidos: 0 de 1')
+    expect(document.activeElement).toBe(wrapper.get('.perfume-picker__count').element)
+    expect(wrapper.find('.perfume-picker__chosen').exists()).toBe(false)
+    expect(first!.element.checked).toBe(false)
+    expect(second!.element.disabled).toBe(false)
+    await second!.setValue(true)
+    await second!.setValue(false)
+    expect(wrapper.get('.perfume-picker__count').text()).toBe('Elegidos: 0 de 1')
   })
 
   it('sends a visitor to the sign-in with the choice, and comes back to the same choice', async () => {
     storeApi({ [`GET /tiendas/${STORE}/perfumes/${PERFUME.id}`]: () => json(200, { data: { ...PERFUME, marca: 'Maison Archivum' } }) })
     const first = await open(DATED_BOOKING)
 
-    await first.wrapper.get(`input[value="${slotAt('09:00').inicia_en}"]`).setValue()
+    await first.wrapper.get(`button[value="${slotAt('09:00').inicia_en}"]`).trigger('click')
     await first.wrapper.get('input[name="persona_id"][value="' + ANA.id + '"]').setValue(true)
-    await button(first.wrapper, 'Agregar').trigger('click')
+    await first.wrapper.get('input[type="checkbox"]').setValue(true)
 
     const signIn = first.wrapper.findAll('a').find((link) => link.text() === 'Inicia sesión para reservar')
     const target = new URL(signIn?.attributes('href') ?? '', 'http://x').searchParams.get('redirect') ?? ''
@@ -294,7 +369,8 @@ describe('booking an appointment', () => {
     const back = await open(target, 'cliente')
 
     expect(back.wrapper.get('button[name="fecha"]').attributes('value')).toBe(DAY)
-    expect((back.wrapper.get(`input[value="${slotAt('09:00').inicia_en}"]`).element as HTMLInputElement).checked).toBe(true)
+    expect(plain(back.wrapper.get('.slot-list__selection').text())).toContain('Franja elegida 09:00 a 09:45')
+    expect(button(back.wrapper, 'Cambiar').attributes('aria-expanded')).toBe('false')
     expect(back.wrapper.get<HTMLInputElement>('input[name="persona_id"][value="' + ANA.id + '"]').element.checked).toBe(true)
     expect(back.wrapper.get('.perfume-picker__chosen').text()).toContain('Ámbar Nocturno')
     expect(back.wrapper.findAll('button').some((candidate) => candidate.text() === 'Reservar la cita')).toBe(true)
