@@ -460,6 +460,49 @@
   border: 0;
 }
 
+@media (width > 48rem) {
+  .panel-form {
+    row-gap: 0;
+  }
+
+  .panel-form > * {
+    grid-row: span 4;
+  }
+
+  .panel-form > :is(.form-field, fieldset) {
+    margin-block-end: 1.25rem;
+  }
+
+  /* Form fields in the same row share tracks for labels, hints, controls and errors. */
+  .panel-form > .form-field:has(> label[for]):has(> :is(input, select, textarea)) {
+    grid-template-rows: subgrid;
+    row-gap: 0;
+  }
+
+  .panel-form > .form-field > label[for] {
+    grid-row: 1;
+    align-self: end;
+  }
+
+  .panel-form > .form-field > .field-hint {
+    grid-row: 2;
+  }
+
+  .panel-form > .form-field > :is(input, select, textarea) {
+    grid-row: 3;
+    align-self: start;
+  }
+
+  .panel-form > .form-field > :is(.field-error, [role='status']) {
+    grid-row: 4;
+    margin-block-start: 0.25rem;
+  }
+
+  .panel-form > .form-field > :is(label[for], .field-hint) {
+    margin-block-end: 0.25rem;
+  }
+}
+
 .panel-form legend,
 .panel-fieldset legend {
   margin-block-end: 0.5rem;

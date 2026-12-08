@@ -145,7 +145,7 @@ async function submit(): Promise<void> {
 
     <LoadingState v-if="profile.loading.value" message="Cargando los datos de la tienda…" />
     <ErrorState v-else-if="profile.problem.value" :problem="profile.problem.value" @retry="profile.reload" />
-    <div v-else-if="profile.data.value" class="panel-columns">
+    <div v-else-if="profile.data.value" class="panel-columns panel-store__columns">
       <form ref="form" class="panel-form-cards" aria-labelledby="tienda-datos-titulo" novalidate @submit.prevent="submit">
         <ProblemNotice v-if="problem" :problem="problem" />
         <section class="panel-box" aria-labelledby="tienda-datos-titulo">
@@ -246,3 +246,11 @@ async function submit(): Promise<void> {
     </div>
   </div>
 </template>
+
+<style scoped>
+@media (width > 75rem) {
+  .panel-store__columns {
+    grid-template-columns: minmax(0, 3fr) minmax(14rem, 1fr);
+  }
+}
+</style>

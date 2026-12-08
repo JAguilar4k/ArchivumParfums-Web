@@ -55,7 +55,7 @@ const preview = {
   ],
   estadisticas: null,
 }
-const plan = { id: '0193b0d4-0000-7000-8000-0000000000e1', nombre: 'Selección de verano', cantidad_decants: 5, ml_por_decant: 5, precio: 18000, vigencia_dias: 180, precio_maximo_por_ml: 500, activo: false }
+const plan = { id: '0193b0d4-0000-7000-8000-0000000000e1', nombre: 'Selección de verano', cantidad_decants: 5, ml_por_decant: 5, precio: 18000, vigencia_dias: 180, precio_maximo_por_ml: 500, activo: true }
 const soldPack = {
   id: '0193b0d4-0000-7000-8000-0000000000e2', cliente: { nombre: 'Ana Cliente' }, oferta: { id: plan.id, nombre: plan.nombre },
   decants_totales: 5, decants_restantes: 2, ml_por_decant: 5, estado: 'vencido', vence_en: '2026-11-30T21:00:00Z',
@@ -96,7 +96,7 @@ async function mockViews(page: Page) {
     ['/panel/importaciones', paginated([catalogImport])],
     [`/panel/importaciones/${catalogImport.id}`, { data: preview }],
     ['/panel/paquetes', { data: [plan] }],
-    ['/panel/citas', { data: [appointment] }],
+    ['/panel/personal', { data: [{ ...appointment.persona, correo: 'leo@example.test', rol: 'colaborador', activo: true, atiende_citas: true }] }],
     ['/panel/paquetes-vendidos', paginated([soldPack])],
     ['/panel/reportes/ingresos', {
       data: {
@@ -108,6 +108,12 @@ async function mockViews(page: Page) {
   ] as const) {
     await page.route((url) => url.pathname === `/api/v1${path}`, (route) => route.fulfill({ json: body }))
   }
+  await page.route((url) => url.pathname === '/api/v1/panel/citas', (route) => {
+    const query = new URL(route.request().url()).searchParams
+    const includesDay = (query.get('desde') ?? '') <= agendaDay && agendaDay <= (query.get('hasta') ?? '')
+    const person = query.get('persona')
+    return route.fulfill({ json: { data: includesDay && (!person || person === appointment.persona.id) ? [appointment] : [] } })
+  })
   await page.route(
     (url) => url.pathname === '/api/v1/panel/pedidos' && url.searchParams.get('estado') === 'confirmado',
     (route) => route.fulfill({ json: paginated([confirmedOrder]) }),
@@ -153,17 +159,37 @@ for (const colorScheme of ['light', 'dark'] as const) {
         test.setTimeout(90_000)
         await page.setViewportSize({ width, height: 844 })
         await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
-        await page.addInitScript((theme) => localStorage.setItem('archivum.theme', theme), colorScheme)
+        await page.addInitScript(({ theme, ownerPanel }) => {
+          localStorage.setItem('archivum.theme', theme)
+          if (ownerPanel) localStorage.setItem('archivum.accesibilidad', JSON.stringify({ contraste: 'alto' }))
+        }, { theme: colorScheme, ownerPanel: who === 'owner' })
         await mockViews(page)
         await page.goto('/iniciar-sesion')
         await signIn(page, email)
         await expect(page).not.toHaveURL(/iniciar-sesion/)
+        if (who === 'owner') await expect(page.locator('html')).toHaveAttribute('data-contraste', 'alto')
 
         for (const [path, title, text] of views) {
           await page.goto(path)
           await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()
           await expect(page.getByRole('main').getByText(text).first()).toBeAttached()
           await audit(page, title)
+
+          if (path === `/panel/agenda?fecha=${agendaDay}`) {
+            const person = page.getByLabel('Quién atiende')
+            const date = page.getByRole('navigation', { name: 'Cambiar de días' }).getByLabel('Día')
+            await person.selectOption(appointment.persona.id)
+            await expect(page).toHaveURL(new RegExp(`persona=${appointment.persona.id}`))
+            await expect(page.locator('.agenda .status-message')).toContainText(`atiende ${appointment.persona.nombre}`)
+            await page.getByRole('link', { name: 'Día anterior' }).click()
+            await expect(date).toHaveValue('2035-12-11')
+            await expect(person).toHaveValue(appointment.persona.id)
+            await expect(page.getByText('Sin citas.', { exact: true })).toHaveCount(1)
+            await expect(page.locator('.agenda .results-summary')).toHaveCount(0)
+            await audit(page, 'Agenda filtrada sin citas')
+            await date.fill(agendaDay)
+            await expect(page.getByText(appointment.cliente.nombre, { exact: true })).toBeVisible()
+          }
         }
       })
     }

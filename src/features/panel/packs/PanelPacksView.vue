@@ -161,10 +161,9 @@ async function toggled(offer: PackPlan): Promise<void> {
               </span>
             </td>
             <td>
-              <div class="panel-table__actions">
+              <div class="panel-table__actions pack-actions">
                 <button
                   type="button"
-                  class="button--secondary"
                   :aria-describedby="`paquete-${offer.id}`"
                   :disabled="saving"
                   @click="edit(offer)"
@@ -232,3 +231,14 @@ async function toggled(offer: PackPlan): Promise<void> {
     </form>
   </div>
 </template>
+
+<style scoped>
+.pack-actions {
+  align-items: flex-start;
+}
+
+.pack-actions:not(:has(.panel-confirm, .problem-notice)) {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+</style>

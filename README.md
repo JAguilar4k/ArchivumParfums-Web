@@ -383,6 +383,7 @@ El registro de asistencia y revisiones previo a la separación está en el READM
 | Parte | Asistente | Qué generó la IA | Qué verificó el equipo |
 |---|---|---|---|
 | Nueva imagen del inicio y logo ([#15](https://github.com/JAguilar4k/ArchivumParfums-Web/issues/15)) | Codex | La ilustración Estela y la disposición adaptable del inicio, el monograma en rombo de la cabecera, el favicon SVG y las pruebas de Vitest y Playwright. | Revisión del equipo pendiente. |
+| Ajustes del panel del dueño | Codex | Los filtros de la agenda, la foto al crear perfumes, la distribución de formularios y acciones, y las pruebas de Vitest y Playwright con la API simulada. | Revisión del equipo pendiente. |
 | Índice de notas de la vitrina | Codex | El filtro alfabético, la consulta pública con caché por tienda, el campo de texto de respaldo y las pruebas de Vitest y Playwright. | Revisión del equipo pendiente. |
 | Rediseño del recomendador | Codex | La vista según el mockup aprobado, los tipos de foto y familia y las pruebas del recomendador. | Revisión del equipo pendiente. |
 | Calendario para reservar citas de prueba | Codex | El calendario mensual, la agenda diaria, el resumen de la cita y las pruebas de reserva y accesibilidad. | Revisión del equipo pendiente. |

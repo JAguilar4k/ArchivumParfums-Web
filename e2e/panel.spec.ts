@@ -27,7 +27,10 @@ for (const colorScheme of ['light', 'dark'] as const) {
       test.setTimeout(120_000)
       await page.setViewportSize({ width, height: width === 1280 ? 960 : 844 })
       await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
-      await page.addInitScript((theme) => localStorage.setItem('archivum.theme', theme), colorScheme)
+      await page.addInitScript((theme) => {
+        localStorage.setItem('archivum.theme', theme)
+        localStorage.setItem('archivum.accesibilidad', JSON.stringify({ contraste: 'alto' }))
+      }, colorScheme)
       await mockApi(page)
 
       // The owner lands on the orders of the store after signing in.
@@ -35,6 +38,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await signIn(page, owner.correo)
       await expect(page.getByRole('heading', { level: 1, name: 'Pedidos' })).toBeVisible()
       await expect(page).toHaveURL(`${panelPath}/pedidos`)
+      await expect(page.locator('html')).toHaveAttribute('data-contraste', 'alto')
       await audit(page, 'Pedidos del panel')
 
       await page.getByRole('link', { name: 'Encargados' }).click()
@@ -59,7 +63,29 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await audit(page, 'Perfume del panel')
       await page.goto(`${panelPath}/perfumes/nuevo`)
       await expect(page.getByRole('heading', { level: 1, name: 'Agregar un perfume' })).toBeVisible()
-      await audit(page, 'Agregar un perfume')
+      const photo = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aV9sAAAAASUVORK5CYII='
+      await page.getByLabel('Archivo de la foto').setInputFiles({
+        name: 'perfume.png',
+        mimeType: 'image/png',
+        buffer: Buffer.from(photo, 'base64'),
+      })
+      await expect(page.getByRole('img', { name: 'Vista previa de la foto' })).toBeVisible()
+      await audit(page, 'Agregar un perfume con foto')
+      await noOverflow(page, 'Agregar un perfume con foto')
+
+      await page.route((url) => url.pathname === '/api/v1/panel/perfumes', (route) =>
+        route.request().method() === 'POST' ? route.fulfill({ status: 201, json: { data: panelPerfume } }) : route.fallback(),
+      )
+      await page.route((url) => url.pathname === `/api/v1/panel/perfumes/${panelPerfume.id}/foto`, (route) => {
+        expect(route.request().method()).toBe('POST')
+        expect(route.request().postDataBuffer()?.toString()).toContain('name="foto"; filename="perfume.png"')
+        return route.fulfill({ status: 201, json: { data: { foto_url: `data:image/png;base64,${photo}` } } })
+      })
+      await page.getByLabel('Marca', { exact: true }).fill(panelPerfume.marca)
+      await page.getByLabel('Nombre', { exact: true }).fill(panelPerfume.nombre)
+      await page.getByRole('button', { name: 'Agregar el perfume' }).click()
+      await expect(page.getByRole('heading', { level: 1, name: panelPerfume.nombre })).toBeVisible()
+      await expect(page.getByRole('status').filter({ hasText: 'se subió su foto' })).toBeVisible()
 
       await page.goto(`${panelPath}/botellas`)
       await expect(page.getByRole('link', { name: 'Oud Nocturno, 100 ml' })).toBeVisible()

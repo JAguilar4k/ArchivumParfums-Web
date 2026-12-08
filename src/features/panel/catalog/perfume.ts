@@ -1,8 +1,21 @@
+import { api } from '@/api/client'
+import { callApi } from '@/api/problem'
 import type { components } from '@/api/schema'
 
 export type PanelPerfume = components['schemas']['PanelPerfume']
 export type PanelVariant = components['schemas']['PanelPerfumeVariant']
 export type PerfumeBody = components['schemas']['StorePerfume']
+
+export function uploadPerfumePhoto(perfume: string, file: File) {
+  const body = new FormData()
+  body.append('foto', file)
+
+  return callApi(() => api.POST('/panel/perfumes/{perfume}/foto', {
+    params: { path: { perfume } },
+    body: { foto: '' },
+    bodySerializer: () => body,
+  }))
+}
 
 export const MOMENTS = [
   { value: 'dia', label: 'Día' },

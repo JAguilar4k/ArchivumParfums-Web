@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 
 import { fakeApi, json, problem } from '@/api/__tests__/fakeApi'
@@ -6,7 +6,10 @@ import { orderOf, ORDER_ID } from '@/features/orders/__tests__/fixtures'
 import { cleanUp, open, page } from '@/features/storefront/__tests__/fixtures'
 import type { PanelBottle } from '../bottles/bottle'
 
-afterEach(cleanUp)
+afterEach(() => {
+  vi.restoreAllMocks()
+  cleanUp()
+})
 
 const BOTTLE_ID = '0193b0d4-0000-7000-8000-0000000000c1'
 
@@ -207,12 +210,13 @@ describe('the panel of the store', () => {
 })
 
 describe('the perfumes of the panel', () => {
+  const created = {
+    id: '0193b0d4-0000-7000-8000-0000000000d1', marca: 'Maison Noctis', nombre: 'Sal Marina', concentracion: null, genero: null,
+    familia: 'Acuática', descripcion: null, notas: { salida: ['Sal', 'Limón'], corazon: [], fondo: ['Ámbar'] },
+    etiquetas: { momento: ['dia'], clima: ['calido'], ocasion: ['Playa'] }, activo: true, presentaciones: [],
+  }
+
   it('creates a perfume with its notes by layer and its labels, then opens it to add presentations', async () => {
-    const created = {
-      id: '0193b0d4-0000-7000-8000-0000000000d1', marca: 'Maison Noctis', nombre: 'Sal Marina', concentracion: null, genero: null,
-      familia: 'Acuática', descripcion: null, notas: { salida: ['Sal', 'Limón'], corazon: [], fondo: ['Ámbar'] },
-      etiquetas: { momento: ['dia'], clima: ['calido'], ocasion: ['Playa'] }, activo: true, presentaciones: [],
-    }
     const { requests } = fakeApi({
       'POST /panel/perfumes': () => json(201, { data: created }),
       [`GET /panel/perfumes/${created.id}`]: () => json(200, { data: created }),
@@ -244,7 +248,67 @@ describe('the perfumes of the panel', () => {
     })
     expect(router.currentRoute.value.name).toBe('panel-perfume')
     expect(wrapper.get('h1').text()).toBe('Sal Marina')
-    expect(wrapper.get('.status-message[role="status"]').text()).toBe('Se agregó Sal Marina. Ahora agrega sus presentaciones y su foto.')
+    expect(wrapper.get('.status-message[role="status"]').text()).toBe('Se agregó Sal Marina. Ahora agrega sus presentaciones y, si quieres, una foto.')
     expect(wrapper.text()).toContain('Sal Marina todavía no tiene presentaciones.')
+    expect(requests.filter((request) => request.method === 'POST')).toHaveLength(1)
+  })
+
+  it.each([false, true])('previews and uploads the photo after creation (retry: %s)', async (retry) => {
+    const revokeObjectURL = vi.fn()
+    vi.stubGlobal('URL', class extends URL {
+      static createObjectURL = () => 'blob:perfume-photo'
+      static revokeObjectURL = revokeObjectURL
+    })
+    const photoUrl = 'https://example.test/sal-marina.png'
+    const path = `/panel/perfumes/${created.id}`
+    let attempts = 0
+    const { requests } = fakeApi({
+      'POST /panel/perfumes': () => json(201, { data: created }),
+      [`GET ${path}`]: () => json(200, { data: created }),
+      [`GET ${path}/presentaciones`]: () => json(200, { data: [] }),
+      [`POST ${path}/foto`]: () => {
+        attempts++
+        return retry && attempts === 1
+          ? problem(503, 'no-disponible', 'No se pudo subir la foto.')
+          : json(201, { data: { foto_url: photoUrl } })
+      },
+    })
+    const { wrapper } = await open('/panel/perfumes/nuevo', 'dueno')
+    const photo = wrapper.get('#perfume-foto')
+    const file = new File(['photo'], 'sal-marina.png', { type: 'image/png' })
+    const append = vi.spyOn(FormData.prototype, 'append')
+    Object.defineProperty(photo.element, 'files', { value: [file] })
+    await photo.trigger('change')
+
+    expect(wrapper.get('img[alt="Vista previa de la foto"]').attributes('src')).toBe('blob:perfume-photo')
+    expect(requests.some((request) => request.method === 'POST')).toBe(false)
+
+    await wrapper.get('#perfume-marca').setValue(created.marca)
+    await wrapper.get('#perfume-nombre').setValue(created.nombre)
+    await wrapper.get('form[aria-labelledby="perfume-datos-titulo"]').trigger('submit')
+    await vi.waitFor(() => expect(wrapper.get('h1').text()).toBe(created.nombre))
+
+    const posts = () => requests.filter((request) => request.method === 'POST')
+    expect(posts().map((request) => new URL(request.url).pathname)).toEqual([
+      '/api/v1/panel/perfumes', `/api/v1${path}/foto`,
+    ])
+    expect(append).toHaveBeenCalledWith('foto', file)
+    expect(posts()[1]?.headers.get('content-type')).toMatch(/^multipart\/form-data; boundary=/)
+
+    const notice = wrapper.get('.panel-perfume > .status-message')
+    expect(notice.text()).toContain(retry ? 'Puedes volver a intentarlo' : 'se subió su foto')
+    expect(wrapper.find('img[alt="Vista previa de la foto"]').exists()).toBe(retry)
+
+    if (retry) {
+      await wrapper.get('form[aria-labelledby="foto-titulo"]').trigger('submit')
+      await flushPromises()
+    }
+
+    expect(posts().map((request) => new URL(request.url).pathname)).toEqual([
+      '/api/v1/panel/perfumes', `/api/v1${path}/foto`, ...(retry ? [`/api/v1${path}/foto`] : []),
+    ])
+    expect(notice.text()).not.toContain('No se pudo subir la foto')
+    expect(wrapper.get('img[alt="Foto nueva de Sal Marina"]').attributes('src')).toBe(photoUrl)
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:perfume-photo')
   })
 })

@@ -61,6 +61,7 @@ const range = computed(() => {
 
 const heading = useTemplateRef<HTMLElement>('heading')
 const notice = ref('')
+const filterNotice = ref('')
 const attendanceProblem = ref<ApiProblem | null>(null)
 const offline = ref(false)
 const refreshFailed = ref(false)
@@ -104,18 +105,34 @@ const step = computed(() => (week.value ? 7 : 1))
 
 /** The same agenda with something else: each link keeps the view, the day and the person it does not change. */
 function queryWith(changes: { vista?: string; fecha?: string; persona?: string }): LocationQueryRaw {
-  const next = { vista: week.value ? 'semana' : '', fecha: textFromQuery(route.query.fecha), persona: person.value, ...changes }
+  const next = { vista: week.value ? 'semana' : '', fecha: textFromQuery(route.query.fecha), persona: filterPerson.value, ...changes }
 
   return { vista: next.vista || undefined, fecha: next.fecha || undefined, persona: next.persona || undefined }
 }
 
-function applyFilter(): void {
-  void router.push({ name: 'agenda', query: queryWith({ fecha: filterDay.value, persona: filterPerson.value }) })
+function changeDay(): void {
+  const date = filterDay.value
+  if (!date) filterDay.value = today.value
+  void router.replace({ name: 'agenda', query: queryWith({ fecha: date }) })
 }
 
-function showRange(): void {
+function changePerson(): void {
+  void router.replace({ name: 'agenda', query: queryWith({ persona: filterPerson.value }) })
+}
+
+watch([() => route.query, today], ([query], [previousQuery]) => {
+  if (route.name !== 'agenda') return
+
   filterDay.value = day.value
   filterPerson.value = person.value
+  if (previousQuery && (query.fecha !== previousQuery.fecha || query.persona !== previousQuery.persona || query.vista !== previousQuery.vista)) {
+    const member = members.data.value?.data.find((item) => item.id === person.value)
+    const selected = member ? `, atiende ${member.nombre}` : isOwner.value && !person.value ? ', todas las personas' : ''
+    filterNotice.value = `Agenda: ${period.value}${selected}.`
+  }
+}, { immediate: true })
+
+function showRange(): void {
   notice.value = ''
   attendanceProblem.value = null
   void agenda.load(range.value)
@@ -243,31 +260,31 @@ onBeforeUnmount(() => {
       </ul>
     </nav>
 
-    <form class="panel-toolbar" aria-label="Elegir los días de la agenda" @submit.prevent="applyFilter">
+    <div v-if="isOwner" class="panel-toolbar">
       <div class="form-field">
-        <label for="agenda-fecha">Día</label>
-        <input id="agenda-fecha" v-model="filterDay" type="date" name="fecha" />
-      </div>
-      <div v-if="isOwner" class="form-field">
         <label for="agenda-persona">Quién atiende</label>
-        <select id="agenda-persona" v-model="filterPerson" name="persona">
+        <select id="agenda-persona" v-model="filterPerson" name="persona" @change="changePerson">
           <option value="">Todas las personas</option>
           <option v-for="member in members.data.value?.data ?? []" :key="member.id" :value="member.id">{{ member.nombre }}</option>
         </select>
       </div>
-      <button type="submit" class="button--secondary">Ver la agenda</button>
-    </form>
+    </div>
 
     <nav class="panel-pages" aria-label="Cambiar de días">
+      <div class="form-field">
+        <label for="agenda-fecha">Día</label>
+        <input id="agenda-fecha" v-model="filterDay" type="date" name="fecha" @change="changeDay" />
+      </div>
       <RouterLink :to="{ name: 'agenda', query: queryWith({ fecha: addDays(day, -step) }) }">{{ week ? 'Semana anterior' : 'Día anterior' }}</RouterLink>
       <RouterLink :to="{ name: 'agenda', query: queryWith({ fecha: '' }) }">Hoy</RouterLink>
       <RouterLink :to="{ name: 'agenda', query: queryWith({ fecha: addDays(day, step) }) }">{{ week ? 'Semana siguiente' : 'Día siguiente' }}</RouterLink>
     </nav>
 
-    <p class="status-message" role="status">
+    <p class="status-message" :class="{ 'visually-hidden': !offline && !notice }" role="status">
       <template v-if="offline">
         {{ refreshFailed ? 'Sin conexión: no se pudo actualizar la agenda. ' : 'Sin conexión: la agenda se pondrá al día cuando vuelva. ' }}
       </template>{{ notice }}
+      <span v-if="filterNotice" class="visually-hidden">{{ filterNotice }}</span>
     </p>
     <button
       v-if="offline && refreshFailed"
@@ -284,7 +301,7 @@ onBeforeUnmount(() => {
     <LoadingState v-if="!zone || agenda.loading" message="Cargando la agenda…" />
     <ErrorState v-else-if="agenda.problem" :problem="agenda.problem" @retry="showRange" />
     <template v-else>
-      <p class="results-summary" role="status">{{ summary }}</p>
+      <p v-if="week || agenda.appointments.length" class="results-summary" role="status">{{ summary }}</p>
       <section v-for="item in days" :key="item.date" class="panel-section" :aria-labelledby="`agenda-${item.date}`">
         <h2 :id="`agenda-${item.date}`" class="agenda__day">{{ item.name }}<template v-if="item.date === today"> (hoy)</template></h2>
         <p v-if="item.appointments.length === 0">Sin citas.</p>
@@ -359,7 +376,13 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .agenda .panel-pages {
+  align-items: end;
+  justify-content: start;
   margin-block-end: 1.25rem;
+}
+
+.agenda .panel-pages a {
+  min-height: 3rem;
 }
 
 .agenda__list {

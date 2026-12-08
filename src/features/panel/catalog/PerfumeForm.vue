@@ -71,7 +71,7 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-  <form ref="form" class="panel-form-cards" aria-labelledby="perfume-datos-titulo" novalidate @submit.prevent="submit">
+  <form ref="form" class="panel-form-cards" :class="{ 'perfume-form--new': !perfume }" aria-labelledby="perfume-datos-titulo" novalidate @submit.prevent="submit">
     <ProblemNotice v-if="problem" :problem="problem" />
     <section class="panel-box" aria-labelledby="perfume-datos-titulo">
       <h2 id="perfume-datos-titulo">Datos del perfume</h2>
@@ -111,6 +111,7 @@ async function submit(): Promise<void> {
         </div>
       </div>
     </section>
+    <slot name="photo" :busy="sending" />
     <section class="panel-box" aria-labelledby="perfume-notas-titulo">
       <h2 id="perfume-notas-titulo">Notas olfativas</h2>
       <!-- The hint names the three layers, so it sits with them in their own group. -->
@@ -172,3 +173,15 @@ async function submit(): Promise<void> {
     </div>
   </form>
 </template>
+
+<style scoped>
+@media (width > 48rem) {
+  .perfume-form--new {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .perfume-form--new > :is(.problem-notice, .panel-form-footer) {
+    grid-column: 1 / -1;
+  }
+}
+</style>
