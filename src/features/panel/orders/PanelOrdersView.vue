@@ -129,6 +129,7 @@ watch([page, state], async (_, previous) => {
               <td class="num">{{ formatColones(order.subtotal) }}</td>
               <td class="num">
                 <template v-if="isClosed(order)">—<span class="visually-hidden">: no se cobra</span></template>
+                <template v-else-if="order.estado === 'pendiente_de_pago'">—<span class="visually-hidden">: falta pagar el adelanto</span></template>
                 <template v-else>{{ formatColones(order.saldo) }}</template>
               </td>
             </tr>
