@@ -6,6 +6,7 @@ import { api } from '@/api/client'
 import { callApi, fieldAttributes, focusFirstInvalidField, groupAttributes, type ApiProblem } from '@/api/problem'
 import type { components } from '@/api/schema'
 import { orderTitle } from '@/features/orders/order'
+import { useSessionStore } from '@/features/session/store'
 import EmptyState from '@/shared/EmptyState.vue'
 import ErrorState from '@/shared/ErrorState.vue'
 import FieldError from '@/shared/FieldError.vue'
@@ -17,6 +18,8 @@ import type { PurchaseOrder } from './purchaseOrder'
 const props = defineProps<{ draft?: PurchaseOrder; headingId?: string }>()
 const emit = defineEmits<{ saved: [order: PurchaseOrder]; cancel: [] }>()
 const sending = defineModel<boolean>('sending', { default: false })
+const session = useSessionStore()
+const canListOrders = computed(() => session.can('orders:manage'))
 
 const id = useId()
 const form = useTemplateRef<HTMLFormElement>('form')
@@ -83,7 +86,9 @@ const visibleLines = computed(() => [
   ...candidates.value,
 ])
 
-watch(page, orders.reload, { immediate: true })
+watch([page, canListOrders], ([, allowed]) => {
+  if (allowed) void orders.reload()
+}, { immediate: true })
 
 function toggleLine(line: PurchaseLine, checked: boolean): void {
   // Indexed errors refer to the previous selection.
@@ -151,7 +156,8 @@ async function submit(): Promise<void> {
           <FieldError :problem="problem" field="proveedor_id" />
         </div>
       </template>
-      <fieldset class="panel-form__full purchase-lines" v-bind="groupAttributes(problem, 'lineas_de_pedido')">
+      <p v-if="!canListOrders" class="field-hint panel-form__full">Para cambiar las líneas de la orden necesitas acceso a los pedidos.</p>
+      <fieldset v-else class="panel-form__full purchase-lines" v-bind="groupAttributes(problem, 'lineas_de_pedido')">
         <legend ref="linesHeading" tabindex="-1">Líneas de pedidos confirmados</legend>
         <FieldError :problem="problem" field="lineas_de_pedido" />
         <p class="field-hint">Selecciona las botellas que quieres incluir en la orden.</p>

@@ -106,13 +106,42 @@ export const customer: Schemas['CurrentAccountResource'] = {
 }
 
 export const demoStore = { id: '0193b0d4-0000-7000-8000-000000000030', slug: storeSlug, nombre: storeProfile.nombre }
-export const owner: Schemas['CurrentAccountResource'] = {
+export const panelPermissions = [
+  { clave: 'business:configure', descripcion: 'Configurar la tienda, sus servicios y horarios' },
+  { clave: 'catalog:manage', descripcion: 'Administrar el catálogo' },
+  { clave: 'appointments:view-all', descripcion: 'Ver todas las citas' },
+  { clave: 'appointments:view-own', descripcion: 'Ver tus citas' },
+  { clave: 'appointments:attendance', descripcion: 'Marcar la asistencia a citas' },
+  { clave: 'appointments:book-for-customer', descripcion: 'Reservar citas para un cliente' },
+  { clave: 'orders:manage', descripcion: 'Administrar los pedidos' },
+  { clave: 'payments:record', descripcion: 'Registrar pagos y reembolsos' },
+  { clave: 'packs:manage', descripcion: 'Administrar los paquetes' },
+  { clave: 'reports:view', descripcion: 'Ver los reportes' },
+]
+export const collaboratorRole: Schemas['RoleResource'] = {
+  id: '0193b0d4-0000-7000-8000-000000000025', nombre: 'Colaborador',
+  permisos: ['appointments:view-own', 'appointments:attendance'],
+}
+export const owner: Schemas['SessionAccountResource'] = {
   ...customer,
   nombre: 'Cuenta Dueña',
   correo: 'duena@example.test',
   rol: 'dueno',
   tienda: demoStore,
   persona_id: '0193b0d4-0000-7000-8000-000000000020',
+  rol_nombre: 'Dueño',
+  permisos: [...panelPermissions.map(({ clave }) => clave).filter((clave) => clave !== 'appointments:view-own'), 'staff:manage'],
+}
+
+export const catalogStaff: Schemas['SessionAccountResource'] = {
+  ...owner,
+  id: '0193b0d4-0000-7000-8000-000000000026',
+  nombre: 'Cuenta de Catálogo',
+  correo: 'catalogo@example.test',
+  rol: 'colaborador',
+  rol_nombre: 'Catálogo',
+  permisos: ['catalog:manage'],
+  persona_id: '0193b0d4-0000-7000-8000-000000000027',
 }
 
 // The administrator of the platform (#347) belongs to no store.
@@ -285,8 +314,8 @@ export const panelServices: Schemas['PanelService'][] = [
 ]
 export const panelHours = { tramos: [1, 2, 3, 4, 5].map((day) => ({ dia_semana: String(day), inicio: '10:00', fin: '18:00' })) }
 export const panelMembers: Schemas['MemberResource'][] = [
-  { id: '0193b0d4-0000-7000-8000-000000000020', nombre: owner.nombre, correo: owner.correo, rol: 'dueno', atiende_citas: true, activo: true },
-  { id: '0193b0d4-0000-7000-8000-000000000021', nombre: 'Leo Colaborador', correo: 'leo@example.test', rol: 'colaborador', atiende_citas: true, activo: true },
+  { id: '0193b0d4-0000-7000-8000-000000000020', nombre: owner.nombre, correo: owner.correo, rol: 'dueno', rol_id: null, rol_nombre: 'Dueño', atiende_citas: true, activo: true },
+  { id: '0193b0d4-0000-7000-8000-000000000021', nombre: 'Leo Colaborador', correo: 'leo@example.test', rol: 'colaborador', rol_id: collaboratorRole.id, rol_nombre: collaboratorRole.nombre, atiende_citas: true, activo: true },
 ]
 export const panelBlocks: Schemas['PanelScheduleBlock'][] = [
   { id: '0193b0d4-0000-7000-8000-000000000071', persona_id: null, inicia_en: '2035-12-24T00:00:00-06:00', termina_en: '2035-12-25T00:00:00-06:00', motivo: 'Nochebuena', origen: 'manual' },

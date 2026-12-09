@@ -1,8 +1,8 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 
 import { fakeApi, json, problem } from '@/api/__tests__/fakeApi'
-import { cleanUp, open } from '@/features/storefront/__tests__/fixtures'
+import { cleanUp, open, profile, STORE } from '@/features/storefront/__tests__/fixtures'
 import { offsetIn } from '../settings/storeTime'
 import { checkAddDrawer } from './addDrawer'
 
@@ -18,6 +18,7 @@ const PROFILE = {
 }
 const PERSON = '0193b0d4-0000-7000-8000-000000000021'
 const MEMBER = { id: PERSON, nombre: 'Leo Colaborador', correo: 'leo@example.test', rol: 'colaborador', atiende_citas: true, activo: true }
+const SHOP_ROLE = { id: '0193b0d4-0000-7000-8000-000000000022', nombre: 'Recepción', permisos: ['appointments:view-all'] }
 
 describe('the settings of the store in the panel', () => {
   it('saves the profile and its settings, and marks a field and an item of a list from a 422', async () => {
@@ -70,6 +71,64 @@ describe('the settings of the store in the panel', () => {
     await wrapper.get('form[aria-labelledby="logo-titulo"]').trigger('submit')
     await flushPromises()
     expect(requests.some((request) => request.url.includes('/logo'))).toBe(false)
+  })
+
+  it('previews and discards a selected logo before uploading while keeping the current logo', async () => {
+    const revokeObjectURL = vi.fn()
+    vi.stubGlobal('URL', class extends URL {
+      static createObjectURL = () => 'blob:logo-preview'
+      static revokeObjectURL = revokeObjectURL
+    })
+    const { requests } = fakeApi({
+      'GET /panel/tienda': () => json(200, { data: PROFILE }),
+      [`GET /tiendas/${STORE}`]: () => json(200, { data: { ...profile, slug: PROFILE.slug } }),
+    })
+    const { wrapper } = await open('/panel/tienda', 'dueno')
+    const form = wrapper.get('form[aria-labelledby="logo-titulo"]')
+    const input = form.get('#tienda-logo')
+    const file = new File(['logo'], 'logo.png', { type: 'image/png' })
+    Object.defineProperty(input.element, 'files', { value: [file], configurable: true })
+    await input.trigger('change')
+
+    expect(form.get('figcaption').text()).toBe('Vista previa del logo nuevo')
+    expect(form.get('figure img').attributes('src')).toBe('blob:logo-preview')
+    const discard = form.get('button[type="button"]')
+    expect(discard.text()).toBe('Descartar')
+    await discard.trigger('click')
+
+    expect(revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:logo-preview')
+    expect(form.get('figcaption').text()).toBe('Logo actual')
+    expect(form.get('figure img').attributes('src')).toBe(profile.logo_url)
+    expect(form.get('[role="status"]').text()).toBe('Se descartó el archivo seleccionado.')
+    expect(document.activeElement).toBe(input.element)
+    expect(form.findAll('button').some((button) => button.text() === 'Descartar')).toBe(false)
+    await form.trigger('submit')
+    await flushPromises()
+    expect(requests.some((request) => request.url.includes('/logo'))).toBe(false)
+  })
+
+  it('takes the logo away after asking and shows that the store has none', async () => {
+    let logo: string | null = 'https://archivos.test/logo.png'
+    const { requests } = fakeApi({
+      'GET /panel/tienda': () => json(200, { data: PROFILE }),
+      [`GET /tiendas/${STORE}`]: () => json(200, { data: { ...profile, slug: PROFILE.slug, logo_url: logo } }),
+      'DELETE /panel/tienda/logo': () => {
+        logo = null
+        return new Response(null, { status: 204 })
+      },
+    })
+    const { wrapper } = await open('/panel/tienda', 'dueno')
+    const form = wrapper.get('form[aria-labelledby="logo-titulo"]')
+    const buttonNamed = (name: string) => form.findAll('button').find((button) => button.text() === name)!
+
+    await buttonNamed('Quitar el logo').trigger('click')
+    expect(requests.some((request) => request.method === 'DELETE')).toBe(false)
+    await buttonNamed('Sí, quitar el logo').trigger('click')
+    await flushPromises()
+
+    expect(form.get('[role="status"]').text()).toBe('Se quitó el logo. La tienda muestra su monograma.')
+    expect(form.find('figure').exists()).toBe(false)
+    expect(document.activeElement).toBe(form.get('#tienda-logo').element)
   })
 
   it('shows "Sin permiso" when the API answers 403', async () => {
@@ -160,6 +219,7 @@ describe('the settings of the store in the panel', () => {
   it('adds a person who attends appointments and clears the password', async () => {
     let added = false
     const { requests } = fakeApi({
+      'GET /panel/roles': () => problem(404, 'no-encontrado', 'No existe esta ruta.'),
       'GET /panel/personal': () => json(200, { data: added ? [MEMBER] : [] }),
       'POST /panel/personal': () => {
         added = true
@@ -189,6 +249,77 @@ describe('the settings of the store in the panel', () => {
 
     await trigger.trigger('click')
     expect(wrapper.get<HTMLInputElement>('#persona-contrasena').element.value).toBe('')
+  })
+
+  it('offers a store role by id and shows its name in the staff list', async () => {
+    const assigned = { ...MEMBER, rol_id: SHOP_ROLE.id, rol_nombre: SHOP_ROLE.nombre }
+    let added = false
+    const { requests } = fakeApi({
+      'GET /panel/roles': () => json(200, { data: [SHOP_ROLE] }),
+      'GET /panel/personal': () => json(200, { data: added ? [assigned] : [] }),
+      'POST /panel/personal': () => {
+        added = true
+        return json(201, { data: assigned })
+      },
+    })
+    const { wrapper } = await open('/panel/personal', 'dueno', ['staff:manage'])
+    await wrapper.get('button[aria-label="Agregar una persona"]').trigger('click')
+    await flushPromises()
+    const drawer = wrapper.get('dialog[open]')
+    expect(drawer.get('#persona-rol').findAll('option').map((option) => option.text())).toEqual(['Elige un rol', 'Dueño', 'Recepción'])
+    await drawer.get('#persona-rol').setValue(SHOP_ROLE.id)
+    await drawer.get('#persona-nombre').setValue(MEMBER.nombre)
+    await drawer.get('#persona-correo').setValue(MEMBER.correo)
+    await drawer.get('#persona-contrasena').setValue('una-frase-inicial-larga')
+    await drawer.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(await requests.find((request) => request.method === 'POST')?.json()).toMatchObject({ rol: SHOP_ROLE.id })
+    expect(wrapper.get('tbody').text()).toContain('Recepción')
+  })
+
+  it('edits staff without resending the role, then warns before changing it to Dueño', async () => {
+    let member = { ...MEMBER, rol_id: SHOP_ROLE.id as string | null, rol_nombre: SHOP_ROLE.nombre }
+    const { requests } = fakeApi({
+      'GET /panel/roles': () => json(200, { data: [SHOP_ROLE] }),
+      ['GET /panel/personal/' + PERSON]: () => json(200, { data: member }),
+      ['PATCH /panel/personal/' + PERSON]: async (request) => {
+        const { nombre, rol } = await request.clone().json()
+        member = rol ? { ...member, nombre, rol, rol_id: null, rol_nombre: 'Dueño' } : { ...member, nombre }
+        return json(200, { data: member })
+      },
+    })
+    const { wrapper } = await open('/panel/personal/' + PERSON, 'dueno', ['staff:manage'])
+    const form = wrapper.get('form[aria-labelledby="persona-datos-titulo"]')
+    const role = form.get<HTMLSelectElement>('select[name="rol"]')
+    expect(role.element.value).toBe(SHOP_ROLE.id)
+    expect(requests.some((request) => request.url.endsWith('/horario'))).toBe(false)
+    await form.get('input[name="nombre"]').setValue('Leo')
+    await form.trigger('submit')
+    await flushPromises()
+
+    const patches = () => requests.filter((request) => request.method === 'PATCH')
+    expect(await patches()[0]?.json()).toEqual({ nombre: 'Leo', atiende_citas: true })
+    await role.setValue('dueno')
+    expect(form.get('[role="alert"]').text()).toBe('Esta persona tendrá que volver a iniciar sesión.')
+    expect(patches()).toHaveLength(1)
+    await form.trigger('submit')
+    await flushPromises()
+
+    expect(await patches()[1]?.json()).toMatchObject({ rol: 'dueno' })
+    expect(wrapper.get('.panel-head__lead').text()).toContain('Dueño')
+  })
+
+  it('asks an owner with old permissions to sign in again on both staff pages', async () => {
+    const { requests } = fakeApi({})
+    const { wrapper, router } = await open('/panel/personal', 'dueno', ['business:configure'])
+    expect(wrapper.get('[role="alert"]').text()).toContain('Cierra sesión y vuelve a iniciarla')
+    expect(wrapper.find('nav[aria-label="Secciones del panel"] a[href="/panel/roles"]').exists()).toBe(true)
+
+    await router.push('/panel/roles')
+    await flushPromises()
+    expect(wrapper.get('[role="alert"]').text()).toContain('Cierra sesión y vuelve a iniciarla')
+    expect(requests.filter((request) => new URL(request.url).pathname.startsWith('/api/v1/panel/'))).toHaveLength(0)
   })
 
   it('lists the blocks of the agenda and only lets edit those written in the panel', async () => {

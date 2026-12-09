@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
-import { owner, panelBottle, panelMembers, panelOrders, panelPath, panelPerfume } from './demo'
+import { catalogStaff, owner, panelBottle, panelMembers, panelOrders, panelPath, panelPerfume } from './demo'
 import { mockApi } from './mockApi'
 import { signIn } from './signIn'
 
@@ -27,6 +27,7 @@ const settingsViews = [
   ['/panel/horarios', 'Horarios'],
   ['/panel/bloqueos?desde=2035-12-01&hasta=2035-12-31', 'Bloqueos de agenda', 'Agregar un bloqueo', 'Quién'],
   ['/panel/personal', 'Personal', 'Agregar una persona', 'Nombre'],
+  ['/panel/roles', 'Roles y permisos', 'Agregar un rol', 'Nombre'],
   [`/panel/personal/${panelMembers[1]!.id}`, panelMembers[1]!.nombre],
   ['/panel/tienda', 'Datos y ajustes'],
 ] as const
@@ -41,7 +42,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
         localStorage.setItem('archivum.theme', theme)
         localStorage.setItem('archivum.accesibilidad', JSON.stringify({ contraste: 'alto' }))
       }, colorScheme)
-      await mockApi(page)
+      const api = await mockApi(page)
 
       // The owner lands on the orders of the store after signing in.
       await page.goto('/iniciar-sesion')
@@ -110,6 +111,19 @@ for (const colorScheme of ['light', 'dark'] as const) {
         if (!addLabel) await expect(page.getByRole('main').locator('form').first()).toBeVisible()
         else await expect(page.getByRole('main').getByRole('table')).toBeVisible()
         await audit(page, name)
+
+        if (path === '/panel/tienda') {
+          const logo = page.getByRole('form', { name: 'Logo' })
+          const file = logo.getByLabel('Archivo del logo')
+          await file.setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: Buffer.from(photo, 'base64') })
+          await expect(logo.getByText('Vista previa del logo nuevo')).toBeVisible()
+          await audit(page, 'Vista previa del logo')
+          await logo.getByRole('button', { name: 'Descartar' }).click()
+          await expect(file).toBeFocused()
+          await expect(file).toHaveValue('')
+          await expect(logo.getByRole('status')).toHaveText('Se descartó el archivo seleccionado.')
+          expect(api.requests.filter((request) => request.method() === 'POST' && request.url().endsWith('/panel/tienda/logo'))).toHaveLength(0)
+        }
 
         if (!addLabel || !firstField) continue
         const add = page.locator('.panel-table-heading').getByRole('button', { name: addLabel })
@@ -191,4 +205,54 @@ test('explains the 409 of an adjustment and keeps the panel within 320 px', asyn
   await adjust.getByRole('button', { name: 'Sí, ajustar' }).click()
   await expect(adjust.getByRole('alert')).toHaveText('La botella no tiene suficientes ml disponibles para esa operación o está vacía.')
   await expect(adjust.getByRole('button', { name: 'Ajustar la botella' })).toBeFocused()
+})
+
+test('creates and edits a role, and explains why an assigned role cannot be deleted', async ({ page }) => {
+  await mockApi(page)
+  await page.goto('/panel/roles')
+  await signIn(page, owner.correo)
+  const menu = page.getByRole('navigation', { name: 'Secciones del panel' })
+  await expect(menu.getByRole('list', { name: 'Tienda' }).getByRole('link', { name: 'Roles y permisos' })).toBeVisible()
+  const fixed = page.getByRole('row').filter({ has: page.getByRole('rowheader', { name: 'Dueño Fijo' }) })
+  await expect(fixed).toContainText('Administrar el catálogo')
+  await expect(fixed.getByRole('button')).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Agregar un rol' }).click()
+  const drawer = page.getByRole('dialog')
+  await drawer.getByRole('textbox', { name: 'Nombre' }).fill('Recepción')
+  await drawer.getByRole('checkbox', { name: 'Ver todas las citas' }).check()
+  await drawer.getByRole('button', { name: 'Guardar el rol' }).click()
+  await expect(drawer).toBeHidden()
+  const created = page.getByRole('row').filter({ has: page.getByRole('rowheader', { name: 'Recepción' }) })
+  await expect(created).toContainText('Ver todas las citas')
+
+  const assigned = page.getByRole('row').filter({ has: page.getByRole('rowheader', { name: 'Colaborador' }) })
+  await assigned.getByRole('button', { name: 'Editar' }).click()
+  await expect(drawer.getByRole('checkbox', { name: 'Ver tus citas' })).toBeChecked()
+  await drawer.getByRole('checkbox', { name: 'Administrar el catálogo' }).check()
+  await expect(drawer.getByRole('alert')).toHaveText('Las personas con este rol tendrán que volver a iniciar sesión.')
+  await drawer.getByRole('button', { name: 'Guardar el rol' }).click()
+  await expect(assigned).toContainText('Administrar el catálogo')
+  await expect(assigned.getByRole('button', { name: 'Editar' })).toBeFocused()
+
+  await assigned.getByRole('button', { name: 'Borrar', exact: true }).click()
+  await expect(assigned.getByRole('button', { name: 'No, volver' })).toBeFocused()
+  await assigned.getByRole('button', { name: 'Sí, borrar' }).click()
+  await expect(assigned.getByRole('alert')).toContainText('Hay personas con este rol.')
+  await expect(assigned.getByRole('rowheader')).toHaveText('Colaborador')
+})
+
+test('opens the first permitted section and guards direct URLs for a custom role', async ({ page }) => {
+  const api = await mockApi(page)
+  await page.goto('/iniciar-sesion')
+  await signIn(page, catalogStaff.correo)
+  await expect(page).toHaveURL('/panel/perfumes')
+  const menu = page.getByRole('navigation', { name: 'Secciones del panel' })
+  await expect(menu.getByRole('link', { name: 'Perfumes', exact: true })).toBeVisible()
+  await expect(menu.getByRole('link', { name: 'Roles y permisos' })).toHaveCount(0)
+  await expect(menu.getByRole('link', { name: 'Agenda', exact: true })).toHaveCount(0)
+
+  await page.goto('/panel/roles')
+  await expect(page.getByRole('heading', { level: 1, name: 'Sin permiso' })).toBeVisible()
+  expect(api.requests.some((request) => request.url().endsWith('/panel/roles'))).toBe(false)
 })

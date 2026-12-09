@@ -57,4 +57,12 @@ const srcset = computed(() => props.variants?.map(({ ancho, url }) => `${url} ${
   height: auto;
   filter: drop-shadow(0 18px 18px rgb(0 0 0 / 55%));
 }
+
+.perfume-art--display .bottle-art {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 84%;
+  height: 84%;
+}
 </style>

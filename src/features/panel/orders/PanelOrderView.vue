@@ -5,6 +5,7 @@ import { RouterLink, useRoute } from 'vue-router'
 import { api } from '@/api/client'
 import { callApi } from '@/api/problem'
 import { isClosed, lineStatusLabel, orderTitle, statusLabel, type Order, type OrderLine } from '@/features/orders/order'
+import { useSessionStore } from '@/features/session/store'
 import ErrorState from '@/shared/ErrorState.vue'
 import LoadingState from '@/shared/LoadingState.vue'
 import MlAmount from '@/shared/MlAmount.vue'
@@ -32,6 +33,7 @@ import {
  * line that screen readers announce says what happened.
  */
 const route = useRoute()
+const session = useSessionStore()
 const orderId = computed(() => String(route.params.pedido))
 
 const detail = useApiData(() =>
@@ -228,10 +230,11 @@ watch(orderId, () => {
             <div v-if="!isClosed(order)" class="panel-amounts__total"><dt>Saldo por cobrar</dt><dd>{{ formatColones(order.saldo) }}</dd></div>
           </dl>
         </section>
-        <ManualPaymentForm v-if="canRecordPayment(order)" :order="order" @recorded="paid" />
+        <!-- Only an owner records a payment on delivery (R29). -->
+        <ManualPaymentForm v-if="session.role === 'dueno' && canRecordPayment(order)" :order="order" @recorded="paid" />
       </div>
 
-      <RefundsSection v-if="mayHaveRefunds(order)" :order="order" />
+      <RefundsSection v-if="session.can('payments:record') && mayHaveRefunds(order)" :order="order" />
     </template>
   </div>
 </template>

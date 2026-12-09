@@ -1,6 +1,6 @@
-/** The "procesando" view asks the API every 3 s, for 2 min (#130). */
 export const POLL_INTERVAL_MS = 3000
-export const POLL_DURATION_MS = 2 * 60 * 1000
+export const POLL_WAIT_NOTICE_MS = 20_000
+export const POLL_DURATION_MS = 5 * 60 * 1000
 
 /** Key in sessionStorage of the payment that went to the gateway. */
 export const PENDING_PAYMENT_KEY = 'archivum.pago-en-curso'
@@ -10,13 +10,10 @@ export const PENDING_PAYMENT_KEY = 'archivum.pago-en-curso'
  * gateway returns to one fixed address of the configuration of the API, which does not name the order or payment.
  * The stored IDs tell the tab what to ask the API. Older tabs may only have the order ID.
  */
-interface PendingOrderPayment {
-  orderId: string
-  paidBefore: number
+export type PendingPayment = ({ orderId: string; paidBefore: number } | { packId: string }) & {
   paymentId?: string
+  gateway?: string
 }
-
-export type PendingPayment = PendingOrderPayment | { packId: string; paymentId?: string }
 
 export function savePendingPayment(payment: PendingPayment): void {
   try {
@@ -35,8 +32,11 @@ export function readPendingPayment(): PendingPayment | null {
       return null
     }
 
-    const { orderId, paidBefore, packId, paymentId } = stored as Record<string, unknown>
-    const payment = typeof paymentId === 'string' && paymentId ? { paymentId } : {}
+    const { orderId, paidBefore, packId, paymentId, gateway } = stored as Record<string, unknown>
+    const payment = {
+      ...(typeof paymentId === 'string' && paymentId ? { paymentId } : {}),
+      ...(typeof gateway === 'string' && gateway ? { gateway } : {}),
+    }
 
     if (typeof packId === 'string' && packId) {
       return { packId, ...payment }

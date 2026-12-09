@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createMemoryHistory, createRouter, type RouteRecordRaw } from 'vue-router'
 
+import { panelRoutes } from '@/features/panel/routes'
 import { redirectTarget, sessionGuard, type SessionState } from '../guards'
 import type { Role } from '../store'
 
@@ -12,19 +13,11 @@ const routes: RouteRecordRaw[] = [
   { path: '/crear-cuenta', name: 'register', component: empty },
   { path: '/sin-permiso', name: 'forbidden', component: empty },
   { path: '/cuenta/citas', name: 'my-appointments', component: empty, meta: { roles: ['cliente'] } },
-  {
-    path: '/panel',
-    meta: { roles: ['dueno'] },
-    children: [
-      { path: '', name: 'panel', component: empty },
-      { path: 'perfumes', name: 'panel-perfumes', component: empty },
-    ],
-  },
-  { path: '/panel/agenda', name: 'agenda', component: empty, meta: { roles: ['dueno', 'colaborador'] } },
+  ...panelRoutes,
 ]
 
-function signedInAs(role: Role | null): SessionState {
-  return { isSignedIn: role !== null, role }
+function signedInAs(role: Role | null, permissions?: string[]): SessionState {
+  return { isSignedIn: role !== null, role, permissions }
 }
 
 async function navigate(path: string, session: SessionState) {
@@ -55,14 +48,30 @@ describe('sessionGuard', () => {
 
   it('lets a staff member into the agenda only', async () => {
     expect((await navigate('/panel/agenda', signedInAs('colaborador'))).name).toBe('agenda')
-    expect((await navigate('/panel', signedInAs('colaborador'))).name).toBe('forbidden')
+    expect((await navigate('/panel', signedInAs('colaborador'))).name).toBe('agenda')
     expect((await navigate('/panel/perfumes', signedInAs('colaborador'))).name).toBe('forbidden')
   })
 
   it('lets the owner into the whole panel, child routes included', async () => {
-    expect((await navigate('/panel', signedInAs('dueno'))).name).toBe('panel')
+    expect((await navigate('/panel', signedInAs('dueno'))).name).toBe('panel-orders')
     expect((await navigate('/panel/perfumes', signedInAs('dueno'))).name).toBe('panel-perfumes')
     expect((await navigate('/panel/agenda', signedInAs('dueno'))).name).toBe('agenda')
+  })
+
+  it('checks each route permission and opens the first permitted section', async () => {
+    const owner = signedInAs('dueno', ['orders:manage', 'staff:manage'])
+    const collaborator = signedInAs('colaborador', ['appointments:view-own', 'appointments:attendance'])
+    const custom = signedInAs('colaborador', ['catalog:manage', 'reports:view'])
+    expect((await navigate('/panel', owner)).name).toBe('panel-orders')
+    expect((await navigate('/panel/roles', owner)).name).toBe('panel-roles')
+    expect((await navigate('/panel/servicios', owner)).name).toBe('forbidden')
+    expect((await navigate('/panel/agenda', collaborator)).name).toBe('agenda')
+    expect((await navigate('/panel/roles', collaborator)).name).toBe('forbidden')
+    expect((await navigate('/panel', custom)).name).toBe('panel-reports')
+    expect((await navigate('/panel/perfumes/uno', custom)).name).toBe('panel-perfume')
+    expect((await navigate('/panel/pedidos/uno', custom)).name).toBe('forbidden')
+    expect((await navigate('/panel/agenda', custom)).name).toBe('forbidden')
+    expect((await navigate('/panel', signedInAs('colaborador', []))).name).toBe('forbidden')
   })
 
   it('sends a signed-in account away from the sign-in and the registration', async () => {

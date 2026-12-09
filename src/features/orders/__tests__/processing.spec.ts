@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 
-import { fakeApi, json, problem } from '@/api/__tests__/fakeApi'
+import { fakeApi, json, pendingResponse, problem } from '@/api/__tests__/fakeApi'
 import { cleanUp, open } from '@/features/storefront/__tests__/fixtures'
-import { PENDING_PAYMENT_KEY, POLL_DURATION_MS, POLL_INTERVAL_MS, savePendingPayment } from '../pendingPayment'
+import { PENDING_PAYMENT_KEY, POLL_DURATION_MS, POLL_INTERVAL_MS, POLL_WAIT_NOTICE_MS, savePendingPayment } from '../pendingPayment'
 import { ORDER_ID, PAYMENT_ID, orderOf, paymentOf } from './fixtures'
 
 const ORDER_PATH = `GET /cuenta/pedidos/${ORDER_ID}`
@@ -23,11 +23,9 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-async function waitPolls(count: number): Promise<void> {
-  for (let poll = 0; poll < count; poll++) {
-    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS)
-    await flushPromises()
-  }
+async function advance(ms = POLL_INTERVAL_MS): Promise<void> {
+  await vi.advanceTimersByTimeAsync(ms)
+  await flushPromises()
 }
 
 describe('"procesando"', () => {
@@ -40,14 +38,14 @@ describe('"procesando"', () => {
     })
 
     const { wrapper } = await open('/pagos/procesando?estado=exito&status=succeeded&token=cs_test_123', 'cliente')
-    await waitPolls(3)
+    await advance(9_000)
 
     expect(wrapper.get('.payment-processing__waiting').text()).toContain('Procesando tu pago…')
-    expect(accountRequests(requests)).toHaveLength(4)
+    expect(accountRequests(requests)).toHaveLength(3)
 
     // The verified notice of the gateway arrives at the API.
     confirmed = true
-    await waitPolls(1)
+    await advance(12_000)
 
     expect(wrapper.find('.payment-processing__waiting').exists()).toBe(false)
     expect(wrapper.get('.payment-processing__done').text()).toBe('Pago confirmado.')
@@ -56,8 +54,8 @@ describe('"procesando"', () => {
     expect(wrapper.get('.payment-processing__done').attributes('role')).toBe('status')
     expect(sessionStorage.getItem(PENDING_PAYMENT_KEY)).toBeNull()
 
-    await waitPolls(2)
-    expect(accountRequests(requests)).toHaveLength(5)
+    await advance(60_000)
+    expect(accountRequests(requests)).toHaveLength(4)
   })
 
   it('announces a rejection when the API marks the payment failed and stops polling', async () => {
@@ -73,7 +71,7 @@ describe('"procesando"', () => {
     expect(sessionStorage.getItem(PENDING_PAYMENT_KEY)).not.toBeNull()
 
     rejected = true
-    await waitPolls(1)
+    await advance()
 
     const status = wrapper.get('.payment-processing__status')
     expect(status.attributes('role')).toBe('status')
@@ -81,7 +79,7 @@ describe('"procesando"', () => {
     expect(wrapper.find('.payment-processing__waiting').exists()).toBe(false)
     expect(sessionStorage.getItem(PENDING_PAYMENT_KEY)).toBeNull()
 
-    await waitPolls(2)
+    await advance(60_000)
     expect(accountRequests(requests).map(({ method, url }) => `${method} ${new URL(url).pathname.slice('/api/v1'.length)}`))
       .toEqual([ORDER_PATH, PAYMENT_PATH, ORDER_PATH, PAYMENT_PATH])
   })
@@ -100,24 +98,84 @@ describe('"procesando"', () => {
     expect(wrapper.get('.payment-processing__status').text()).toBe('Procesando tu pago…')
 
     credited = true
-    await waitPolls(1)
+    await advance()
 
     expect(wrapper.get('.payment-processing__done').text()).toBe('Pago confirmado.')
     expect(accountRequests(requests).filter(({ url }) => url.endsWith(`/pagos/${PAYMENT_ID}`))).toHaveLength(1)
   })
 
-  it('says after 2 min that the payment is still in process and that "Mis pedidos" will show it', async () => {
-    savePendingPayment({ orderId: ORDER_ID, paidBefore: 0 })
+  it('announces the wait at 20 s, spaces queries and stops automatically at 5 min', async () => {
+    savePendingPayment({ orderId: ORDER_ID, paidBefore: 0, gateway: 'paypal' })
     const { requests } = fakeApi({ [ORDER_PATH]: () => json(200, { data: orderOf() }) })
 
     const { wrapper } = await open('/pagos/procesando', 'cliente')
-    await waitPolls(POLL_DURATION_MS / POLL_INTERVAL_MS)
+    await advance(POLL_WAIT_NOTICE_MS - 1)
+    expect(wrapper.get('.payment-processing [role="status"]').text()).toBe('Procesando tu pago…')
+    expect(wrapper.find('.payment-processing button').exists()).toBe(false)
+    expect(accountRequests(requests)).toHaveLength(3)
 
+    await advance(1)
+    expect(wrapper.get('.payment-processing [role="status"]').text()).toBe(
+      'Todavía esperamos la confirmación de PayPal. Puedes cerrar esta página: el pedido se actualizará solo.',
+    )
+    expect(wrapper.get('.payment-processing button').text()).toBe('Consultar de nuevo')
+    expect(wrapper.get('.payment-processing a').text()).toBe('Ver mis pedidos')
+    await advance(1_000)
+    expect(accountRequests(requests)).toHaveLength(4)
+    await advance(23_999)
+    expect(accountRequests(requests)).toHaveLength(4)
+    await advance(1)
+    expect(accountRequests(requests)).toHaveLength(5)
+
+    await advance(POLL_DURATION_MS - 45_000 - 1)
+    expect(wrapper.find('.payment-processing__timeout').exists()).toBe(false)
+    await advance(1)
     expect(wrapper.get('.payment-processing__timeout').text()).toContain('Verás su estado en «Mis pedidos»')
-    expect(accountRequests(requests)).toHaveLength(POLL_DURATION_MS / POLL_INTERVAL_MS + 1)
+    const count = accountRequests(requests).length
+    await advance(60_000)
+    expect(accountRequests(requests)).toHaveLength(count)
+  })
 
-    await waitPolls(2)
-    expect(accountRequests(requests)).toHaveLength(POLL_DURATION_MS / POLL_INTERVAL_MS + 1)
+  it('can check once after the deadline without overlapping requests or restarting polling', async () => {
+    savePendingPayment({ orderId: ORDER_ID, paidBefore: 0 })
+    const reply = pendingResponse()
+    let manual = false
+    const { requests } = fakeApi({ [ORDER_PATH]: () => manual ? reply.promise : json(200, { data: orderOf() }) })
+    const { wrapper } = await open('/pagos/procesando', 'cliente')
+    await advance(POLL_DURATION_MS)
+    const count = accountRequests(requests).length
+
+    manual = true
+    const button = wrapper.get('.payment-processing button')
+    await button.trigger('click')
+    await button.trigger('click')
+    expect(button.attributes('aria-busy')).toBe('true')
+    expect(accountRequests(requests)).toHaveLength(count + 1)
+
+    reply.respond(json(200, { data: orderOf() }))
+    await flushPromises()
+    expect(button.attributes('aria-disabled')).toBeUndefined()
+    await advance(60_000)
+    expect(accountRequests(requests)).toHaveLength(count + 1)
+  })
+
+  it('shows the wait notice and ends automatic checking even when a request is still open', async () => {
+    savePendingPayment({ orderId: ORDER_ID, paidBefore: 0, gateway: 'onvo' })
+    const { requests } = fakeApi({
+      [ORDER_PATH]: ({ signal }) => new Promise((_, reject) => {
+        signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+      }),
+    })
+    const { wrapper } = await open('/pagos/procesando', 'cliente')
+    await advance(POLL_WAIT_NOTICE_MS)
+    expect(wrapper.get('.payment-processing__waiting').text()).toContain('confirmación de ONVO')
+    expect(wrapper.get('.payment-processing button').attributes('aria-disabled')).toBe('true')
+
+    await advance(POLL_DURATION_MS - POLL_WAIT_NOTICE_MS)
+    const [request] = accountRequests(requests)
+    expect(request?.signal.aborted).toBe(true)
+    expect(wrapper.get('.payment-processing__timeout').text()).toContain('Tu pago sigue en proceso.')
+    expect(wrapper.get('.payment-processing button').attributes('aria-disabled')).toBeUndefined()
   })
 
   it('waits for the balance of an order that was already paid in part', async () => {
@@ -129,7 +187,7 @@ describe('"procesando"', () => {
     expect(wrapper.find('.payment-processing__waiting').exists()).toBe(true)
 
     paid = 134500
-    await waitPolls(1)
+    await advance()
 
     expect(wrapper.get('.payment-processing__done').text()).toBe('Pago confirmado.')
   })
@@ -152,7 +210,7 @@ describe('"procesando"', () => {
     const { wrapper } = await open('/pagos/procesando', 'cliente')
     expect(wrapper.find('.payment-processing__waiting').exists()).toBe(true)
 
-    await waitPolls(1)
+    await advance()
 
     expect(wrapper.get('.payment-processing__closed').text()).toBe(
       'El pedido está «Vencido sin pago», así que el pago no se aplicó.',
@@ -164,7 +222,7 @@ describe('"procesando"', () => {
     const { requests } = fakeApi({ [ORDER_PATH]: () => problem(404, 'no-encontrado', 'Ese pedido o esa línea no existe.') })
 
     const { wrapper } = await open('/pagos/procesando', 'cliente')
-    await waitPolls(2)
+    await advance(60_000)
 
     // The page keeps its only heading of level 1 and says the problem in its status line.
     expect(wrapper.findAll('.payment-processing h1').map((title) => title.text())).toEqual(['Pago del pedido'])

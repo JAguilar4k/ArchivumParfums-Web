@@ -6,6 +6,7 @@ import { api } from '@/api/client'
 import { callApi, fieldAttributes, focusFirstInvalidField, type ApiProblem } from '@/api/problem'
 import type { components } from '@/api/schema'
 import { formatDay, formatHour, todayIn } from '@/features/appointments/time'
+import { useSessionStore } from '@/features/session/store'
 import AddButton from '@/shared/AddButton.vue'
 import EmptyState from '@/shared/EmptyState.vue'
 import ErrorState from '@/shared/ErrorState.vue'
@@ -28,17 +29,21 @@ type Block = components['schemas']['PanelScheduleBlock']
  */
 const route = useRoute()
 const router = useRouter()
+const session = useSessionStore()
+const canListStaff = computed(() => session.can('staff:manage'))
 
 const profile = useApiData(() => callApi(() => api.GET('/panel/tienda')))
 const members = useApiData(() => callApi(() => api.GET('/panel/personal')))
 void profile.reload()
-void members.reload()
+watch(canListStaff, (allowed) => {
+  if (allowed) void members.reload()
+}, { immediate: true })
 
 const zone = computed(() => profile.data.value?.data.zona_horaria ?? 'America/Costa_Rica')
 const today = computed(() => todayIn(zone.value))
 const from = computed(() => textFromQuery(route.query.desde) || today.value)
 const until = computed(() => textFromQuery(route.query.hasta) || addDays(from.value, 30))
-const person = computed(() => textFromQuery(route.query.persona))
+const person = computed(() => canListStaff.value ? textFromQuery(route.query.persona) : '')
 
 const blocks = useApiData(
   () =>
@@ -178,7 +183,7 @@ watch([from, until, person], async () => {
         <label for="bloqueos-hasta">Hasta el día</label>
         <input id="bloqueos-hasta" v-model="filterUntil" type="date" name="hasta" />
       </div>
-      <div class="form-field">
+      <div v-if="canListStaff" class="form-field">
         <label for="bloqueos-persona">Persona</label>
         <select id="bloqueos-persona" v-model="filterPerson" name="persona">
           <option value="">Todas</option>
@@ -255,6 +260,9 @@ watch([from, until, person], async () => {
             <select id="bloqueo-persona" v-model="persona" name="persona_id" v-bind="fieldAttributes(problem, 'persona_id')">
               <option value="">Toda la tienda</option>
               <option v-for="member in members.data.value?.data ?? []" :key="member.id" :value="member.id">{{ member.nombre }}</option>
+              <option v-if="editing?.persona_id && !members.data.value?.data.some((member) => member.id === editing?.persona_id)" :value="editing.persona_id">
+                Una persona
+              </option>
             </select>
             <FieldError :problem="problem" field="persona_id" />
           </div>

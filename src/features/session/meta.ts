@@ -1,4 +1,5 @@
 import type { Role } from './store'
+import type { PanelPermission } from './panelAccess'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -7,6 +8,8 @@ declare module 'vue-router' {
      * child route inherits the roles of its parent.
      */
     roles?: readonly Role[]
+    /** At least one of these permissions is needed to open the section. */
+    permissions?: readonly PanelPermission[]
   }
 }
 

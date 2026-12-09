@@ -11,7 +11,7 @@ import { useSessionStore } from './store'
  * - The saved session comes back when the browser opens and stays in sync with other tabs.
  * - A 401 to a request with a token ends the session and opens the sign-in,
  *   which returns to the route that was open.
- * - Every navigation goes through the guard by role.
+ * - Every navigation goes through the session guard.
  */
 export function installSession(router: Router): void {
   const session = useSessionStore()

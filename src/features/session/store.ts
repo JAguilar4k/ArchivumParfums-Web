@@ -4,9 +4,11 @@ import { computed, onScopeDispose, ref } from 'vue'
 import { api, setTokenProvider } from '@/api/client'
 import { callApi, type ApiProblem } from '@/api/problem'
 import type { components } from '@/api/schema'
+import { hasPanelPermission, needsStaffSignIn, visiblePanelGroups, type PanelPermission } from './panelAccess'
 
 /** The account that owns the token, from `GET /cuenta`. */
-export type Account = components['schemas']['CurrentAccountResource']
+export type Account = components['schemas']['CurrentAccountResource'] &
+  Partial<Pick<components['schemas']['SessionAccountResource'], 'rol_nombre' | 'permisos'>>
 
 export type Role = Account['rol']
 
@@ -58,6 +60,19 @@ export const useSessionStore = defineStore('session', () => {
 
   const isSignedIn = computed(() => token.value !== null && account.value !== null)
   const role = computed<Role | null>(() => account.value?.rol ?? null)
+  const permissions = computed(() => account.value?.permisos)
+  const panelSession = computed(() => ({ role: role.value, permissions: permissions.value }))
+  const refreshStaffSession = computed(() => needsStaffSignIn(panelSession.value))
+  const panelEntry = computed(() => {
+    const links = visiblePanelGroups(panelSession.value).flatMap((group) => group.links)
+    if (links.length === 0) return null
+    if (links.length === 1 && links[0]?.name === 'agenda' && !can('appointments:view-all')) return 'agenda'
+    return 'panel'
+  })
+
+  function can(permission: PanelPermission): boolean {
+    return hasPanelPermission(panelSession.value, permission)
+  }
 
   // Every request of the api client carries the token of this session.
   setTokenProvider(() => token.value)
@@ -313,6 +328,10 @@ export const useSessionStore = defineStore('session', () => {
     account,
     isSignedIn,
     role,
+    permissions,
+    panelEntry,
+    refreshStaffSession,
+    can,
     signIn,
     signOut,
     reloadAccount,

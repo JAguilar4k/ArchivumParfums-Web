@@ -184,6 +184,7 @@ function preloadShowcase(): void {
       <div class="detail-columns">
         <figure class="detail-figure">
           <PerfumeArt
+            class="perfume-art--display"
             :id="perfume.id"
             :family="perfume.familia"
             :photo="perfume.foto_url"
@@ -354,7 +355,6 @@ function preloadShowcase(): void {
 }
 
 .detail-figure {
-  --bottle-width: 17rem;
   position: sticky;
   inset-block-start: var(--sticky-header-offset, 9rem);
   min-width: 0;
@@ -525,7 +525,7 @@ function preloadShowcase(): void {
 
 @media (max-width: 43rem) {
   .detail-columns { grid-template-columns: minmax(0, 1fr); gap: .75rem; }
-  .detail-figure { position: static; --bottle-width: 9rem; }
+  .detail-figure { position: static; }
   .detail-figure .perfume-art { aspect-ratio: 4 / 3; }
   .detail-info { padding-block-start: .25rem; gap: .875rem; }
   .detail-offer__label { min-height: 4rem; font-size: .875rem; }

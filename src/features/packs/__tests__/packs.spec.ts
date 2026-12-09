@@ -1,7 +1,7 @@
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { fakeApi, json, problem } from '@/api/__tests__/fakeApi'
+import { fakeApi, json, pendingResponse, problem } from '@/api/__tests__/fakeApi'
 import type { components } from '@/api/schema'
 import { useCartStore } from '@/features/cart/store'
 import { PENDING_PAYMENT_KEY, POLL_INTERVAL_MS, readPendingPayment } from '@/features/orders/pendingPayment'
@@ -134,12 +134,61 @@ describe('decant packs', () => {
     for (const post of posts) {
       expect(await post.json()).toEqual({ medio: 'sinpe_movil', pasarela: 'onvo' })
     }
-    expect(readPendingPayment()).toEqual({ packId: pack.id })
+    expect(readPendingPayment()).toEqual({ packId: pack.id, gateway: 'onvo' })
+  })
+
+  it('announces payment preparation and submits one purchase for a double click', async () => {
+    const reply = pendingResponse()
+    const { requests } = fakeApi({
+      ...publicRoutes,
+      [purchasePath]: () => reply.promise,
+    })
+    const { wrapper } = await open(storePacks, 'cliente')
+    await wrapper.get('input[value="paypal"]').setValue(true)
+    const buy = wrapper.get('.pay-order > button')
+    await buy.trigger('click')
+    await buy.trigger('click')
+
+    expect(requests.filter(({ method }) => method === 'POST')).toHaveLength(1)
+    expect(buy.attributes('aria-disabled')).toBe('true')
+    expect(buy.attributes('aria-busy')).toBe('true')
+    expect(wrapper.get('.pay-order [role="status"]').text()).toBe('Preparando el pago con PayPal…')
+
+    reply.respond(json(201, { data: { ...purchase, pago: paymentOf({ estado: 'fallido', pasarela: 'paypal', url_pago: null }) } }))
+    await flushPromises()
+    expect(buy.attributes('aria-disabled')).toBeUndefined()
+    expect(wrapper.get('.pay-order [role="alert"]').text()).toBe('PayPal no aceptó este cobro. Intenta de nuevo o prueba con otro método.')
+    expect(readPendingPayment()).toBeNull()
+  })
+
+  it.each([
+    ['vencido', 'El intento de pago con ONVO venció. Intenta de nuevo o elige otro método.'],
+    ['pendiente', 'ONVO no devolvió un enlace para pagar. Intenta de nuevo o elige otro método.'],
+  ] as const)('keeps the pack purchase open for a %s attempt without a checkout', async (estado, message) => {
+    const { requests } = fakeApi({
+      ...publicRoutes,
+      [purchasePath]: () => json(201, { data: { ...purchase, pago: paymentOf({ estado, url_pago: null }) } }),
+    })
+    const { wrapper, router } = await open(storePacks, 'cliente')
+    const buy = wrapper.get('.pay-order > button')
+    await buy.trigger('click')
+    await flushPromises()
+    expect(wrapper.get('.pay-order [role="alert"]').text()).toBe(message)
+    expect(router.currentRoute.value.path).toBe(storePacks)
+    expect(buy.attributes('aria-disabled')).toBeUndefined()
+    expect(readPendingPayment()).toBeNull()
+    expect(leaveTo).not.toHaveBeenCalled()
+
+    await buy.trigger('click')
+    await flushPromises()
+    const keys = requests.filter(({ method }) => method === 'POST').map(({ headers }) => headers.get('Idempotency-Key'))
+    expect(keys).toHaveLength(2)
+    expect(keys[0] === keys[1]).toBe(estado === 'pendiente')
   })
 
   it('preselects PayPal, announces the API amount in dollars and waits for the customer to continue', async () => {
     const checkout = 'https://www.sandbox.paypal.com/checkoutnow?token=prueba'
-    const payment = paymentOf({ monto: plan.precio, moneda_cobrada: 'USD', monto_cobrado: 5882, url_pago: checkout })
+    const payment = paymentOf({ pasarela: 'paypal', monto: plan.precio, moneda_cobrada: 'USD', monto_cobrado: 5882, url_pago: checkout })
     fakeApi({
       ...publicRoutes,
       [`GET /tiendas/${STORE}`]: () => json(200, { data: { ...profile, pasarela_por_defecto: 'paypal' } }),
@@ -176,7 +225,7 @@ describe('decant packs', () => {
     expect(router.currentRoute.value.name).toBe('payment-processing')
     expect(wrapper.get('main h1').text()).toBe('Pago del paquete')
     expect(wrapper.get('.payment-processing__status').text()).toBe('Procesando tu pago…')
-    expect(readPendingPayment()).toEqual({ packId: pack.id, paymentId: payment.id })
+    expect(readPendingPayment()).toEqual({ packId: pack.id, paymentId: payment.id, gateway: 'onvo' })
 
     state = 'activo'
     await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS)

@@ -1,18 +1,17 @@
 import type { RouteLocationNormalized, RouteLocationRaw } from 'vue-router'
 
-import type { Role } from './store'
+import { firstPanelSection, hasPanelPermission, needsStaffSignIn, type PanelSession } from './panelAccess'
 import './meta'
 
 /** What the guard needs to know about the session. */
-export interface SessionState {
+export interface SessionState extends PanelSession {
   isSignedIn: boolean
-  role: Role | null
 }
 
 /**
  * Decides where a navigation goes (#126): a visitor who opens a route with
  * roles goes to the sign-in, and comes back to it after signing in; a signed-in
- * account whose role is not listed sees "Sin permiso", and one that opens the
+ * account without access to the section sees "Sin permiso", and one that opens the
  * sign-in or the registration (#194) goes home. The guards only help the
  * navigation: the API decides the permissions (#102, #104).
  */
@@ -32,6 +31,17 @@ export function sessionGuard(to: RouteLocationNormalized, session: SessionState)
   }
 
   if (!session.role || !roles.includes(session.role)) {
+    return { name: 'forbidden' }
+  }
+
+  if (to.name === 'panel') {
+    return { name: firstPanelSection(session) ?? 'forbidden' }
+  }
+
+  const permissions = to.meta.permissions
+  if (permissions && !permissions.some((permission) => hasPanelPermission(session, permission))) {
+    if (permissions.includes('staff:manage') && needsStaffSignIn(session)) return true
+
     return { name: 'forbidden' }
   }
 
