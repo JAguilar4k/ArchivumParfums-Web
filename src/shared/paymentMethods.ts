@@ -37,3 +37,30 @@ export type PaymentMethodId = keyof typeof paymentMethods
 export function defaultPaymentMethod(gateway?: string | null): PaymentMethodId {
   return gateway === 'paypal' ? 'paypal' : 'card'
 }
+
+export function paymentGatewayName(gateway?: string | null): string | null {
+  if (gateway === 'onvo') return 'ONVO'
+  if (gateway === 'paypal') return 'PayPal'
+  return null
+}
+
+export function paymentStartError(
+  payment: Pick<components['schemas']['PaymentResource'], 'estado' | 'url_pago' | 'consulta_pendiente' | 'pasarela'>,
+  retryHint = 'Intenta de nuevo o prueba con otro método.',
+): string {
+  const name = paymentGatewayName(payment.pasarela) ?? 'La pasarela de pago'
+
+  if (payment.estado === 'fallido') {
+    return `${name} no aceptó este cobro. ${retryHint}`
+  }
+
+  if (payment.estado === 'vencido') {
+    return `El intento de pago con ${name} venció. Intenta de nuevo o elige otro método.`
+  }
+
+  if (payment.estado === 'pendiente' && !payment.url_pago && !payment.consulta_pendiente) {
+    return `${name} no devolvió un enlace para pagar. Intenta de nuevo o elige otro método.`
+  }
+
+  return ''
+}

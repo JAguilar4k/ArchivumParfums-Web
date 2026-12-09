@@ -6,19 +6,21 @@ import { api } from '@/api/client'
 import { callApi, type ApiProblem } from '@/api/problem'
 import { loadCustomerPacks } from '@/features/packs/customerPacks'
 import { usePageTitle } from '@/shared/pageChanges'
+import { paymentGatewayName } from '@/shared/paymentMethods'
 import { statusLabel, type Order } from './order'
 import OrderSummary from './OrderSummary.vue'
-import { clearPendingPayment, POLL_DURATION_MS, POLL_INTERVAL_MS, readPendingPayment } from './pendingPayment'
+import { clearPendingPayment, POLL_DURATION_MS, POLL_INTERVAL_MS, POLL_WAIT_NOTICE_MS, readPendingPayment, type PendingPayment } from './pendingPayment'
 
 /**
  * "Procesando" (#130): the gateway returns here, to the address of PAYMENTS_RETURN_URL in the API. The view asks
  * `GET /cuenta/pedidos/{pedido}` to see whether the API credited the order. It also reads the payment because a
- * rejected attempt can leave its order waiting for another payment. After 2 min it says the payment is still in
- * process. The verified notice (#94) or reconciliation (#96) handles settlement on the server.
+ * rejected attempt can leave its order waiting for another payment. The verified notice (#94) or reconciliation
+ * (#96) handles settlement on the server.
  * Every state is said in one line that is always in the page, so screen readers announce each change, and a problem
  * is said there too, without a second heading of level 1.
  */
 type State = 'waiting' | 'confirmed' | 'closed' | 'declined' | 'expired' | 'timeout' | 'missing' | 'failed'
+const MAX_POLL_INTERVAL_MS = 30_000
 
 const pending = readPendingPayment()
 const isPackPayment = pending !== null && 'packId' in pending
@@ -29,9 +31,14 @@ const state = ref<State>(pending ? 'waiting' : 'missing')
 const order = ref<Order | null>(null)
 const closedPack = ref('')
 const problem = ref<ApiProblem | null>(null)
-let timer: ReturnType<typeof setTimeout> | null = null
-let elapsed = 0
-let stopped = false
+const gateway = ref(paymentGatewayName(pending?.gateway))
+const longWait = ref(false)
+const checking = ref(false)
+let pollTimer: ReturnType<typeof setTimeout> | undefined
+let noticeTimer: ReturnType<typeof setTimeout> | undefined
+let deadlineTimer: ReturnType<typeof setTimeout> | undefined
+let controller: AbortController | undefined
+let interval = POLL_INTERVAL_MS
 
 const STATE_CLASSES: Record<State, string> = {
   waiting: 'payment-processing__waiting',
@@ -47,6 +54,9 @@ const STATE_CLASSES: Record<State, string> = {
 const statusText = computed(() => {
   switch (state.value) {
     case 'waiting':
+      if (longWait.value) {
+        return `Todavía esperamos la confirmación de ${gateway.value ?? 'la pasarela'}. Puedes cerrar esta página: ${isPackPayment ? 'el paquete' : 'el pedido'} se actualizará solo.`
+      }
       return 'Procesando tu pago…'
     case 'confirmed':
       return isPackPayment ? 'Pago confirmado. Tu paquete está activo.' : 'Pago confirmado.'
@@ -85,15 +95,11 @@ function failureText(found: ApiProblem | null): string {
   return found?.message ?? ''
 }
 
-async function check(): Promise<void> {
-  if (!pending) {
-    return
-  }
-
+async function checkPayment(pending: PendingPayment, signal: AbortSignal): Promise<void> {
   let lookupProblem: ApiProblem | null
   if ('packId' in pending) {
-    const outcome = await loadCustomerPacks()
-    if (stopped) return
+    const outcome = await loadCustomerPacks(signal)
+    if (signal.aborted) return
 
     lookupProblem = outcome.problem
     const pack = outcome.data?.data.find(({ id }) => id === pending.packId)
@@ -114,9 +120,9 @@ async function check(): Promise<void> {
     }
   } else {
     const outcome = await callApi(() =>
-      api.GET('/cuenta/pedidos/{pedido}', { params: { path: { pedido: pending.orderId } } }),
+      api.GET('/cuenta/pedidos/{pedido}', { params: { path: { pedido: pending.orderId } }, signal }),
     )
-    if (stopped) return
+    if (signal.aborted) return
 
     lookupProblem = outcome.problem
     if (outcome.data) {
@@ -142,43 +148,70 @@ async function check(): Promise<void> {
     return
   }
 
-  const paymentId = pending.paymentId
+  const { paymentId } = pending
+  if (!paymentId) return
 
-  if (paymentId) {
-    const payment = await callApi(() => api.GET('/cuenta/pagos/{pago}', { params: { path: { pago: paymentId } } }))
+  const payment = await callApi(() =>
+    api.GET('/cuenta/pagos/{pago}', { params: { path: { pago: paymentId } }, signal }),
+  )
+  if (signal.aborted) return
 
-    if (stopped) {
-      return
-    }
-
-    const status = payment.data?.data.estado
-
-    if (status === 'fallido' || status === 'vencido') {
-      state.value = status === 'fallido' ? 'declined' : 'expired'
-      clearPendingPayment()
-
-      return
-    }
+  const result = payment.data?.data
+  gateway.value ??= paymentGatewayName(result?.pasarela)
+  if (result?.estado === 'fallido' || result?.estado === 'vencido') {
+    state.value = result.estado === 'fallido' ? 'declined' : 'expired'
+    clearPendingPayment()
   }
-
-  if (elapsed >= POLL_DURATION_MS) {
-    state.value = 'timeout'
-
-    return
-  }
-
-  elapsed += POLL_INTERVAL_MS
-  timer = setTimeout(() => void check(), POLL_INTERVAL_MS)
 }
 
-onMounted(() => void check())
+function clearTimers(): void {
+  clearTimeout(pollTimer)
+  clearTimeout(noticeTimer)
+  clearTimeout(deadlineTimer)
+}
+
+async function check(): Promise<void> {
+  if (!pending || checking.value) return
+
+  clearTimeout(pollTimer)
+  const request = new AbortController()
+  controller = request
+  checking.value = true
+  const manualTimer = state.value === 'timeout'
+    ? setTimeout(() => request.abort(), MAX_POLL_INTERVAL_MS)
+    : undefined
+
+  try {
+    await checkPayment(pending, request.signal)
+  } finally {
+    clearTimeout(manualTimer)
+    checking.value = false
+    controller = undefined
+  }
+
+  if (state.value === 'waiting' && !request.signal.aborted) {
+    pollTimer = setTimeout(() => void check(), interval)
+    interval = Math.min(interval * 2, MAX_POLL_INTERVAL_MS)
+  } else {
+    clearTimers()
+  }
+}
+
+onMounted(() => {
+  if (!pending) return
+
+  noticeTimer = setTimeout(() => { longWait.value = true }, POLL_WAIT_NOTICE_MS)
+  deadlineTimer = setTimeout(() => {
+    clearTimers()
+    state.value = 'timeout'
+    controller?.abort()
+  }, POLL_DURATION_MS)
+  void check()
+})
 
 onUnmounted(() => {
-  stopped = true
-
-  if (timer) {
-    clearTimeout(timer)
-  }
+  clearTimers()
+  controller?.abort()
 })
 </script>
 
@@ -186,11 +219,23 @@ onUnmounted(() => {
   <div class="page payment-processing">
     <h1>{{ heading }}</h1>
     <p class="payment-processing__status" :class="STATE_CLASSES[state]" role="status">{{ statusText }}</p>
-    <p v-if="state === 'waiting'" class="payment-processing__hint">
-      Esta página se actualiza sola cuando la pasarela confirme el pago a la tienda. Puede tardar hasta 2 minutos.
+    <p v-if="state === 'waiting' && !longWait" class="payment-processing__hint">
+      Esta página se actualiza sola cuando la pasarela confirme el pago a la tienda.
     </p>
     <OrderSummary v-if="state === 'confirmed' && order" :order="order" />
-    <RouterLink v-if="isPackPayment" :to="{ name: 'my-packs' }" class="action-link">Ver mis paquetes</RouterLink>
-    <RouterLink v-else :to="{ name: 'orders' }" class="action-link">Ver mis pedidos</RouterLink>
+    <div class="form-actions">
+      <button
+        v-if="(state === 'waiting' && longWait) || state === 'timeout'"
+        type="button"
+        class="button--secondary"
+        :aria-disabled="checking || undefined"
+        :aria-busy="checking"
+        @click="check"
+      >
+        Consultar de nuevo
+      </button>
+      <RouterLink v-if="isPackPayment" :to="{ name: 'my-packs' }" class="action-link">Ver mis paquetes</RouterLink>
+      <RouterLink v-else :to="{ name: 'orders' }" class="action-link">Ver mis pedidos</RouterLink>
+    </div>
   </div>
 </template>

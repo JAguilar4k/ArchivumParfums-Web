@@ -148,6 +148,27 @@ test('reports an API-declined payment while the order still awaits payment', asy
   await expect(page.getByRole('link', { name: /^Elegir cómo pagar/ })).toBeVisible()
 })
 
+test('keeps the order open after the gateway rejects creation and lets the customer pay with another method', async ({ page }) => {
+  await mockApi(page, { rejectFirstPayment: true })
+  const order = `${ordersPath}/${demoOrder.id}`
+  await page.goto(order)
+  await signIn(page)
+  await expect(page).toHaveURL(order)
+
+  const pay = page.getByRole('button', { name: /^Pagar/ })
+  await pay.click()
+  await expect(page.getByRole('alert')).toHaveText('ONVO no aceptó este cobro. Prueba con otro método o con un pedido más pequeño.')
+  await expect(page).toHaveURL(order)
+  await expect(pay).toBeEnabled()
+  await expect(pay).toBeFocused()
+
+  await page.getByRole('radio', { name: 'PayPal' }).check()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await pay.click()
+  await page.getByRole('button', { name: 'Continuar al pago' }).click()
+  await expect(page).toHaveURL('/pagos/procesando?estado=exito')
+})
+
 test('registers after accepting privacy and keeps session and role guards functional', async ({ page }) => {
   const api = await mockApi(page)
   await page.goto(ordersPath)

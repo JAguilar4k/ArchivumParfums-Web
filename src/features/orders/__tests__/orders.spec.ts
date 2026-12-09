@@ -78,13 +78,15 @@ describe('an order', () => {
     expect(requests.filter((request) => request.method === 'POST')).toHaveLength(1)
     // aria-disabled and not disabled: the button keeps the focus while it waits.
     expect(button.attributes('aria-disabled')).toBe('true')
+    expect(button.attributes('aria-busy')).toBe('true')
+    expect(wrapper.get('.pay-order [role="status"]').text()).toBe('Preparando el pago con ONVO…')
 
     answer(json(201, { data: paymentOf() }))
     await flushPromises()
 
     expect(leaveTo).toHaveBeenCalledExactlyOnceWith('https://checkout.onvopay.com/pay/cs_test_123')
     expect(JSON.parse(sessionStorage.getItem(PENDING_PAYMENT_KEY) ?? 'null')).toEqual({
-      orderId: ORDER_ID, paidBefore: 0, paymentId: PAYMENT_ID,
+      orderId: ORDER_ID, paidBefore: 0, paymentId: PAYMENT_ID, gateway: 'onvo',
     })
   })
 
@@ -173,6 +175,7 @@ describe('an order', () => {
 
     expect(plain(wrapper.get('.pay-order__foreign').text())).toContain('se te cobrarán USD 141,18 por ₡72 000')
     expect(document.activeElement).toBe(wrapper.get('.pay-order__foreign button').element)
+    expect(wrapper.get('.pay-order > button').attributes('aria-disabled')).toBe('true')
     expect(leaveTo).not.toHaveBeenCalled()
 
     await wrapper.get('.pay-order__foreign button').trigger('click')
@@ -238,6 +241,72 @@ describe('an order', () => {
       expect(wrapper.get('.payment-processing__status').text()).toBe('Pago confirmado.')
     })
     expect(leaveTo).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['fallido', 'ONVO no aceptó este cobro. Prueba con otro método o con un pedido más pequeño.'],
+    ['vencido', 'El intento de pago con ONVO venció. Intenta de nuevo o elige otro método.'],
+    ['pendiente', 'ONVO no devolvió un enlace para pagar. Intenta de nuevo o elige otro método.'],
+  ] as const)('keeps the order open when payment creation returns %s without a checkout', async (estado, message) => {
+    const { requests } = fakeApi({
+      [PROFILE_PATH]: () => json(200, { data: profile }),
+      [`GET ${ORDER_PATH}`]: () => json(200, { data: orderOf() }),
+      [`POST ${ORDER_PATH}/pagos`]: () => json(201, { data: paymentOf({ estado, url_pago: null }) }),
+    })
+    const { wrapper, router } = await open(ORDER_PATH, 'cliente')
+    const pay = wrapper.get('.pay-order > button')
+    await pay.trigger('click')
+    await flushPromises()
+
+    expect(wrapper.get('.pay-order [role="alert"]').text()).toBe(message)
+    expect(router.currentRoute.value.path).toBe(ORDER_PATH)
+    expect(pay.attributes('aria-disabled')).toBeUndefined()
+    expect(pay.attributes('aria-busy')).toBe('false')
+    expect(sessionStorage.getItem(PENDING_PAYMENT_KEY)).toBeNull()
+    expect(leaveTo).not.toHaveBeenCalled()
+
+    await pay.trigger('click')
+    await flushPromises()
+    expect(requests.filter(({ method }) => method === 'POST')).toHaveLength(2)
+    await wrapper.get('input[value="paypal"]').setValue(true)
+    expect(wrapper.find('.pay-order [role="alert"]').exists()).toBe(false)
+  })
+
+  it('checks the status when the API is still verifying a pending charge without a checkout', async () => {
+    const payment = paymentOf({ estado: 'pendiente', url_pago: null, consulta_pendiente: true })
+    fakeApi({
+      [PROFILE_PATH]: () => json(200, { data: profile }),
+      [`GET ${ORDER_PATH}`]: () => json(200, { data: orderOf() }),
+      [`POST ${ORDER_PATH}/pagos`]: () => json(202, { data: payment }),
+      [`GET /cuenta/pagos/${payment.id}`]: () => json(202, { data: payment }),
+    })
+    const { wrapper, router } = await open(ORDER_PATH, 'cliente')
+    await wrapper.get('.pay-order > button').trigger('click')
+
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('payment-processing'))
+    expect(wrapper.get('.payment-processing__status').text()).toBe('Procesando tu pago…')
+    expect(leaveTo).not.toHaveBeenCalled()
+  })
+
+  it('keeps a rejected balance payment on the order with the gateway in the alert', async () => {
+    fakeApi({
+      [PROFILE_PATH]: () => json(200, { data: { ...profile, pasarela_por_defecto: 'paypal' } }),
+      [`GET ${ORDER_PATH}`]: () => json(200, { data: orderOf({ estado: 'listo', pagado: 72000, saldo: 62500 }) }),
+      [`POST ${ORDER_PATH}/pagos`]: () => json(201, {
+        data: paymentOf({ proposito: 'saldo', pasarela: 'paypal', estado: 'fallido', url_pago: null }),
+      }),
+    })
+    const { wrapper, router } = await open(ORDER_PATH, 'cliente')
+    const pay = wrapper.get('.pay-order > button')
+    expect(plain(pay.text())).toBe('Pagar ₡62 500 con PayPal')
+    await pay.trigger('click')
+    await flushPromises()
+
+    expect(wrapper.get('.pay-order [role="alert"]').text()).toBe(
+      'PayPal no aceptó este cobro. Prueba con otro método o con un pedido más pequeño.',
+    )
+    expect(router.currentRoute.value.path).toBe(ORDER_PATH)
+    expect(pay.attributes('aria-disabled')).toBeUndefined()
   })
 
   it('shows why the API refuses the payment and lets the customer try again', async () => {
