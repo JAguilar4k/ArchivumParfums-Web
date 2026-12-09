@@ -138,7 +138,7 @@ watch(() => [props.orderId, props.order?.id], evaluate, { immediate: true })
         <p>
           La pasarela todavía no confirma ningún cobro<template v-if="amount"> de {{ formatColones(amount) }}</template>
           para el <RouterLink v-if="!orderId" :to="{ name: 'order', params: { pedido: shownOrder.id } }" class="action-link">{{
-            orderTitle(shownOrder).toLowerCase() }}</RouterLink><template v-else>{{ orderTitle(shownOrder).toLowerCase() }}</template>.
+            orderTitle(shownOrder).toLowerCase() }}</RouterLink><template v-else>{{ orderTitle(shownOrder).toLowerCase() }}</template><template v-if="!orderTitle(shownOrder).endsWith('.')">.</template>
           Si saliste de la página de pago sin pagar, no se te cobró nada: puedes volver a intentarlo con «Pagar». Si sí
           pagaste, la confirmación puede tardar unos minutos en aparecer aquí.
         </p>

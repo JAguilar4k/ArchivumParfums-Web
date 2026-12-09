@@ -11,7 +11,7 @@ import { defaultBusinessSlug } from '@/shared/config'
 import { formatColones } from '@/shared/money'
 import { useApiData } from '@/shared/useApiData'
 import CancelOrderButton from './CancelOrderButton.vue'
-import { amountToPay, canCancel, canPay, isClosed, orderTitle, statusLabel } from './order'
+import { amountToPay, canCancel, canPay, isClosed, orderTitle, shownStatus, statusLabel } from './order'
 import UnfinishedPaymentNotice from './UnfinishedPaymentNotice.vue'
 
 /**
@@ -83,7 +83,7 @@ watch(page, (current, previous) => {
             </div>
             <div>
               <dt>Estado</dt>
-              <dd class="orders__status">{{ statusLabel(order.estado) }}</dd>
+              <dd class="orders__status">{{ statusLabel(shownStatus(order)) }}</dd>
             </div>
             <!-- While the order waits for its payment, "Pagar" charges this amount and not the balance. -->
             <div v-if="order.estado === 'pendiente_de_pago'">
@@ -94,7 +94,7 @@ watch(page, (current, previous) => {
               <dt>Pagado</dt>
               <dd>{{ formatColones(order.pagado) }}</dd>
             </div>
-            <div v-if="!isClosed(order)">
+            <div v-if="!isClosed({ estado: shownStatus(order) })">
               <dt>Saldo</dt>
               <dd>{{ formatColones(order.saldo) }}</dd>
             </div>
