@@ -160,7 +160,7 @@ export interface paths {
         put?: never;
         /** Keep the uploaded image as the logo of the business of the session; the answer exposes only its address */
         post: operations["businesses.logo.store"];
-        delete?: never;
+        delete: operations["businesses.logo.destroy"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3477,6 +3477,51 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemaDeValidacion"];
+                };
+            };
+            /** @description Error interno */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "businesses.logo.destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Acción no permitida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
                 };
             };
             /** @description Error interno */
@@ -7570,6 +7615,7 @@ export interface operations {
         parameters: {
             query?: {
                 texto?: string | null;
+                sin_foto?: boolean | null;
                 pagina?: number;
                 por_pagina?: number;
             };

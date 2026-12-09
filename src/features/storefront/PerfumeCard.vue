@@ -77,6 +77,7 @@ function add(event: MouseEvent): void {
   </li>
   <li v-else class="perfume-card" @pointerenter="preload" @focusin="preload">
     <PerfumeArt
+      class="perfume-art--display"
       :id="perfume.id"
       :family="perfume.familia"
       :photo="perfume.foto_url"

@@ -1,8 +1,8 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 
 import { fakeApi, json, problem } from '@/api/__tests__/fakeApi'
-import { cleanUp, open } from '@/features/storefront/__tests__/fixtures'
+import { cleanUp, open, profile, STORE } from '@/features/storefront/__tests__/fixtures'
 import { offsetIn } from '../settings/storeTime'
 import { checkAddDrawer } from './addDrawer'
 
@@ -70,6 +70,64 @@ describe('the settings of the store in the panel', () => {
     await wrapper.get('form[aria-labelledby="logo-titulo"]').trigger('submit')
     await flushPromises()
     expect(requests.some((request) => request.url.includes('/logo'))).toBe(false)
+  })
+
+  it('previews and discards a selected logo before uploading while keeping the current logo', async () => {
+    const revokeObjectURL = vi.fn()
+    vi.stubGlobal('URL', class extends URL {
+      static createObjectURL = () => 'blob:logo-preview'
+      static revokeObjectURL = revokeObjectURL
+    })
+    const { requests } = fakeApi({
+      'GET /panel/tienda': () => json(200, { data: PROFILE }),
+      [`GET /tiendas/${STORE}`]: () => json(200, { data: { ...profile, slug: PROFILE.slug } }),
+    })
+    const { wrapper } = await open('/panel/tienda', 'dueno')
+    const form = wrapper.get('form[aria-labelledby="logo-titulo"]')
+    const input = form.get('#tienda-logo')
+    const file = new File(['logo'], 'logo.png', { type: 'image/png' })
+    Object.defineProperty(input.element, 'files', { value: [file], configurable: true })
+    await input.trigger('change')
+
+    expect(form.get('figcaption').text()).toBe('Vista previa del logo nuevo')
+    expect(form.get('figure img').attributes('src')).toBe('blob:logo-preview')
+    const discard = form.get('button[type="button"]')
+    expect(discard.text()).toBe('Descartar')
+    await discard.trigger('click')
+
+    expect(revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:logo-preview')
+    expect(form.get('figcaption').text()).toBe('Logo actual')
+    expect(form.get('figure img').attributes('src')).toBe(profile.logo_url)
+    expect(form.get('[role="status"]').text()).toBe('Se descartó el archivo seleccionado.')
+    expect(document.activeElement).toBe(input.element)
+    expect(form.findAll('button').some((button) => button.text() === 'Descartar')).toBe(false)
+    await form.trigger('submit')
+    await flushPromises()
+    expect(requests.some((request) => request.url.includes('/logo'))).toBe(false)
+  })
+
+  it('takes the logo away after asking and shows that the store has none', async () => {
+    let logo: string | null = 'https://archivos.test/logo.png'
+    const { requests } = fakeApi({
+      'GET /panel/tienda': () => json(200, { data: PROFILE }),
+      [`GET /tiendas/${STORE}`]: () => json(200, { data: { ...profile, slug: PROFILE.slug, logo_url: logo } }),
+      'DELETE /panel/tienda/logo': () => {
+        logo = null
+        return new Response(null, { status: 204 })
+      },
+    })
+    const { wrapper } = await open('/panel/tienda', 'dueno')
+    const form = wrapper.get('form[aria-labelledby="logo-titulo"]')
+    const buttonNamed = (name: string) => form.findAll('button').find((button) => button.text() === name)!
+
+    await buttonNamed('Quitar el logo').trigger('click')
+    expect(requests.some((request) => request.method === 'DELETE')).toBe(false)
+    await buttonNamed('Sí, quitar el logo').trigger('click')
+    await flushPromises()
+
+    expect(form.get('[role="status"]').text()).toBe('Se quitó el logo. La tienda muestra su monograma.')
+    expect(form.find('figure').exists()).toBe(false)
+    expect(document.activeElement).toBe(form.get('#tienda-logo').element)
   })
 
   it('shows "Sin permiso" when the API answers 403', async () => {

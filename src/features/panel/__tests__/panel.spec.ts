@@ -263,6 +263,19 @@ describe('the perfumes of the panel', () => {
     etiquetas: { momento: ['dia'], clima: ['calido'], ocasion: ['Playa'] }, activo: true, presentaciones: [],
   }
 
+  it('lists only the perfumes without a photo and says so', async () => {
+    const { requests } = fakeApi({ 'GET /panel/perfumes': () => json(200, page([created])) })
+    const { wrapper, router } = await open('/panel/perfumes', 'dueno')
+
+    await wrapper.get('input[name="sin_foto"]').setValue(true)
+    await wrapper.get('form[role="search"]').trigger('submit')
+    await flushPromises()
+
+    expect(router.currentRoute.value.query).toEqual({ sin_foto: '1' })
+    expect(new URL(requests.slice(-1)[0]!.url).searchParams.get('sin_foto')).toBe('true')
+    expect(wrapper.get('.results-summary').text()).toBe('1 perfume sin foto.')
+  })
+
   it('creates a perfume with its notes by layer and its labels, then opens it to add presentations', async () => {
     const { requests } = fakeApi({
       'POST /panel/perfumes': () => json(201, { data: created }),

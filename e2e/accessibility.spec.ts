@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Page, type TestInfo } from '@playwright/test'
-import { appointmentDay, featuredPerfume, packPlan, perfumePath, platformAdmin, showcasePath, storePath, storeProfile } from './demo'
+import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test'
+import { appointmentDay, demoOrder, featuredPerfume, ordersPath, packPlan, perfumePath, platformAdmin, showcasePath, storePath, storeProfile } from './demo'
 import { mockApi } from './mockApi'
 import { signIn } from './signIn'
 
@@ -41,6 +41,17 @@ async function addBottle(page: Page) {
   return dialog
 }
 
+async function expectCenteredBottle(frame: Locator) {
+  const bottle = frame.locator('svg.bottle-art')
+  await expect(bottle).toBeVisible()
+  const [art, illustration] = await Promise.all([frame.boundingBox(), bottle.boundingBox()])
+  if (!art || !illustration) throw new Error('The bottle and its frame must be rendered.')
+
+  expect(illustration.height / art.height).toBeGreaterThanOrEqual(0.8)
+  expect(Math.abs(illustration.x + illustration.width / 2 - (art.x + art.width / 2))).toBeLessThan(2)
+  expect(Math.abs(illustration.y + illustration.height / 2 - (art.y + art.height / 2))).toBeLessThan(2)
+}
+
 for (const colorScheme of ['light', 'dark'] as const) {
   for (const width of [1280, 390]) {
     test(`axe WCAG 2.2 and screenshots with ${colorScheme} theme at ${width} px`, async ({ page }, info) => {
@@ -49,6 +60,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
       // The store opens in Noir; the light colors are the choice of the visitor, kept in this browser.
       await page.addInitScript((theme) => localStorage.setItem('archivum.theme', theme), colorScheme)
+      await page.clock.install()
       const api = await mockApi(page)
 
       await page.goto('/')
@@ -86,6 +98,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
 
       await page.goto(`${showcasePath}?precio_maximo=300000`)
       await expect(page.getByRole('main').getByRole('link', { name: /Oud Nocturno/ })).toBeVisible()
+      await expectCenteredBottle(page.locator('.perfume-card').filter({ hasText: featuredPerfume.nombre }).locator('.perfume-art'))
       await audit(page, 'Vitrina y fichas de filtros')
       const filters = await openFilter(page)
       await capture(page, info, `vitrina-filtrar-${colorScheme}-${width}`)
@@ -104,6 +117,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
 
       await page.goto(perfumePath())
       await expect(page.getByRole('heading', { level: 1, name: featuredPerfume.nombre })).toBeVisible()
+      await expectCenteredBottle(page.locator('.detail-figure .perfume-art'))
       await expect(page.getByRole('main').getByRole('heading', { name: 'Completa tu selección' })).toBeVisible()
       await audit(page, 'Detalle con opciones y sugerencias')
       const drawer = await addBottle(page)
@@ -195,6 +209,21 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await page.getByRole('dialog', { name: /^Tu carrito/ }).getByRole('link', { name: 'Hacer el pedido' }).click()
       await page.getByLabel('Cómo pagar este decant').selectOption({ label: `${packPlan.nombre} (3 de saldo)` })
       await audit(page, 'Carrito con canje de paquete')
+
+      await page.goto(`${ordersPath}/${demoOrder.id}`)
+      await page.getByRole('button', { name: /^Pagar .+ con tarjeta$/ }).click()
+      const orderPayment = page.locator('.payment-processing')
+      await expect(orderPayment.getByRole('status')).toHaveText('Procesando tu pago…')
+      await page.clock.fastForward(20_000)
+      await expect(orderPayment.getByRole('status')).toHaveText(
+        'Todavía esperamos la confirmación de ONVO. Puedes cerrar esta página: el pedido se actualizará solo.',
+      )
+      await audit(page, 'Pago del pedido a la espera de confirmación')
+      const checked = page.waitForRequest((request) => request.method() === 'GET'
+        && new URL(request.url()).pathname === `/api/v1${ordersPath}/${demoOrder.id}`)
+      await orderPayment.getByRole('button', { name: 'Consultar de nuevo' }).click()
+      await checked
+      await expect(orderPayment.getByRole('link', { name: 'Ver mis pedidos' })).toHaveAttribute('href', ordersPath)
 
       api.confirmPackPurchase()
       await page.goto('/cuenta/paquetes-comprados')

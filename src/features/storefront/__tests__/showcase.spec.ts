@@ -50,6 +50,7 @@ describe('showcase', () => {
     expect(wrapper.get('.app-footer__place').text()).toContain('Escazú, San Rafael')
 
     const card = wrapper.get('.perfume-card')
+    expect(card.get('.perfume-art--display svg.bottle-art').attributes('aria-hidden')).toBe('true')
     expect(card.get('h3 a').attributes('aria-label')).toBe('Maison Archivum Oud Nocturno')
     expect(card.get('h3 a').attributes('href')).toBe(`/tiendas/${STORE}/perfumes/p-1`)
     expect(plain(card.get('.perfume-card__size').text())).toContain('Botella de 50 ml')
@@ -59,6 +60,7 @@ describe('showcase', () => {
 
     await router.push(`/tiendas/${STORE}/perfumes/p-1`)
     await flushPromises()
+    expect(wrapper.get('.detail-figure .perfume-art--display svg.bottle-art').attributes('aria-hidden')).toBe('true')
     const larger = wrapper.get('.detail-offer input[value="bottle:p-1-100"]')
     expect(plain(larger.element.parentElement?.textContent ?? '')).toMatch(/Botella de 100 ml\s*₡125 000/)
   })

@@ -255,7 +255,7 @@ async function submit(): Promise<void> {
           <button type="submit" :aria-disabled="sending ? 'true' : undefined">{{ sending ? 'Guardando…' : 'Guardar los datos' }}</button>
         </div>
       </form>
-      <LogoSection :current="logo" @uploaded="refreshFrame" />
+      <LogoSection :current="logo" @changed="refreshFrame" />
     </div>
   </div>
 </template>

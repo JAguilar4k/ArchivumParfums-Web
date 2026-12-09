@@ -41,7 +41,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
         localStorage.setItem('archivum.theme', theme)
         localStorage.setItem('archivum.accesibilidad', JSON.stringify({ contraste: 'alto' }))
       }, colorScheme)
-      await mockApi(page)
+      const api = await mockApi(page)
 
       // The owner lands on the orders of the store after signing in.
       await page.goto('/iniciar-sesion')
@@ -110,6 +110,19 @@ for (const colorScheme of ['light', 'dark'] as const) {
         if (!addLabel) await expect(page.getByRole('main').locator('form').first()).toBeVisible()
         else await expect(page.getByRole('main').getByRole('table')).toBeVisible()
         await audit(page, name)
+
+        if (path === '/panel/tienda') {
+          const logo = page.getByRole('form', { name: 'Logo' })
+          const file = logo.getByLabel('Archivo del logo')
+          await file.setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: Buffer.from(photo, 'base64') })
+          await expect(logo.getByText('Vista previa del logo nuevo')).toBeVisible()
+          await audit(page, 'Vista previa del logo')
+          await logo.getByRole('button', { name: 'Descartar' }).click()
+          await expect(file).toBeFocused()
+          await expect(file).toHaveValue('')
+          await expect(logo.getByRole('status')).toHaveText('Se descartó el archivo seleccionado.')
+          expect(api.requests.filter((request) => request.method() === 'POST' && request.url().endsWith('/panel/tienda/logo'))).toHaveLength(0)
+        }
 
         if (!addLabel || !firstField) continue
         const add = page.locator('.panel-table-heading').getByRole('button', { name: addLabel })

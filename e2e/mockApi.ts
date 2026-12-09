@@ -40,6 +40,7 @@ interface Options {
   /** The time of the browser, when the test fixes it. */
   now?: Date
   soldOutOnFirstCheckout?: boolean
+  rejectFirstPayment?: boolean
   featuredPhoto?: Pick<Perfume, 'foto_url' | 'foto_variantes'>
 }
 
@@ -289,6 +290,7 @@ export async function mockApi(page: Page, options: Options = {}) {
             })
           }
 
+          const rejected = options.rejectFirstPayment && !payment
           payment = {
             id: '0193b0d4-0000-7000-8000-0000000000b1',
             proposito: 'deposito',
@@ -296,8 +298,8 @@ export async function mockApi(page: Page, options: Options = {}) {
             moneda_cobrada: pasarela === 'paypal' ? 'USD' : 'CRC',
             monto_cobrado: pasarela === 'paypal' ? 19_870 : order.por_cobrar_ahora,
             pasarela,
-            estado: 'pendiente',
-            url_pago: `${url.origin}/sandbox-pago`,
+            estado: rejected ? 'fallido' : 'pendiente',
+            url_pago: rejected ? null : `${url.origin}/sandbox-pago`,
             medio,
             consulta_pendiente: false,
           }

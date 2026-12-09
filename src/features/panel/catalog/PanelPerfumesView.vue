@@ -13,20 +13,30 @@ import { pageFromQuery, textFromQuery } from '../query'
 
 /**
  * "Perfumes" of the panel (#12), from `GET /panel/perfumes`: every perfume of the store, active or not, with a search
- * by brand or name that lives in the address (`?texto=`). A new search or page moves the focus to the title and says
+ * by brand or name and a filter of the ones without a photo that live in the address (`?texto=`, `?sin_foto=1`). A new
+ * search or page moves the focus to the title and says
  * how many perfumes it found in a line that screen readers announce.
  */
 const route = useRoute()
 const router = useRouter()
 const page = computed(() => pageFromQuery(route.query.pagina))
 const text = computed(() => textFromQuery(route.query.texto))
+const withoutPhoto = computed(() => route.query.sin_foto === '1')
 const search = ref(text.value)
+const onlyWithoutPhoto = ref(withoutPhoto.value)
 
 const perfumes = useApiData(
   () =>
     callApi(() =>
       api.GET('/panel/perfumes', {
-        params: { query: { pagina: page.value, por_pagina: 20, ...(text.value ? { texto: text.value } : {}) } },
+        params: {
+          query: {
+            pagina: page.value,
+            por_pagina: 20,
+            ...(text.value ? { texto: text.value } : {}),
+            ...(withoutPhoto.value ? { sin_foto: true } : {}),
+          },
+        },
       }),
     ),
   (result) => result.data.length === 0,
@@ -35,14 +45,19 @@ const perfumes = useApiData(
 const meta = computed(() => perfumes.data.value?.meta ?? null)
 const heading = useTemplateRef<HTMLElement>('heading')
 const notice = ref('')
+const criteria = computed(() => `${withoutPhoto.value ? ' sin foto' : ''}${text.value ? ` con «${text.value}»` : ''}`)
 
 async function submit(): Promise<void> {
   const value = search.value.trim()
-  await router.push({ name: 'panel-perfumes', query: value ? { texto: value } : {} })
+  await router.push({
+    name: 'panel-perfumes',
+    query: { ...(value ? { texto: value } : {}), ...(onlyWithoutPhoto.value ? { sin_foto: '1' } : {}) },
+  })
 }
 
-watch([page, text], async (_, previous) => {
+watch([page, text, withoutPhoto], async (_, previous) => {
   search.value = text.value
+  onlyWithoutPhoto.value = withoutPhoto.value
   await perfumes.reload()
 
   if (previous[0] === undefined) {
@@ -50,7 +65,7 @@ watch([page, text], async (_, previous) => {
   }
 
   const total = meta.value?.total ?? 0
-  notice.value = `${total === 1 ? '1 perfume' : `${total} perfumes`}${text.value ? ` con «${text.value}»` : ''}.`
+  notice.value = `${total === 1 ? '1 perfume' : `${total} perfumes`}${criteria.value}.`
   await nextTick()
   heading.value?.focus()
 }, { immediate: true })
@@ -76,6 +91,7 @@ watch([page, text], async (_, previous) => {
         <label for="perfumes-texto">Marca o nombre</label>
         <input id="perfumes-texto" v-model="search" name="texto" type="search" autocomplete="off" />
       </div>
+      <label class="checkbox-field"><input v-model="onlyWithoutPhoto" name="sin_foto" type="checkbox" /> Sin foto</label>
       <button type="submit" class="button--secondary">Buscar</button>
     </form>
     <!-- Always in the page, so screen readers announce a new search or page. -->
@@ -85,7 +101,7 @@ watch([page, text], async (_, previous) => {
     <ErrorState v-else-if="perfumes.problem.value" :problem="perfumes.problem.value" @retry="perfumes.reload" />
     <EmptyState
       v-else-if="perfumes.empty.value"
-      :message="text ? `No hay perfumes con «${text}».` : 'Todavía no hay perfumes en la tienda.'"
+      :message="criteria ? `No hay perfumes${criteria}.` : 'Todavía no hay perfumes en la tienda.'"
     />
     <template v-else-if="perfumes.data.value && meta">
       <div class="panel-table" role="region" aria-labelledby="perfumes-tabla" tabindex="0">
