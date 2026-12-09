@@ -118,19 +118,20 @@ test('applies and announces the catalog filters in the mobile dialog', async ({ 
   await page.goto(`${showcasePath}?pagina=2`)
   await expect(page.getByRole('main').getByRole('link', { name: new RegExp(followingPerfume.nombre) })).toBeVisible()
 
-  const filter = page.getByRole('button', { name: 'Filtros (0)' })
+  const text = page.getByRole('search', { name: 'Buscar en la vitrina' }).getByRole('searchbox', { name: 'Buscar' })
+  await text.fill('Noctis')
+  await expect.poll(() => new URL(page.url()).searchParams.get('texto')).toBe('Noctis')
+  await expect(page.locator('main [aria-busy="true"]')).toContainText(followingPerfume.nombre)
+  await expect.poll(() => new URL(page.url()).searchParams.has('pagina')).toBe(false)
+
+  const filter = page.getByRole('button', { name: 'Filtros (1)' })
   await filter.click()
   const dialog = page.getByRole('dialog', { name: 'Filtros', exact: true })
   await expect(dialog).toBeVisible()
   await expect(dialog.getByRole('heading', { name: 'Filtros' })).toBeFocused()
   await page.keyboard.press('Tab')
   await expect(dialog.getByRole('button', { name: 'Cerrar el panel de filtros' })).toBeFocused()
-
-  const text = dialog.getByLabel('Marca, nombre o nota')
-  await text.fill('Noctis')
-  await expect.poll(() => new URL(page.url()).searchParams.get('texto')).toBe('Noctis')
-  await expect(page.locator('main [aria-busy="true"]')).toContainText(followingPerfume.nombre)
-  await expect.poll(() => new URL(page.url()).searchParams.has('pagina')).toBe(false)
+  await expect(dialog.getByRole('searchbox')).toHaveCount(0)
 
   await dialog.getByRole('radio', { name: 'Amaderada' }).check()
   await dialog.getByRole('radio', { name: 'Noche' }).check()
@@ -150,9 +151,9 @@ test('applies and announces the catalog filters in the mobile dialog', async ({ 
   await dialog.getByRole('option', { name: 'Cena', exact: true }).click()
   await expect(occasion).toHaveValue('Cena')
 
-  await dialog.getByLabel('Precio mínimo en colones').fill('170000')
-  const price = dialog.getByLabel('Precio máximo en colones')
-  await price.fill('190000')
+  await dialog.getByRole('textbox', { name: 'Mínimo', exact: true }).fill('170000')
+  const price = dialog.getByRole('textbox', { name: 'Máximo', exact: true })
+  await price.fill('190 000')
 
   await expect.poll(() => Object.fromEntries(new URL(page.url()).searchParams)).toEqual({
     texto: 'Noctis', familia: 'Amaderada', momento: 'noche', clima: 'frio', nota: 'Oud', ocasion: 'Cena',
@@ -161,9 +162,8 @@ test('applies and announces the catalog filters in the mobile dialog', async ({ 
   await expect(dialog.getByRole('status').filter({ hasText: 'Mostrando 1–1 de 1 perfumes' })).toBeVisible()
 
   await price.fill('-1')
-  await expect(dialog.getByText('Escribe un precio de cero o más.')).toBeVisible()
-  await expect(price).toHaveAttribute('aria-invalid', 'true')
-  await price.fill('190000')
+  await expect.poll(() => new URL(page.url()).searchParams.get('precio_maximo')).toBe('1')
+  await price.fill('₡190 000')
   await expect.poll(() => new URL(page.url()).searchParams.get('precio_maximo')).toBe('190000')
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
@@ -182,7 +182,7 @@ test('uses the desktop panel to set a price handle and change the order', async 
   const { requests } = await mockApi(page)
   await page.goto(showcasePath)
   const panel = page.getByRole('complementary', { name: 'Filtros' })
-  const maximum = panel.getByRole('slider', { name: /^Máximo/ })
+  const maximum = panel.getByRole('slider', { name: 'Precio máximo' })
   const order = panel.getByLabel('Ordenar por')
   const results = page.locator('.perfume-card__link')
   await expect(maximum).toHaveValue('270000')
@@ -221,13 +221,15 @@ test('keeps the header, theme, help anchors, and route focus working on mobile',
   await expect(page.getByRole('button', { name: 'Activar el tema claro' })).toBeVisible()
 
   await expect(page.getByRole('link', { name: 'Escribir a la tienda por WhatsApp' })).toHaveAttribute('href', 'https://wa.me/50600000000')
-  const search = page.getByRole('button', { name: 'Buscar perfumes', exact: true })
-  await search.click()
-  await page.getByRole('searchbox').fill('Noctis')
-  await page.getByRole('searchbox').press('Enter')
+  await expect(page.getByRole('banner').getByRole('button', { name: 'Buscar perfumes' })).toHaveCount(0)
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Vitrina', exact: true }).click()
+  await expect(page).toHaveURL(showcasePath)
+  await expect(page.getByRole('heading', { level: 1, name: 'Vitrina' })).toBeFocused()
+  const search = page.getByRole('search', { name: 'Buscar en la vitrina' }).getByRole('searchbox', { name: 'Buscar' })
+  await search.fill('Noctis')
+  await search.press('Enter')
   await expect(page).toHaveURL(`${showcasePath}?texto=Noctis`)
-  const heading = page.getByRole('heading', { level: 1, name: 'Vitrina' })
-  await expect(heading).toBeFocused()
+  await expect(search).toBeFocused()
   await expect(page).toHaveTitle(/^Vitrina/)
   await expect(page.getByRole('main')).toHaveCount(1)
 

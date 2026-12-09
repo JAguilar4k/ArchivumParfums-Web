@@ -90,7 +90,7 @@ function isCurrent(link: { name: string; under?: readonly string[] }): boolean {
   font-weight: 600;
   letter-spacing: 0.2em;
   text-transform: uppercase;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .sidebar-layout__links {
@@ -109,7 +109,7 @@ function isCurrent(link: { name: string; under?: readonly string[] }): boolean {
   color: var(--color-text);
   font-size: 0.9375rem;
   text-decoration: none;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .sidebar-layout__links a svg,
@@ -132,7 +132,7 @@ function isCurrent(link: { name: string; under?: readonly string[] }): boolean {
   width: min(100%, 84rem);
   min-width: 0;
   padding: 1rem 0 4rem var(--page-gutter);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .sidebar-layout__header {

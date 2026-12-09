@@ -40,7 +40,7 @@
   gap: .375rem;
   min-width: 0;
   max-width: none;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .perfume-card__heading {
@@ -89,7 +89,7 @@
   font-weight: 700;
   letter-spacing: .06em;
   text-transform: uppercase;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .perfume-card__size {

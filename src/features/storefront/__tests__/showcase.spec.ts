@@ -77,7 +77,7 @@ describe('showcase', () => {
     expect(image.attributes('sizes')).toBeUndefined()
   })
 
-  it('shows the desktop sidebar and describes the text and price fields', async () => {
+  it('shows the desktop sidebar, the search in the toolbar and describes the text and price fields', async () => {
     fakeApi({
       [`GET /tiendas/${STORE}`]: () => json(200, { data: profile }),
       [`GET /tiendas/${STORE}/perfumes`]: () => json(200, page([oud])),
@@ -87,9 +87,14 @@ describe('showcase', () => {
     expect(wrapper.find(openFilters).exists()).toBe(false)
     expect(wrapper.get('aside[aria-labelledby="showcase-filter-title"] h2').text()).toBe('Filtros')
 
-    expect(wrapper.get('label[for="texto"]').text()).toBe('Marca, nombre o nota')
-    expect(wrapper.get('#texto').attributes('aria-describedby')).toBe('pista-texto')
-    expect(wrapper.get('#showcase-price-hint').text()).toContain('Escribe un importe')
+    expect(wrapper.find('aside #texto').exists()).toBe(false)
+    const search = wrapper.get('.showcase__tools form[role="search"]')
+    expect(search.get('label[for="texto"]').text()).toBe('Buscar')
+    expect(search.get('#texto').attributes('aria-describedby')).toBe('pista-texto')
+    expect(search.get('#texto').attributes('placeholder')).toBe('Marca, nombre o nota')
+    expect(wrapper.get('#showcase-price-hint').text()).toContain('Escribe el importe')
+    expect(wrapper.get('label[for="precio_minimo"]').text()).toBe('Mínimo')
+    expect(wrapper.get('#showcase-price-min-slider').attributes('aria-label')).toBe('Precio mínimo')
   })
 
   it('moves focus inside the filter drawer and back to its trigger on Escape', async () => {
@@ -134,7 +139,7 @@ describe('showcase', () => {
     })
     expect(wrapper.get<HTMLInputElement>('#nota').element.value).toBe('vainilla')
     expect(wrapper.get<HTMLInputElement>('input[name="momento"][value="noche"]').element.checked).toBe(true)
-    expect(wrapper.get<HTMLInputElement>('#precio_maximo').element.value).toBe('90000')
+    expect(plain(wrapper.get<HTMLInputElement>('#precio_maximo').element.value)).toBe('90 000')
     expect(wrapper.get<HTMLSelectElement>('#orden').element.value).toBe('precio_desc')
   })
 
@@ -217,6 +222,21 @@ describe('showcase', () => {
     expect(input.element.value).toBe('  vainilla ')
   })
 
+  it('applies the toolbar search right away when it is submitted', async () => {
+    fakeApi({
+      [`GET /tiendas/${STORE}`]: () => json(200, { data: profile }),
+      [`GET /tiendas/${STORE}/perfumes`]: () => json(200, page([oud])),
+    })
+    const { wrapper, router } = await open(showcasePath)
+
+    await wrapper.get('#texto').setValue('Noctis')
+    await wrapper.get('.showcase__tools form[role="search"]').trigger('submit')
+    await flushPromises()
+
+    expect(router.currentRoute.value.query).toEqual({ texto: 'Noctis' })
+    expect(wrapper.find('button[aria-label="Buscar perfumes"]').exists()).toBe(true)
+  })
+
   it('debounces writing and applies radio changes immediately, sharing combined filters in the URL', async () => {
     const { requests } = fakeApi({
       [`GET /tiendas/${STORE}`]: () => json(200, { data: profile }),
@@ -248,7 +268,7 @@ describe('showcase', () => {
     expect(latest.searchParams.has('pagina')).toBe(false)
   })
 
-  it('searches between prices written in the number fields', async () => {
+  it('searches between prices written in the editable numbers', async () => {
     const { requests } = fakeApi({
       [`GET /tiendas/${STORE}`]: () => json(200, { data: profile }),
       [`GET /tiendas/${STORE}/perfumes`]: () => json(200, page([oud])),
@@ -264,6 +284,31 @@ describe('showcase', () => {
     expect(router.currentRoute.value.query).toEqual({ precio_minimo: '50000', precio_maximo: '150000' })
     expect(requests[requests.length - 1]?.url).toContain('precio_minimo=50000')
     expect(requests[requests.length - 1]?.url).toContain('precio_maximo=150000')
+  })
+
+  it('edits the numbers over the slider, keeping only the digits and following the handles', async () => {
+    fakeApi({
+      [`GET /tiendas/${STORE}`]: () => json(200, { data: profile }),
+      [`GET /tiendas/${STORE}/perfumes`]: () => json(200, page([oud])),
+    })
+    const { wrapper, router } = await open(showcasePath)
+    const minimum = wrapper.get<HTMLInputElement>('#precio_minimo')
+    expect(plain(wrapper.get<HTMLInputElement>('#precio_maximo').element.value)).toBe('250 000')
+    expect(minimum.element.value).toBe('0')
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+
+    await minimum.trigger('focus')
+    await minimum.setValue('₡ 40 000')
+    await vi.advanceTimersByTimeAsync(400)
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({ precio_minimo: '40000' })
+
+    await minimum.trigger('blur')
+    expect(plain(minimum.element.value)).toBe('40 000')
+    const slider = wrapper.get<HTMLInputElement>('#showcase-price-min-slider')
+    slider.element.value = '60000'
+    await slider.trigger('input')
+    expect(plain(minimum.element.value)).toBe('60 000')
   })
 
   it('previews the two price handles and commits only when released', async () => {

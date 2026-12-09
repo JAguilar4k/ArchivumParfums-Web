@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, wa
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import { fieldAttributes, fieldMessages } from '@/api/problem'
+import StoreIcon from '@/shared/StoreIcon.vue'
 import ErrorState from '@/shared/ErrorState.vue'
 import FieldError from '@/shared/FieldError.vue'
 import LoadingState from '@/shared/LoadingState.vue'
@@ -32,6 +33,7 @@ const filterButton = useTemplateRef<HTMLButtonElement>('filterButton')
 const filterForm = useTemplateRef<InstanceType<typeof ShowcaseFilters>>('filterForm')
 const title = useTemplateRef<HTMLElement>('title')
 const listTitle = useTemplateRef<HTMLElement>('listTitle')
+const searchInput = useTemplateRef<HTMLInputElement>('searchInput')
 const focusListAfterLoad = ref(false)
 const filterAnnouncement = ref('')
 const form = ref(formFromQuery(route.query))
@@ -139,7 +141,9 @@ watch(
     if (!current || route.name !== 'storefront') return
 
     const validation = problem.value
-    if (validation?.kind === 'validation' && formKeys.some((key) => fieldMessages(validation, key).length)) {
+    if (validation?.kind === 'validation' && fieldMessages(validation, 'texto').length) {
+      searchInput.value?.focus()
+    } else if (validation?.kind === 'validation' && formKeys.some((key) => fieldMessages(validation, key).length)) {
       if (compact.value) filterOpen.value = true
       await nextTick()
       filterForm.value?.focusInvalid(validation)
@@ -263,6 +267,27 @@ function preloadPage(page: number): void {
         Filtros ({{ active.length }})
       </button>
       <p class="results-summary showcase__summary" :role="filterOpen ? undefined : 'status'">{{ summary }}</p>
+      <form class="showcase__search" role="search" aria-label="Buscar en la vitrina" @submit.prevent="applyFilters">
+        <label for="texto">Buscar</label>
+        <div class="showcase__search-box">
+          <input
+            id="texto"
+            ref="searchInput"
+            name="texto"
+            type="search"
+            placeholder="Marca, nombre o nota"
+            enterkeyhint="search"
+            :value="form.texto"
+            v-bind="fieldAttributes(problem, 'texto', 'pista-texto')"
+            @input="editText('texto', ($event.target as HTMLInputElement).value)"
+          />
+          <button type="submit" class="icon-button showcase__search-button" aria-label="Buscar perfumes">
+            <StoreIcon name="search" />
+          </button>
+        </div>
+        <p id="pista-texto" class="visually-hidden">Escribe una marca, un nombre o una nota, por ejemplo, Maison Noctis.</p>
+        <div class="showcase__search-error" role="status"><FieldError :problem="problem" field="texto" /></div>
+      </form>
       <div class="showcase__per-page">
         <label for="showcase-page-size">Por página</label>
         <select
@@ -387,7 +412,7 @@ function preloadPage(page: number): void {
 
 .showcase__tools {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) max-content;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
   align-items: center;
   gap: .75rem 1rem;
   padding-block: .75rem;
@@ -395,6 +420,41 @@ function preloadPage(page: number): void {
 }
 
 .showcase__summary { color: var(--color-text-muted); }
+
+.showcase__search {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: .375rem .5rem;
+  justify-self: center;
+  inline-size: min(100%, 28rem);
+  font-weight: 600;
+}
+
+.showcase__search-box {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--target-size);
+  align-items: stretch;
+}
+
+.showcase__search-box input {
+  min-inline-size: 0;
+  border-inline-end: 0;
+  font-weight: 400;
+}
+
+.showcase__search-box input::placeholder { color: var(--color-text-muted); opacity: 1; }
+
+.showcase__search-button {
+  inline-size: var(--target-size);
+  block-size: auto;
+  min-block-size: var(--target-size);
+  border: 1px solid var(--color-text);
+  border-radius: 0;
+}
+
+.showcase__search-error { grid-column: 1 / -1; }
+.showcase__search-error:empty { display: none; }
 
 .showcase__layout {
   display: grid;
@@ -434,7 +494,7 @@ function preloadPage(page: number): void {
   border: 1px solid var(--color-accent);
   background: var(--color-selected);
   color: var(--color-link);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .showcase__clear {
@@ -491,6 +551,7 @@ function preloadPage(page: number): void {
 @media (max-width: 57rem) {
   .showcase__layout { grid-template-columns: minmax(0, 1fr); }
   .showcase__tools { grid-template-columns: max-content minmax(0, 1fr) max-content; }
+  .showcase__search { grid-column: 1 / -1; grid-row: 2; inline-size: 100%; }
   .showcase__filter-button { border-color: var(--color-text); color: var(--color-text); }
   .showcase__summary { justify-self: center; }
 }
@@ -500,6 +561,7 @@ function preloadPage(page: number): void {
   .showcase__filter-button { justify-self: start; padding-inline: .75rem; }
   .showcase__per-page { justify-self: end; grid-template-columns: minmax(0, auto) minmax(3.75rem, auto); }
   .showcase__summary { grid-column: 1 / -1; grid-row: 1; text-align: center; font-size: .9375rem; }
+  .showcase__search { grid-row: 3; }
   .showcase__results .catalog-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 </style>

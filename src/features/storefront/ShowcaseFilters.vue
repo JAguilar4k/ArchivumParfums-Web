@@ -62,20 +62,6 @@ defineExpose({ focusInvalid })
       <div role="status"><FieldError :problem="problem" field="orden" /></div>
     </div>
 
-    <div class="form-field">
-      <label for="texto">Marca, nombre o nota</label>
-      <p id="pista-texto" class="field-hint">Por ejemplo, Maison Noctis.</p>
-      <input
-        id="texto"
-        name="texto"
-        type="search"
-        :value="form.texto"
-        v-bind="fieldAttributes(problem, 'texto', 'pista-texto')"
-        @input="emit('edit', 'texto', ($event.target as HTMLInputElement).value)"
-      />
-      <div role="status"><FieldError :problem="problem" field="texto" /></div>
-    </div>
-
     <FilterCombobox
       name="nota"
       label="Nota"
@@ -166,7 +152,7 @@ defineExpose({ focusInvalid })
   background: var(--color-surface);
   color: var(--color-text);
   text-align: center;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .showcase-filter__choice input:checked + span {

@@ -187,7 +187,7 @@ watch([page, onlyUnread], (_current, previous) => {
 }
 
 .notices__message {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   white-space: pre-line;
 }
 </style>

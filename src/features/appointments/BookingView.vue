@@ -538,7 +538,7 @@ onMounted(loadServicesAndChoice)
   padding: 0.75rem;
   background: var(--color-surface);
   border: 1px solid var(--color-divider);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .booking__day-header {
