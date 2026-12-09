@@ -618,8 +618,7 @@ label {
   text-decoration-line: underline;
 }
 
-.menu-categories,
-.store-search { padding: 1rem 1.25rem; }
+.menu-categories { padding: 1rem 1.25rem; }
 
 .menu-categories ul {
   letter-spacing: 0.08em;
