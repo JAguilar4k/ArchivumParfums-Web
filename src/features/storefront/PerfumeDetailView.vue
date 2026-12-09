@@ -368,7 +368,7 @@ function preloadShowcase(): void {
   min-width: 0;
   gap: 1.25rem;
   padding-block-start: .75rem;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .detail-heading { display: grid; gap: .25rem; }

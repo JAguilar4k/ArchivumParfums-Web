@@ -119,7 +119,7 @@ function add(event: MouseEvent): void {
   min-width: 0;
   border: 1px solid var(--color-border);
   background: var(--color-surface);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .perfume-card--compact .perfume-art {

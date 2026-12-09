@@ -103,6 +103,8 @@ body {
   font-size: 1.0625rem;
   line-height: 1.5;
   text-align: start;
+  /* A word only breaks when it alone is wider than its box (a long email): never to make a column narrower. */
+  overflow-wrap: break-word;
 }
 
 body:has(.side-drawer[open]) { overflow: hidden; }
@@ -168,7 +170,7 @@ img {
 
 code {
   font-family: ui-monospace, 'Cascadia Mono', 'Segoe UI Mono', Consolas, monospace;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 abbr[title] {
@@ -566,7 +568,7 @@ label {
   font-weight: 700;
 }
 
-.app-header__name { overflow-wrap: anywhere; }
+.app-header__name { overflow-wrap: break-word; }
 .app-header__bag { position: relative; }
 
 .app-header__count {
@@ -610,7 +612,7 @@ label {
 .store-categories a {
   color: var(--color-text);
   text-decoration: none;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .store-categories a:hover,
@@ -753,7 +755,7 @@ label {
   font-weight: 600;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .app-footer__label {
@@ -1124,7 +1126,7 @@ label {
 .perfume-picker__results li > span {
   flex: 1;
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .perfume-picker__chosen li > button,

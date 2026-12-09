@@ -102,7 +102,7 @@ async function signOut(): Promise<void> {
 .session-menu__name {
   margin-block-end: 0.25rem;
   font-weight: 700;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .session-menu__panel a {

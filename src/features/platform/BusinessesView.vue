@@ -258,7 +258,7 @@ async function submit(): Promise<void> {
 /* On a phone the addresses and America/Costa_Rica are longer than their column: they break inside the cell instead of
    running over the next one. */
 .platform-businesses__table :is(tbody th, td, td a) {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 /* As tall as a button (2.5.5), also when the address takes two lines. */

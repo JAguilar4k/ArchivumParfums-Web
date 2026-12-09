@@ -28,7 +28,7 @@ defineProps<{ appointment: AgendaAppointment; showPerson: boolean }>()
   padding: 0.75rem;
   border-inline-start: 3px solid var(--color-accent);
   background: var(--color-surface-alt);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .agenda-card--off {

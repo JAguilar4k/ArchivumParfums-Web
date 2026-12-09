@@ -278,6 +278,6 @@ async function receiptFailed(problem: ApiProblem): Promise<void> {
 
 <style scoped>
 .purchase-summary {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 </style>

@@ -152,7 +152,7 @@ defineExpose({ focusInvalid })
   background: var(--color-surface);
   color: var(--color-text);
   text-align: center;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .showcase-filter__choice input:checked + span {

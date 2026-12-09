@@ -136,7 +136,7 @@ function onKeydown(event: KeyboardEvent): void {
   min-height: var(--target-size);
   padding: .375rem .75rem;
   color: var(--color-text);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   cursor: pointer;
 }
 
