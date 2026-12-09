@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
-import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
+import { RouterLink, RouterView, useRoute } from 'vue-router'
 
 import AccessibilityMenu from '@/features/accessibility/AccessibilityMenu.vue'
 import NoticeBar from '@/features/accessibility/NoticeBar.vue'
@@ -21,7 +21,6 @@ import { announcement, focusMainContent, MAIN_CONTENT_ID } from '@/shared/pageCh
 import { useTheme } from '@/shared/useTheme'
 
 const route = useRoute()
-const router = useRouter()
 const cart = useCartStore()
 const session = useSessionStore()
 const canRenderRoute = computed(() => !route.meta.roles || sessionGuard(route, session) === true)
@@ -48,10 +47,7 @@ const notices = computed(() => [
 ])
 
 const menuOpen = ref(false)
-const searchOpen = ref(false)
-const search = ref('')
 const menuTrigger = useTemplateRef<HTMLButtonElement>('menuTrigger')
-const searchTrigger = useTemplateRef<HTMLButtonElement>('searchTrigger')
 const header = useTemplateRef<HTMLElement>('header')
 let headerSize: ResizeObserver | undefined
 
@@ -69,13 +65,7 @@ onBeforeUnmount(() => headerSize?.disconnect())
 
 watch(() => route.fullPath, () => {
   menuOpen.value = false
-  searchOpen.value = false
 })
-
-function openSearch(): void {
-  search.value = route.name === 'storefront' && typeof route.query.texto === 'string' ? route.query.texto : ''
-  searchOpen.value = true
-}
 
 function showCart(event: MouseEvent): void {
   openCartDrawer({ slug: tienda.value, trigger: event.currentTarget as HTMLElement })
@@ -83,12 +73,6 @@ function showCart(event: MouseEvent): void {
 
 function preloadShowcase(): void {
   void prefetchShowcase(tienda.value, { por_pagina: 12 })
-}
-
-async function searchShowcase(): Promise<void> {
-  const text = search.value.trim()
-  searchOpen.value = false
-  await router.push({ ...shopLink.value, query: text ? { texto: text } : {} })
 }
 
 function skipToContent(event: MouseEvent): void {
@@ -105,9 +89,6 @@ function skipToContent(event: MouseEvent): void {
       <div class="app-header__actions">
         <button ref="menuTrigger" type="button" class="icon-button app-header__menu" aria-label="Abrir el menú" aria-haspopup="dialog" @click="menuOpen = true">
           <StoreIcon name="menu" />
-        </button>
-        <button ref="searchTrigger" type="button" class="icon-button" aria-label="Buscar perfumes" aria-haspopup="dialog" @click="openSearch">
-          <StoreIcon name="search" />
         </button>
       </div>
       <RouterLink :to="{ name: 'store-home', params: { tienda } }" class="app-header__brand">
@@ -225,23 +206,6 @@ function skipToContent(event: MouseEvent): void {
     side="left"
   >
     <StoreCategories :tienda="tienda" :families="families" class="menu-categories" @navigate="menuOpen = false" />
-  </SideDrawer>
-  <SideDrawer
-    v-model:open="searchOpen"
-    :trigger="searchTrigger"
-    title="Buscar perfumes"
-    heading-id="store-search-title"
-    close-label="Cerrar la búsqueda"
-    initial-focus="#store-search"
-    side="left"
-  >
-    <form class="form store-search" role="search" @submit.prevent="searchShowcase">
-      <div class="form-field">
-        <label for="store-search">Marca, nombre o nota</label>
-        <input id="store-search" v-model="search" name="texto" type="search" />
-      </div>
-      <div class="form-actions"><button type="submit">Buscar</button></div>
-    </form>
   </SideDrawer>
   <CartDrawer />
 </template>
