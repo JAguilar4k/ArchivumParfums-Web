@@ -237,7 +237,7 @@ async function submit(): Promise<void> {
 }
 
 .purchase-lines td {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .purchase-lines__count {

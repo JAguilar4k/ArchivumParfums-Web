@@ -172,7 +172,7 @@ const rows = computed(() => {
   letter-spacing: normal;
   text-transform: none;
   text-align: start;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .slot-list__row .slot-list__option,

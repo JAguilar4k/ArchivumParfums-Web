@@ -349,7 +349,7 @@ function localProblem(message: string): ApiProblem {
   border: 1px solid var(--color-accent);
   color: var(--color-accent-strong);
   font-size: 0.875rem;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .recommender__results-header {
@@ -385,7 +385,7 @@ function localProblem(message: string): ApiProblem {
   max-width: none;
   border: 1px solid var(--color-divider);
   background: var(--color-surface);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .recommendation:hover {

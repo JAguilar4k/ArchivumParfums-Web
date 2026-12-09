@@ -494,7 +494,7 @@ function preloadPage(page: number): void {
   border: 1px solid var(--color-accent);
   background: var(--color-selected);
   color: var(--color-link);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .showcase__clear {

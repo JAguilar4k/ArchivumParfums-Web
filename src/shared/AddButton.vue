@@ -79,6 +79,6 @@ function add(): void {
   background: var(--color-surface);
   color: var(--color-text);
   font-size: 0.875rem;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 </style>
