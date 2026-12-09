@@ -15,7 +15,7 @@ export function orderOf(changes: Partial<Order> = {}): Order {
     pagado: 0,
     saldo: 134500,
     creado_en: '2026-11-15T18:00:00-06:00',
-    vence_en: '2026-11-15T18:30:00-06:00',
+    vence_en: '2035-11-15T18:30:00-06:00',
     cancelado_en: null,
     lineas: [
       {
