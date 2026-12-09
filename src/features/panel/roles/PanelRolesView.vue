@@ -230,7 +230,7 @@ async function removed(role: StoreRole): Promise<void> {
 
 .roles-table :is(th, td) {
   padding-inline: clamp(0.4rem, 2vw, 1.25rem);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   vertical-align: top;
 }
 
