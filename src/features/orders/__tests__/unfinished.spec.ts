@@ -161,19 +161,4 @@ describe('the deadline of an order', () => {
 
     expect(deadline).toMatch(/el pedido vence y tus decants vuelven a quedar disponibles para otras personas\.$/)
   })
-
-  it('says that the time to pay ended and offers no payment once it passed', async () => {
-    const late = orderOf({ vence_en: '2026-11-15T10:30:00-06:00' })
-    fakeApi({ [`GET ${ORDER_PATH}`]: () => json(200, { data: late }) })
-
-    const { wrapper } = await open(ORDER_PATH, 'cliente')
-    const deadline = plain(wrapper.get('.order-summary__deadline').text()).replace(/ +/g, ' ')
-
-    expect(deadline).toMatch(/^El plazo para pagar venció el 15 de noviembre de 2026/)
-    expect(deadline).toMatch(/Si todavía lo quieres, crea el pedido de nuevo\.$/)
-    expect(wrapper.get('.order-summary__status').text()).toBe('Vencido sin pago')
-    expect(wrapper.find('.order-view__payment').exists()).toBe(false)
-    expect(wrapper.text()).not.toContain('Cancelar el pedido')
-    expect(wrapper.text()).not.toContain('El pago no se completó')
-  })
 })

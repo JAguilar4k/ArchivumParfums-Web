@@ -4,7 +4,7 @@ import { RouterLink } from 'vue-router'
 
 import MlAmount from '@/shared/MlAmount.vue'
 import { formatColones } from '@/shared/money'
-import { isClosed, isPastDue, lineStatusLabel, shownStatus, statusLabel, type Order } from './order'
+import { isClosed, lineStatusLabel, statusLabel, type Order } from './order'
 
 /**
  * An order with the amounts exactly as the API calculated them (#130): the client adds nothing up. The time to pay is
@@ -15,9 +15,6 @@ import { isClosed, isPastDue, lineStatusLabel, shownStatus, statusLabel, type Or
 const props = defineProps<{ order: Order }>()
 
 /** Only decants are held for the order while it waits for its payment: an order of bottles alone frees nothing. */
-/** An order whose time to pay ended owes nothing either, as an expired one. */
-const closed = computed(() => isClosed({ estado: shownStatus(props.order) }))
-
 const holdsDecants = computed(() => props.order.lineas.some((line) => line.tipo === 'decant'))
 const dateTime = new Intl.DateTimeFormat('es-CR', { dateStyle: 'long', timeStyle: 'short' })
 </script>
@@ -32,7 +29,7 @@ const dateTime = new Intl.DateTimeFormat('es-CR', { dateStyle: 'long', timeStyle
       </div>
       <div>
         <dt>Estado</dt>
-        <dd class="order-summary__status">{{ statusLabel(shownStatus(order)) }}</dd>
+        <dd class="order-summary__status">{{ statusLabel(order.estado) }}</dd>
       </div>
       <div>
         <dt>Subtotal</dt>
@@ -46,7 +43,7 @@ const dateTime = new Intl.DateTimeFormat('es-CR', { dateStyle: 'long', timeStyle
         <dt>Pagado</dt>
         <dd>{{ formatColones(order.pagado) }}</dd>
       </div>
-      <div v-if="!closed">
+      <div v-if="!isClosed(order)">
         <dt>Saldo</dt>
         <dd>{{ formatColones(order.saldo) }}</dd>
       </div>
@@ -54,12 +51,7 @@ const dateTime = new Intl.DateTimeFormat('es-CR', { dateStyle: 'long', timeStyle
     <p>
       Consulta en la ayuda <RouterLink to="/ayuda#ayuda-pedidos">qué significan los montos y los estados de un pedido</RouterLink>.
     </p>
-    <p v-if="isPastDue(order) && order.vence_en" class="order-summary__deadline">
-      El plazo para pagar venció el {{ dateTime.format(new Date(order.vence_en)) }}<template v-if="holdsDecants">
-        y tus decants vuelven a quedar disponibles para otras personas</template>. Si todavía lo quieres, crea el pedido de
-      nuevo.
-    </p>
-    <p v-else-if="order.estado === 'pendiente_de_pago' && order.vence_en" class="order-summary__deadline">
+    <p v-if="order.estado === 'pendiente_de_pago' && order.vence_en" class="order-summary__deadline">
       Si no se paga antes del {{ dateTime.format(new Date(order.vence_en)) }}, el pedido vence<template v-if="holdsDecants">
         y tus decants vuelven a quedar disponibles para otras personas</template><template v-else> y tendrías que crearlo
         de nuevo</template>.
@@ -71,11 +63,11 @@ const dateTime = new Intl.DateTimeFormat('es-CR', { dateStyle: 'long', timeStyle
         <template v-if="line.tipo === 'botella'">
           {{ line.perfume ?? 'Perfume' }} · {{ line.cantidad }} {{ line.cantidad === 1 ? 'botella' : 'botellas' }} de
           <MlAmount v-if="line.presentacion_ml" :amount="line.presentacion_ml" /><template v-else>?</template> ·
-          {{ formatColones(line.precio_unitario) }} cada una<template v-if="!closed"> · {{ lineStatusLabel(line.estado) }}</template>
+          {{ formatColones(line.precio_unitario) }} cada una<template v-if="!isClosed(order)"> · {{ lineStatusLabel(line.estado) }}</template>
         </template>
         <template v-else>
           {{ line.perfume ?? 'Perfume' }} · decant de <MlAmount v-if="line.ml" :amount="line.ml" /><template v-else>?</template> ·
-          {{ formatColones(line.precio_unitario) }}<template v-if="!closed"> · {{ lineStatusLabel(line.estado) }}</template>
+          {{ formatColones(line.precio_unitario) }}<template v-if="!isClosed(order)"> · {{ lineStatusLabel(line.estado) }}</template>
         </template>
       </li>
     </ul>

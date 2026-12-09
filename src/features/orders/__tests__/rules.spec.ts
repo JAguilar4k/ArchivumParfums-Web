@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { amountToPay, canCancel, canPay, isClosed, isPastDue, shownStatus, statusLabel } from '../order'
+import { amountToPay, canCancel, canPay, isClosed, statusLabel } from '../order'
 import { orderOf } from './fixtures'
 
 describe('order rules of the views', () => {
@@ -35,19 +35,6 @@ describe('order rules of the views', () => {
     expect(canCancel(prepared)).toBe(false)
     expect(canCancel(orderOf({ estado: 'encargado' }))).toBe(false)
     expect(canCancel(orderOf({ estado: 'cancelado' }))).toBe(false)
-  })
-
-  it('treats an order whose time to pay ended as expired, before the sweep marks it', () => {
-    const late = orderOf({ vence_en: '2026-11-15T18:30:00-06:00' })
-
-    expect(isPastDue(late, Date.parse('2026-11-15T18:30:00-06:00'))).toBe(true)
-    expect(isPastDue(late, Date.parse('2026-11-15T18:29:00-06:00'))).toBe(false)
-    expect(isPastDue(orderOf({ estado: 'confirmado', vence_en: '2026-11-15T18:30:00-06:00' }))).toBe(false)
-    expect(isPastDue(orderOf({ vence_en: null }))).toBe(false)
-    expect(canPay(late)).toBe(false)
-    expect(canCancel(late)).toBe(false)
-    expect(shownStatus(late)).toBe('vencido')
-    expect(shownStatus(orderOf())).toBe('pendiente_de_pago')
   })
 
   it('closes a cancelled or expired order, which owes nothing', () => {

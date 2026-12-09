@@ -9,7 +9,7 @@ import LoadingState from '@/shared/LoadingState.vue'
 import { usePageTitle } from '@/shared/pageChanges'
 import { useApiData } from '@/shared/useApiData'
 import CancelOrderButton from './CancelOrderButton.vue'
-import { canCancel, canPay, isPastDue, orderTitle, type Order } from './order'
+import { canCancel, canPay, orderTitle, type Order } from './order'
 import OrderSummary from './OrderSummary.vue'
 import PayButton from './PayButton.vue'
 import UnfinishedPaymentNotice from './UnfinishedPaymentNotice.vue'
@@ -66,7 +66,7 @@ watch(
     </template>
     <!-- Always in the page, so screen readers announce a cancellation. -->
     <p class="results-summary status-message" role="status">{{ notice }}</p>
-    <UnfinishedPaymentNotice v-if="!order || !isPastDue(order)" :order-id="orderId" :order="order" />
+    <UnfinishedPaymentNotice :order-id="orderId" :order="order" />
     <template v-if="!detail.loading.value && !detail.problem.value && order">
       <div class="order-view__details">
         <OrderSummary :order="order" />

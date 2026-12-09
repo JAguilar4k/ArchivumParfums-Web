@@ -40,21 +40,7 @@ export function lineStatusLabel(status: OrderLine['estado']): string {
  * its payment, and the balance once it is ready. The API decides: this only shows or hides the button.
  */
 export function canPay(order: Order): boolean {
-  return (order.estado === 'pendiente_de_pago' && order.por_cobrar_ahora > 0 && !isPastDue(order)) ||
-    (order.estado === 'listo' && order.saldo > 0)
-}
-
-/**
- * Whether the time to pay of an order waiting for its payment already ended (R25). The API refuses its payment with a
- * 409 from then on, even before the expiry sweep marks it as expired, so the pages treat it as expired already.
- */
-export function isPastDue(order: Pick<Order, 'estado' | 'vence_en'>, now: number = Date.now()): boolean {
-  return order.estado === 'pendiente_de_pago' && !!order.vence_en && Date.parse(order.vence_en) <= now
-}
-
-/** The status the pages show: an order whose time to pay ended reads as expired, as the sweep will mark it. */
-export function shownStatus(order: Pick<Order, 'estado' | 'vence_en'>): OrderStatus {
-  return isPastDue(order) ? 'vencido' : order.estado
+  return (order.estado === 'pendiente_de_pago' && order.por_cobrar_ahora > 0) || (order.estado === 'listo' && order.saldo > 0)
 }
 
 /**
@@ -78,8 +64,7 @@ export function isClosed(order: Pick<Order, 'estado'>): boolean {
  * before any decant is prepared. The API decides and answers 409 otherwise.
  */
 export function canCancel(order: Order): boolean {
-  return ['pendiente_de_pago', 'confirmado'].includes(order.estado) && !isPastDue(order) &&
-    !order.lineas.some((line) => line.estado === 'preparada')
+  return ['pendiente_de_pago', 'confirmado'].includes(order.estado) && !order.lineas.some((line) => line.estado === 'preparada')
 }
 
 const ORDER_DATE = new Intl.DateTimeFormat('es-CR', { dateStyle: 'medium', timeStyle: 'short' })
