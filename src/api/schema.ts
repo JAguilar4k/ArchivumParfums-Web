@@ -2221,6 +2221,11 @@ export interface components {
             decants: number;
             ml_decants: number;
         };
+        /** PermissionResource */
+        PermissionResource: {
+            clave: string;
+            descripcion: string;
+        };
         /** PlatformBusinessResource */
         PlatformBusinessResource: {
             id: string;
@@ -9244,16 +9249,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Array of `PermissionResource` */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        data: {
-                            clave: string;
-                            descripcion: string;
-                        }[];
+                        data: components["schemas"]["PermissionResource"][];
                     };
                 };
             };
