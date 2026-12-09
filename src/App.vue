@@ -9,6 +9,7 @@ import { openCartDrawer } from '@/features/cart/drawer'
 import { useCartStore } from '@/features/cart/store'
 import ScreenHelp from '@/features/help/ScreenHelp.vue'
 import SessionMenu from '@/features/session/SessionMenu.vue'
+import { sessionGuard } from '@/features/session/guards'
 import { useSessionStore } from '@/features/session/store'
 import { provideStoreFrame } from '@/features/storefront/profile'
 import { prefetchShowcase } from '@/features/storefront/publicStore'
@@ -23,6 +24,11 @@ const route = useRoute()
 const router = useRouter()
 const cart = useCartStore()
 const session = useSessionStore()
+const canRenderRoute = computed(() => !route.meta.roles || sessionGuard(route, session) === true)
+const routeSessionKey = computed(() => {
+  if (!route.meta.roles || !session.account) return undefined
+  return JSON.stringify([session.account.id, session.role, session.permissions])
+})
 const { tienda, profile, families } = provideStoreFrame()
 const { dark, toggleTheme } = useTheme()
 
@@ -143,8 +149,8 @@ function skipToContent(event: MouseEvent): void {
   </header>
   <main :id="MAIN_CONTENT_ID" tabindex="-1">
     <RouterView
-      v-if="!route.meta.roles || session.isSignedIn"
-      :key="route.meta.roles ? session.account?.id : undefined"
+      v-if="canRenderRoute"
+      :key="routeSessionKey"
     />
   </main>
   <footer class="app-footer">
@@ -172,8 +178,8 @@ function skipToContent(event: MouseEvent): void {
               <li><RouterLink :to="{ name: 'my-packs' }">Mis paquetes</RouterLink></li>
               <li><RouterLink :to="{ name: 'appointments' }">Mis citas</RouterLink></li>
             </template>
-            <li v-if="session.role === 'dueno'"><RouterLink :to="{ name: 'panel' }">Panel de la tienda</RouterLink></li>
-            <li v-if="session.role === 'colaborador'"><RouterLink :to="{ name: 'agenda' }">Mi agenda</RouterLink></li>
+            <li v-if="session.panelEntry === 'panel'"><RouterLink :to="{ name: 'panel' }">Panel de la tienda</RouterLink></li>
+            <li v-if="session.panelEntry === 'agenda'"><RouterLink :to="{ name: 'agenda' }">Mi agenda</RouterLink></li>
             <li v-if="session.role === 'administrador_plataforma'">
               <RouterLink :to="{ name: 'platform-businesses' }">Tiendas de la plataforma</RouterLink>
             </li>

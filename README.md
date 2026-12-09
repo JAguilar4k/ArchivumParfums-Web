@@ -382,6 +382,7 @@ El registro de asistencia y revisiones previo a la separación está en el READM
 
 | Parte | Asistente | Qué generó la IA | Qué verificó el equipo |
 |---|---|---|---|
+| Roles y permisos del personal ([#54](https://github.com/JAguilar4k/ArchivumParfums-Web/issues/54)) | Codex | La pantalla de roles, la asignación en Personal, los permisos del menú y las rutas del panel, y las pruebas de Vitest y Playwright con la API simulada. | Revisión del equipo pendiente. |
 | Pagos, vista previa del logo y frascos dibujados ([#52](https://github.com/JAguilar4k/ArchivumParfums-Web/issues/52)) | Codex | Los avisos de pago, la espera con consultas espaciadas, la opción de descartar el logo elegido, el ajuste del frasco en la vitrina y las pruebas con la API simulada. | Revisión del equipo pendiente. |
 | Servicios, Horarios y formularios laterales del panel ([#52](https://github.com/JAguilar4k/ArchivumParfums-Web/issues/52)) | Codex | Las rutas y la ayuda de Servicios y Horarios, el botón «+» con texto emergente, los siete formularios en SideDrawer y las pruebas de Vitest y Playwright con la API simulada. | Revisión del equipo pendiente. |
 | Filtros de la vitrina en panel lateral | Codex | El panel adaptable, las sugerencias de notas y ocasiones, el intervalo de precios, el orden y las pruebas de Vitest y Playwright con la API simulada. | Revisión del equipo pendiente. |

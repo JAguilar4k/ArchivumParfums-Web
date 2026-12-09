@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { RouterLink, RouterView } from 'vue-router'
 
+import { visiblePanelGroups } from '@/features/session/panelAccess'
 import { useSessionStore } from '@/features/session/store'
 import SidebarLayout from '@/shared/SidebarLayout.vue'
 import StoreIcon from '@/shared/StoreIcon.vue'
@@ -10,53 +11,6 @@ import './panel.css'
 
 const session = useSessionStore()
 
-const all = [
-  {
-    id: 'citas',
-    label: 'Agenda',
-    links: [{ name: 'agenda', label: 'Agenda', icon: 'calendar', under: [] }],
-  },
-  {
-    id: 'ventas',
-    label: 'Ventas',
-    links: [
-      { name: 'panel-orders', label: 'Pedidos', icon: 'bag', under: ['panel-order'] },
-      { name: 'panel-sold-packs', label: 'Paquetes vendidos', icon: 'box', under: [] },
-      { name: 'panel-reports', label: 'Reportes', icon: 'chart', under: [] },
-    ],
-  },
-  {
-    id: 'catalogo',
-    label: 'Catálogo',
-    links: [
-      { name: 'panel-perfumes', label: 'Perfumes', icon: 'perfume', under: ['panel-perfume', 'panel-perfume-new'] },
-      { name: 'panel-catalog-imports', label: 'Importar catálogo', icon: 'upload', under: ['panel-catalog-import'] },
-      { name: 'panel-bottles', label: 'Botellas para decants', icon: 'drop', under: ['panel-bottle'] },
-      { name: 'panel-packs', label: 'Paquetes de decants', icon: 'box', under: [] },
-    ],
-  },
-  {
-    id: 'compras',
-    label: 'Compras',
-    links: [
-      { name: 'panel-suppliers', label: 'Proveedores', icon: 'people', under: [] },
-      { name: 'panel-purchase-orders', label: 'Órdenes de compra', icon: 'list', under: ['panel-purchase-order'] },
-    ],
-  },
-  {
-    id: 'tienda',
-    label: 'Tienda',
-    links: [
-      { name: 'panel-services', label: 'Servicios', icon: 'list', under: [] },
-      { name: 'panel-hours', label: 'Horarios', icon: 'clock', under: [] },
-      { name: 'panel-blocks', label: 'Bloqueos de agenda', icon: 'calendar', under: [] },
-      { name: 'panel-staff', label: 'Personal', icon: 'people', under: ['panel-member'] },
-      { name: 'panel-store', label: 'Datos y ajustes', icon: 'shop', under: [] },
-    ],
-  },
-] as const
-
-// A collaborator only opens the agenda (#13); the API decides the permissions all the same.
 const isPlatform = computed(() => session.role === 'administrador_plataforma')
 const groups = computed(() => {
   if (isPlatform.value) {
@@ -67,12 +21,12 @@ const groups = computed(() => {
     }] as const
   }
 
-  return all.filter((group) => session.role === 'dueno' || group.id === 'citas')
+  return visiblePanelGroups(session)
 })
 
 const roleLabel = computed(() => {
   if (isPlatform.value) return 'Administrador de la plataforma'
-  return session.role === 'dueno' ? 'Dueño' : 'Colaborador'
+  return session.account?.rol_nombre ?? (session.role === 'dueno' ? 'Dueño' : 'Colaborador')
 })
 </script>
 

@@ -5,7 +5,9 @@ import { useRoute, useRouter } from 'vue-router'
 import { api } from '@/api/client'
 import { callApi, fieldAttributes, focusFirstInvalidField, type ApiProblem } from '@/api/problem'
 import { todayIn } from '@/features/appointments/time'
+import { useSessionStore } from '@/features/session/store'
 import { perfumeName } from '@/features/storefront/perfumeName'
+import { loadProfile } from '@/features/storefront/publicStore'
 import EmptyState from '@/shared/EmptyState.vue'
 import ErrorState from '@/shared/ErrorState.vue'
 import FieldError from '@/shared/FieldError.vue'
@@ -18,18 +20,29 @@ import { addDays } from '../settings/storeTime'
 
 const route = useRoute()
 const router = useRouter()
+const session = useSessionStore()
 const form = useTemplateRef<HTMLFormElement>('form')
 
-const profile = useApiData(() => callApi(() => api.GET('/panel/tienda')))
+const timeZone = useApiData(async () => {
+  if (session.can('business:configure')) {
+    const result = await callApi(() => api.GET('/panel/tienda'))
+    if (result.problem) return result
+    return { data: result.data.data.zona_horaria, problem: null }
+  }
+
+  const slug = session.account?.tienda?.slug
+  const result = slug ? await loadProfile(slug) : null
+  return { data: result?.data?.data.zona_horaria ?? 'America/Costa_Rica', problem: null }
+})
 const queryFrom = computed(() => textFromQuery(route.query.desde))
 const queryUntil = computed(() => textFromQuery(route.query.hasta))
 const needsTimeZone = computed(() => !queryFrom.value || !queryUntil.value)
 
 watch(needsTimeZone, (needed) => {
-  if (needed && !profile.data.value && !profile.loading.value) void profile.reload()
+  if (needed && !timeZone.data.value && !timeZone.loading.value) void timeZone.reload()
 }, { immediate: true })
 
-const today = computed(() => profile.data.value ? todayIn(profile.data.value.data.zona_horaria) : '')
+const today = computed(() => timeZone.data.value ? todayIn(timeZone.data.value) : '')
 const from = computed(() => queryFrom.value || (today.value ? addDays(today.value, -29) : ''))
 const until = computed(() => queryUntil.value || today.value)
 const order = computed(() => route.query.orden === 'decants' ? 'decants' : 'botellas')
@@ -115,8 +128,8 @@ const gatewayNames: Record<string, string> = { onvo: 'ONVO', paypal: 'PayPal', m
       </div>
     </div>
 
-    <LoadingState v-if="needsTimeZone && profile.loading.value" message="Cargando la zona horaria de la tienda…" />
-    <ErrorState v-else-if="needsTimeZone && profile.problem.value" :problem="profile.problem.value" @retry="profile.reload" />
+    <LoadingState v-if="needsTimeZone && timeZone.loading.value" message="Cargando la zona horaria de la tienda…" />
+    <ErrorState v-else-if="needsTimeZone && timeZone.problem.value" :problem="timeZone.problem.value" @retry="timeZone.reload" />
 
     <template v-else>
       <form ref="form" class="panel-toolbar" aria-label="Filtrar los reportes" @submit.prevent="applyFilter">

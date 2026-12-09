@@ -106,6 +106,30 @@ describe('session flow', () => {
     expect((wrapper.get('#contrasena').element as HTMLInputElement).value).toBe('')
   })
 
+  it('opens the first allowed section and shows only the menu links of a custom role', async () => {
+    const account = { ...accountOf('colaborador'), rol_nombre: 'Catálogo', permisos: ['catalog:manage'] }
+    const { requests } = fakeApi({
+      'POST /sesiones': () => tokenResponse('1|catalogo', IN_ONE_HOUR),
+      'GET /cuenta': () => json(200, { data: account }),
+      'GET /panel/perfumes': () => json(200, { data: [], meta: { last_page: 1, total: 0 } }),
+    })
+    const { wrapper, router } = await start('/iniciar-sesion')
+    await wrapper.get('#correo').setValue('catalogo@example.test')
+    await wrapper.get('#contrasena').setValue('secreto-largo')
+    await wrapper.get('form').trigger('submit')
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('panel-perfumes'))
+
+    const menu = wrapper.get('nav[aria-label="Secciones del panel"]')
+    expect(menu.findAll('a').map((link) => link.text())).toEqual([
+      'Perfumes', 'Importar catálogo', 'Botellas para decants', 'Proveedores', 'Órdenes de compra',
+    ])
+    expect(wrapper.get('.panel__store-role').text()).toBe('Catálogo')
+    expect(wrapper.get('.session-menu__panel a[href="/panel"]').text()).toBe('Panel de la tienda')
+    await router.push('/panel/roles')
+    expect(router.currentRoute.value.name).toBe('forbidden')
+    expect(requests.some((request) => request.url.endsWith('/panel/roles'))).toBe(false)
+  })
+
   it('marks the fields of a 422 and focuses the first one', async () => {
     fakeApi({
       'POST /sesiones': () =>

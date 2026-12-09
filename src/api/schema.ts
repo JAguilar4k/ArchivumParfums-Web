@@ -778,17 +778,12 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List the agenda of the store of the session (#137): the owner sees every appointment and may narrow it to one
-         *     person, and a collaborator sees only its own even when the query names another person, because the person comes
-         *     from the session and never from the request
+         * List the agenda of the store of the session (#137). With appointments:view-all, the caller can filter the
+         *     whole agenda by person. With appointments:view-own, the person comes from the session
          */
         get: operations["scheduling.business.appointments.index"];
         put?: never;
-        /**
-         * Book a trial appointment for a customer of the store of the session. The route carries the ability the matrix of
-         *     #102 gives only to the owner, and business:staff pins the transaction to the store of the session, so a store
-         *     named in the body never changes the store of the appointment
-         */
+        /** Book a trial appointment for a customer of the store of the session with appointments:book-for-customer */
         post: operations["scheduling.business.appointments.store"];
         delete?: never;
         options?: never;
@@ -806,9 +801,9 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Mark a confirmed appointment of the store of the session as attended or as not attended (#138). The route carries
-         *     the ability the matrix of #102 gives to the owner and to the staff, and the use case keeps a collaborator to its
-         *     own appointments: one of another person answers as one that does not exist
+         * Mark a confirmed appointment of the store of the session as attended or as not attended (#138). The
+         *     appointments:attendance permission allows updating assigned appointments. appointments:view-all extends
+         *     this to every person of the store
          */
         post: operations["scheduling.business.appointments.attendance"];
         delete?: never;
@@ -830,10 +825,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /**
-         * Move a confirmed appointment of the store of the session. The route carries the owner ability of the permission
-         *     matrix of #102, so a collaborator never reaches it, and business:staff keeps the appointment of another store out
-         */
+        /** Move a confirmed appointment of the store of the session with appointments:book-for-customer */
         patch: operations["scheduling.business.appointments.reschedule"];
         trace?: never;
     };
@@ -1308,6 +1300,60 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/panel/permisos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the keys and descriptions of the assignable permissions */
+        get: operations["businesses.roles.permissions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/panel/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the editable roles of the business of the session */
+        get: operations["businesses.roles.index"];
+        put?: never;
+        /** Create a role for the staff of the business */
+        post: operations["businesses.roles.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/panel/roles/{rol}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Show one role of the business */
+        get: operations["businesses.roles.show"];
+        put?: never;
+        post?: never;
+        /** Delete a role with no assigned staff */
+        delete: operations["businesses.roles.destroy"];
+        options?: never;
+        head?: never;
+        /** Edit a role. Changing permissions closes the sessions of its assigned accounts */
+        patch: operations["businesses.roles.update"];
         trace?: never;
     };
     "/panel/bloqueos": {
@@ -1856,6 +1902,8 @@ export interface components {
             correo: string;
             /** @enum {string} */
             rol: "dueno" | "colaborador";
+            rol_id: string | null;
+            rol_nombre: string | null;
             atiende_citas: boolean;
             activo: boolean;
         };
@@ -2384,6 +2432,34 @@ export interface components {
             neto: number;
             pasarelas: components["schemas"]["GatewayRevenueResource"][];
         };
+        /** RoleResource */
+        RoleResource: {
+            id: string;
+            nombre: string;
+            permisos: string[];
+        };
+        /** SaveRoleRequest */
+        SaveRoleRequest: {
+            nombre?: string;
+            permisos?: ("business:configure" | "catalog:manage" | "appointments:view-all" | "appointments:view-own" | "appointments:attendance" | "appointments:book-for-customer" | "orders:manage" | "payments:record" | "packs:manage" | "reports:view")[];
+        };
+        /** SessionAccountResource */
+        SessionAccountResource: {
+            id: string;
+            nombre: string;
+            correo: string;
+            /** @enum {string} */
+            rol: "dueno" | "colaborador" | "cliente" | "administrador_plataforma";
+            tienda: {
+                id: string;
+                nombre: string;
+                slug: string;
+            } | null;
+            /** @description The channel of the live agenda of this person carries it in its name (#167). */
+            persona_id: string | null;
+            rol_nombre: string | null;
+            permisos: string[];
+        };
         /** SessionTokenResource */
         SessionTokenResource: {
             token: string;
@@ -2560,7 +2636,7 @@ export interface components {
             /** Format: email */
             correo: string;
             contrasena: string;
-            rol: components["schemas"]["MemberRoleName"];
+            rol: components["schemas"]["MemberRoleName"] | string;
             atiende_citas?: boolean;
         };
         /** StoreOrder */
@@ -2662,6 +2738,11 @@ export interface components {
         StoreRecommendation: {
             texto: string;
         };
+        /** StoreRoleRequest */
+        StoreRoleRequest: {
+            nombre: string;
+            permisos: ("business:configure" | "catalog:manage" | "appointments:view-all" | "appointments:view-own" | "appointments:attendance" | "appointments:book-for-customer" | "orders:manage" | "payments:record" | "packs:manage" | "reports:view")[];
+        };
         /** StoreScheduleBlock */
         StoreScheduleBlock: {
             /** Format: uuid */
@@ -2760,7 +2841,7 @@ export interface components {
         /** UpdateMemberRequest */
         UpdateMemberRequest: {
             nombre?: string;
-            rol?: components["schemas"]["MemberRoleName"];
+            rol?: components["schemas"]["MemberRoleName"] | string;
             atiende_citas?: boolean;
             activo?: boolean;
         };
@@ -2872,14 +2953,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description `CurrentAccountResource` */
+            /** @description `SessionAccountResource` */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        data: components["schemas"]["CurrentAccountResource"];
+                        data: components["schemas"]["SessionAccountResource"];
                     };
                 };
             };
@@ -6394,6 +6475,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problema"];
                 };
             };
+            /** @description Recurso no encontrado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
             /** @description Datos inválidos */
             422: {
                 headers: {
@@ -6520,6 +6610,15 @@ export interface operations {
             };
             /** @description Recurso no encontrado */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Conflicto */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9109,6 +9208,384 @@ export interface operations {
             };
             /** @description Acción no permitida */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Datos inválidos */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemaDeValidacion"];
+                };
+            };
+            /** @description Error interno */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "businesses.roles.permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            clave: string;
+                            descripcion: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Acción no permitida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Error interno */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "businesses.roles.index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Array of `RoleResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["RoleResource"][];
+                    };
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Acción no permitida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Error interno */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "businesses.roles.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoreRoleRequest"];
+            };
+        };
+        responses: {
+            /** @description `RoleResource` */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["RoleResource"];
+                    };
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Acción no permitida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Conflicto */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Datos inválidos */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemaDeValidacion"];
+                };
+            };
+            /** @description Error interno */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "businesses.roles.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rol: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `RoleResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["RoleResource"];
+                    };
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Acción no permitida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso no encontrado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Error interno */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "businesses.roles.destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rol: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Acción no permitida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso no encontrado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Conflicto */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Error interno */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "businesses.roles.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rol: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SaveRoleRequest"];
+            };
+        };
+        responses: {
+            /** @description `RoleResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["RoleResource"];
+                    };
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Acción no permitida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Recurso no encontrado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Conflicto */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

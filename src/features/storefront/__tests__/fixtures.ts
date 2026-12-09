@@ -64,10 +64,11 @@ export function page(data: unknown[], currentPage = 1, lastPage = 1) {
  * Opens a path of the client with every route, the session guard and the titles and focus of each page, like main.ts
  * does. With a role, the tab already has a session of an account with that role.
  */
-export async function open(path: string, signedInAs?: Role) {
+export async function open(path: string, signedInAs?: Role, permissions?: string[]) {
   if (signedInAs) {
     const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString()
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ token: '1|prueba', expiresAt, account: accountOf(signedInAs) }))
+    const account = { ...accountOf(signedInAs), permisos: permissions }
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ token: '1|prueba', expiresAt, account }))
   }
 
   const pinia = createPinia()

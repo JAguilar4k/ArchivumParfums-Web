@@ -42,8 +42,8 @@ function agendaApi(citas: () => AgendaAppointment[], routes: Parameters<typeof f
   })
 }
 
-async function openAgenda(query = '?fecha=2026-12-09', role: 'dueno' | 'colaborador' = 'dueno') {
-  const opened = await open(`/panel/agenda${query}`, role)
+async function openAgenda(query = '?fecha=2026-12-09', role: 'dueno' | 'colaborador' = 'dueno', permissions?: string[]) {
+  const opened = await open(`/panel/agenda${query}`, role, permissions)
   await vi.waitFor(() => expect(opened.wrapper.find('.agenda__day').exists()).toBe(true))
 
   return opened
@@ -208,6 +208,19 @@ describe('the agenda of the staff', () => {
     expect(wrapper.get('h1').text()).toBe('Sin permiso')
   })
 
+  it('shows the store agenda with view-all and skips staff and attendance without their permissions', async () => {
+    const { requests } = agendaApi(() => [citaOf()])
+    const { wrapper } = await openAgenda(`?fecha=2026-12-09&persona=${OTHER_ID}`, 'colaborador', ['appointments:view-all'])
+
+    expect(wrapper.get('.panel-head__lead').text()).toContain('Las citas de la tienda')
+    expect(wrapper.get('.agenda__grid').text()).toContain('Leo Colaborador')
+    expect(wrapper.find('.agenda__actions').exists()).toBe(false)
+    expect(wrapper.find('a[href="/panel/bloqueos"]').exists()).toBe(false)
+    expect(wrapper.find('#agenda-persona').exists()).toBe(false)
+    expect(requests.some((request) => request.url.endsWith('/panel/personal'))).toBe(false)
+    expect(agendaRequests(requests)[0]?.searchParams.has('persona')).toBe(false)
+  })
+
   it('marks an appointment as attended after a confirmation', async () => {
     const { requests } = agendaApi(() => [citaOf()], {
       [`POST /panel/citas/${CITA}/asistencia`]: () => json(200, { data: { id: CITA, estado: 'atendida' } }),
@@ -297,6 +310,13 @@ describe('the live agenda', () => {
     await router.push('/ayuda')
     await vi.waitFor(() => expect(close).toHaveBeenCalledOnce())
     expect(useAgendaStore().appointments).toEqual([])
+  })
+
+  it('joins the store channel for a custom role with view-all', async () => {
+    agendaApi(() => [])
+    await openAgenda(undefined, 'colaborador', ['appointments:view-all'])
+    await vi.waitFor(() => expect(connect).toHaveBeenCalledOnce())
+    expect(subscription[0]).toBe(`business.${STORE_ID}.agenda`)
   })
 
   it('adds, moves and changes an appointment without asking the API, and never repeats it', async () => {

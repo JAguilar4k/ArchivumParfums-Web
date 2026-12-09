@@ -4,6 +4,7 @@ import { RouterLink, useRoute } from 'vue-router'
 
 import { api } from '@/api/client'
 import { callApi } from '@/api/problem'
+import { useSessionStore } from '@/features/session/store'
 import AddButton from '@/shared/AddButton.vue'
 import EmptyState from '@/shared/EmptyState.vue'
 import ErrorState from '@/shared/ErrorState.vue'
@@ -17,6 +18,7 @@ import PurchaseOrderForm from './PurchaseOrderForm.vue'
 import { purchaseDate, purchaseOrderStates, purchaseOrderTones, type PurchaseOrder, type PurchaseOrderStatus } from './purchaseOrder'
 
 const route = useRoute()
+const session = useSessionStore()
 const page = computed(() => pageFromQuery(route.query.pagina))
 const state = computed(() => {
   const value = textFromQuery(route.query.estado)
@@ -85,13 +87,14 @@ watch([page, state], async (_, previous) => {
 
     <div v-if="orders.problem.value?.kind !== 'forbidden'" class="panel-table-heading">
       <h2 id="ordenes-de-compra-tabla">Órdenes de compra</h2>
-      <AddButton ref="addButton" :label="addLabel" @click="drawerOpen = true" />
+      <AddButton v-if="session.can('orders:manage')" ref="addButton" :label="addLabel" @click="drawerOpen = true" />
     </div>
+    <p v-if="!session.can('orders:manage')" class="field-hint">Para crear una orden de compra necesitas acceso a los pedidos.</p>
     <LoadingState v-if="orders.loading.value" message="Cargando las órdenes de compra…" />
     <ErrorState v-else-if="orders.problem.value" :problem="orders.problem.value" @retry="orders.reload" />
     <template v-else-if="orders.data.value && meta">
       <EmptyState v-if="orders.empty.value" message="No hay órdenes de compra en esta página.">
-        <button type="button" aria-haspopup="dialog" @click="drawerOpen = true">{{ addLabel }}</button>
+        <button v-if="session.can('orders:manage')" type="button" aria-haspopup="dialog" @click="drawerOpen = true">{{ addLabel }}</button>
       </EmptyState>
       <div v-else class="panel-table" role="region" aria-labelledby="ordenes-de-compra-tabla" tabindex="0">
         <table aria-labelledby="ordenes-de-compra-tabla">

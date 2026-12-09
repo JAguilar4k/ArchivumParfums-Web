@@ -3,6 +3,8 @@ import { setTimeout as delay } from 'node:timers/promises'
 import type { components } from '../src/api/schema'
 import {
   appointmentDay,
+  catalogStaff,
+  collaboratorRole,
   customer,
   customerPack,
   demoAppointment,
@@ -17,6 +19,7 @@ import {
   panelMovements,
   panelOrders,
   panelPerfume,
+  panelPermissions,
   panelProfile,
   panelServices,
   panelVariants,
@@ -118,6 +121,7 @@ function filteredPerfumes(catalog: Perfume[], query: URLSearchParams): Perfume[]
 
 export async function mockApi(page: Page, options: Options = {}) {
   const requests: Request[] = []
+  const roles = new Map([[collaboratorRole.id, collaboratorRole]])
   const previouslyServed = new Set<string>()
   const featuredPhoto = options.featuredPhoto
   const storePerfumes = featuredPhoto
@@ -144,6 +148,8 @@ export async function mockApi(page: Page, options: Options = {}) {
     const parts = path.split('/').slice(1)
     const method = request.method()
     const body: unknown = request.postDataJSON()
+    const authorization = request.headers().authorization ?? ''
+    const panelAccount = authorization.endsWith('demo-owner') ? owner : authorization.endsWith('demo-catalog') ? catalogStaff : null
     requests.push(request)
 
     if (path === '/cuentas' && method === 'POST') {
@@ -154,7 +160,9 @@ export async function mockApi(page: Page, options: Options = {}) {
       const payload = body as Schemas['StoreSessionRequest']
       const token = payload.correo === owner.correo
         ? 'demo-owner'
-        : payload.correo === platformAdmin.correo ? 'demo-platform' : 'demo-customer'
+        : payload.correo === catalogStaff.correo
+          ? 'demo-catalog'
+          : payload.correo === platformAdmin.correo ? 'demo-platform' : 'demo-customer'
       return json(route, { data: { token, tipo: 'Bearer', vence_en: new Date((options.now ?? new Date()).getTime() + 3_600_000).toISOString() } }, 201)
     }
 
@@ -179,8 +187,48 @@ export async function mockApi(page: Page, options: Options = {}) {
     }
 
     if (parts[0] === 'panel') {
-      if (!request.headers().authorization?.endsWith('demo-owner')) {
+      if (!panelAccount || (panelAccount === catalogStaff && parts[1] !== 'perfumes')) {
         return problem(route, 403, 'prohibido', 'No tiene permiso para esta acción.')
+      }
+
+      if (path === '/panel/permisos' && method === 'GET') {
+        return json(route, { data: panelPermissions })
+      }
+
+      if (parts[1] === 'roles') {
+        const currentRole = roles.get(parts[2] ?? '')
+        if (method === 'GET') {
+          if (parts.length === 2) return json(route, { data: [...roles.values()] })
+          return currentRole ? json(route, { data: currentRole }) : notFound(route)
+        }
+        if (method === 'DELETE' && currentRole) {
+          if (panelMembers.some((member) => member.rol_id === currentRole.id)) {
+            return problem(route, 409, 'conflicto', 'Hay personas con este rol.')
+          }
+          roles.delete(currentRole.id)
+          return route.fulfill({ status: 204 })
+        }
+        if (method === 'POST' || (method === 'PATCH' && currentRole)) {
+          const changes = body as Schemas['SaveRoleRequest']
+          const role = {
+            id: currentRole?.id ?? '0193b0d4-0000-7000-8000-000000000028',
+            nombre: changes.nombre ?? currentRole?.nombre ?? '',
+            permisos: changes.permisos ?? currentRole?.permisos ?? [],
+          }
+          if (!role.nombre || [...roles.values()].some((item) => item.id !== role.id && item.nombre === role.nombre)) {
+            return problem(route, 422, 'datos-invalidos', 'Revisa el nombre.', { nombre: ['Escribe un nombre de rol distinto.'] })
+          }
+          if (!role.permisos.length) {
+            return problem(route, 422, 'datos-invalidos', 'Revisa los permisos.', { permisos: ['Elige al menos un permiso.'] })
+          }
+          roles.set(role.id, role)
+          return json(route, { data: role }, method === 'POST' ? 201 : 200)
+        }
+        return notFound(route)
+      }
+
+      if (path === '/panel/citas' && method === 'GET') {
+        return json(route, { data: [] })
       }
 
       if (path === '/panel/tienda') {
@@ -259,8 +307,7 @@ export async function mockApi(page: Page, options: Options = {}) {
       }
 
       if (path === '/cuenta' && method === 'GET') {
-        const authorization = request.headers().authorization ?? ''
-        const account = authorization.endsWith('demo-owner') ? owner : authorization.endsWith('demo-platform') ? platformAdmin : customer
+        const account = panelAccount ?? (authorization.endsWith('demo-platform') ? platformAdmin : customer)
         return json(route, { data: account })
       }
 

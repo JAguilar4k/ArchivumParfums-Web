@@ -31,8 +31,7 @@ import { useAgendaStore } from './store'
 
 /**
  * "Agenda" of the staff (#13): the appointments of a day or of a week, from `GET /panel/citas`, with the hours of the
- * store. The owner sees those of everyone and may narrow them to one person; a collaborator only receives their own,
- * because the API filters them. Who attended marks a confirmed appointment as attended or not, after a confirmation.
+ * store. The API filters the appointments by the scope of the session.
  * The open agenda changes by itself with the events of Reverb (#16).
  */
 const route = useRoute()
@@ -40,9 +39,12 @@ const router = useRouter()
 const session = useSessionStore()
 const agenda = useAgendaStore()
 
-const isOwner = computed(() => session.role === 'dueno')
+const canViewAll = computed(() => session.can('appointments:view-all'))
+const canFilterPeople = computed(() => canViewAll.value && session.can('staff:manage'))
 const members = useApiData(() => callApi(() => api.GET('/panel/personal')))
-if (isOwner.value) void members.reload()
+watch(canFilterPeople, (allowed) => {
+  if (allowed) void members.reload()
+}, { immediate: true })
 
 const zone = ref<string | null>(null)
 const today = computed(() => todayIn(zone.value ?? 'America/Costa_Rica'))
@@ -52,7 +54,7 @@ const day = computed(() => {
 
   return isDay(asked) ? asked : today.value
 })
-const person = computed(() => (isOwner.value ? textFromQuery(route.query.persona) : ''))
+const person = computed(() => (canFilterPeople.value ? textFromQuery(route.query.persona) : ''))
 const range = computed(() => {
   const desde = week.value ? mondayOf(day.value) : day.value
 
@@ -92,7 +94,7 @@ const summary = computed(() => {
 const people = computed(() => {
   const columns = new Map<string, { id: string; nombre: string }>()
 
-  for (const member of members.data.value?.data ?? []) {
+  for (const member of (canFilterPeople.value ? members.data.value?.data : []) ?? []) {
     if (member.atiende_citas && member.activo && (!person.value || member.id === person.value)) columns.set(member.id, member)
   }
   for (const { persona } of agenda.appointments) {
@@ -120,14 +122,14 @@ function changePerson(): void {
   void router.replace({ name: 'agenda', query: queryWith({ persona: filterPerson.value }) })
 }
 
-watch([() => route.query, today], ([query], [previousQuery]) => {
+watch([() => route.query, today, person], ([query], [previousQuery]) => {
   if (route.name !== 'agenda') return
 
   filterDay.value = day.value
   filterPerson.value = person.value
   if (previousQuery && (query.fecha !== previousQuery.fecha || query.persona !== previousQuery.persona || query.vista !== previousQuery.vista)) {
     const member = members.data.value?.data.find((item) => item.id === person.value)
-    const selected = member ? `, atiende ${member.nombre}` : isOwner.value && !person.value ? ', todas las personas' : ''
+    const selected = member ? `, atiende ${member.nombre}` : canViewAll.value && !person.value ? ', todas las personas' : ''
     filterNotice.value = `Agenda: ${period.value}${selected}.`
   }
 }, { immediate: true })
@@ -173,6 +175,11 @@ function attendance(appointment: AgendaAppointment, asistio: boolean) {
   }
 }
 
+function canMarkAttendance(appointment: AgendaAppointment): boolean {
+  return appointment.estado === 'confirmada' && session.can('appointments:attendance') &&
+    (canViewAll.value || appointment.persona.id === session.account?.persona_id)
+}
+
 async function marked(appointment: AgendaAppointment, estado: string): Promise<void> {
   agenda.setStatus(appointment.id, estado)
   notice.value = `La cita de ${appointment.cliente.nombre} quedó como «${staffStatusLabel(estado)}».`
@@ -201,36 +208,37 @@ async function refreshAgenda(): Promise<void> {
   }
 }
 
-// The owner listens to the whole store and a collaborator to their own appointments (#16).
-const account = session.account
-const channel = isOwner.value
-  ? account?.tienda && `business.${account.tienda.id}.agenda`
-  : account?.persona_id && `member.${account.persona_id}.agenda`
-const stopListening = channel
-  ? listen({
-      channel,
-      event: AGENDA_EVENT,
-      onEvent: (payload) => {
-        const appointment = appointmentOfEvent(payload)
+const channel = computed(() => {
+  const account = session.account
+  if (canViewAll.value && account?.tienda) return `business.${account.tienda.id}.agenda`
+  if (session.can('appointments:view-own') && account?.persona_id) return `member.${account.persona_id}.agenda`
+  return null
+})
+watch(channel, (channel, _, onCleanup) => {
+  if (!channel) return
+  onCleanup(listen({
+    channel,
+    event: AGENDA_EVENT,
+    onEvent: (payload) => {
+      const appointment = appointmentOfEvent(payload)
 
-        if (appointment) agenda.apply(appointment)
-      },
-      onReady: () => {
-        void refreshAgenda()
-      },
-      onConnection: (connected) => {
-        if (!connected) {
-          refreshVersion++
-          refreshing.value = false
-          offline.value = true
-        }
-      },
-    })
-  : () => {}
+      if (appointment) agenda.apply(appointment)
+    },
+    onReady: () => {
+      void refreshAgenda()
+    },
+    onConnection: (connected) => {
+      if (!connected) {
+        refreshVersion++
+        refreshing.value = false
+        offline.value = true
+      }
+    },
+  }))
+}, { immediate: true })
 
 onBeforeUnmount(() => {
   refreshVersion++
-  stopListening()
   agenda.clear()
 })
 </script>
@@ -242,11 +250,11 @@ onBeforeUnmount(() => {
         <p class="panel-head__eyebrow">Agenda</p>
         <h1 ref="heading" tabindex="-1">Agenda</h1>
         <p class="panel-head__lead">
-          {{ isOwner ? 'Las citas de la tienda' : 'Tus citas' }} y los perfumes que hay que llevar. Las horas son las de la
+          {{ canViewAll ? 'Las citas de la tienda' : 'Tus citas' }} y los perfumes que hay que llevar. Las horas son las de la
           tienda.
         </p>
       </div>
-      <RouterLink v-if="isOwner" class="button button--secondary" :to="{ name: 'panel-blocks' }">Bloquear un horario</RouterLink>
+      <RouterLink v-if="session.can('business:configure')" class="button button--secondary" :to="{ name: 'panel-blocks' }">Bloquear un horario</RouterLink>
     </div>
 
     <nav aria-label="Vista de la agenda">
@@ -260,7 +268,7 @@ onBeforeUnmount(() => {
       </ul>
     </nav>
 
-    <div v-if="isOwner" class="panel-toolbar">
+    <div v-if="canFilterPeople" class="panel-toolbar">
       <div class="form-field">
         <label for="agenda-persona">Quién atiende</label>
         <select id="agenda-persona" v-model="filterPerson" name="persona" @change="changePerson">
@@ -307,8 +315,8 @@ onBeforeUnmount(() => {
         <h2 :id="`agenda-${item.date}`" class="agenda__day">{{ item.name }}<template v-if="item.date === today"> (hoy)</template></h2>
         <p v-if="item.appointments.length === 0">Sin citas.</p>
         <div v-else-if="week" class="agenda__list">
-          <AgendaCard v-for="appointment in item.appointments" :key="appointment.id" :appointment="appointment" :show-person="isOwner">
-            <div v-if="appointment.estado === 'confirmada'" class="agenda__actions">
+          <AgendaCard v-for="appointment in item.appointments" :key="appointment.id" :appointment="appointment" :show-person="canViewAll">
+            <div v-if="canMarkAttendance(appointment)" class="agenda__actions">
               <ConfirmAction
                 label="Atendida"
                 :question="`¿Marcar la cita de ${appointment.cliente.nombre} como atendida? No se puede cambiar después.`"
@@ -344,7 +352,7 @@ onBeforeUnmount(() => {
                 <th scope="row" class="agenda__hour">{{ hour }}</th>
                 <td v-for="column in people" :key="column.id">
                   <AgendaCard v-for="appointment in appointmentsAt(item.appointments, hour, column.id)" :key="appointment.id" :appointment="appointment" :show-person="false">
-                    <div v-if="appointment.estado === 'confirmada'" class="agenda__actions">
+                    <div v-if="canMarkAttendance(appointment)" class="agenda__actions">
                       <ConfirmAction
                         label="Atendida"
                         :question="`¿Marcar la cita de ${appointment.cliente.nombre} como atendida? No se puede cambiar después.`"
