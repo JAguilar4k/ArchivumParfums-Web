@@ -148,7 +148,7 @@ async function removed(role: StoreRole): Promise<void> {
                 <td>
                   <ul>
                     <li v-for="choice in choices" :key="choice.clave">{{ choice.descripcion }}</li>
-                    <li v-if="!descriptions.has('staff:manage')">Administrar el personal y los roles</li>
+                    <li v-if="!descriptions.has('staff:manage')">Administra el personal y los roles.</li>
                   </ul>
                 </td>
                 <td>—</td>
