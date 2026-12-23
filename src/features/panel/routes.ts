@@ -1,6 +1,7 @@
 import type { RouteRecordRaw } from 'vue-router'
 
 import { agendaRoute } from '@/features/agenda/routes'
+import { calendarRoutes } from '@/features/calendar/routes'
 
 export const panelRoutes: RouteRecordRaw[] = [
   {
@@ -10,6 +11,7 @@ export const panelRoutes: RouteRecordRaw[] = [
     children: [
       { path: '', name: 'panel', component: () => import('@/shared/ForbiddenView.vue') },
       agendaRoute,
+      ...calendarRoutes,
       {
         path: 'pedidos',
         name: 'panel-orders',

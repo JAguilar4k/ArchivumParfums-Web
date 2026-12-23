@@ -24,7 +24,7 @@ const panelGroups = [
   {
     id: 'citas',
     label: 'Agenda',
-    links: [{ name: 'agenda', permissions: agendaPermissions, label: 'Agenda', icon: 'calendar', under: [] }],
+    links: [{ name: 'agenda', permissions: agendaPermissions, label: 'Agenda', icon: 'calendar', under: ['panel-calendar', 'panel-calendar-return'] }],
   },
   {
     id: 'ventas',

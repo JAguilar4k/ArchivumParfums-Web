@@ -254,7 +254,10 @@ onBeforeUnmount(() => {
           tienda.
         </p>
       </div>
-      <RouterLink v-if="session.can('business:configure')" class="button button--secondary" :to="{ name: 'panel-blocks' }">Bloquear un horario</RouterLink>
+      <div class="form-actions">
+        <RouterLink class="button button--secondary" :to="{ name: 'panel-calendar' }">Mi Google Calendar</RouterLink>
+        <RouterLink v-if="session.can('business:configure')" class="button button--secondary" :to="{ name: 'panel-blocks' }">Bloquear un horario</RouterLink>
+      </div>
     </div>
 
     <nav aria-label="Vista de la agenda">

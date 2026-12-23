@@ -23,6 +23,7 @@ async function noOverflow(page: Page, name: string) {
 
 const [ready] = panelOrders
 const settingsViews = [
+  ['/panel/calendario', 'Mi Google Calendar'],
   ['/panel/servicios', 'Servicios', 'Agregar un servicio', 'Nombre'],
   ['/panel/horarios', 'Horarios'],
   ['/panel/bloqueos?desde=2035-12-01&hasta=2035-12-31', 'Bloqueos de agenda', 'Agregar un bloqueo', 'Quién'],
