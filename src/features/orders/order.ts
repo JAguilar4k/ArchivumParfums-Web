@@ -39,8 +39,8 @@ export function lineStatusLabel(status: OrderLine['estado']): string {
  * Whether the order takes an online payment, as the API admits it (#92): the deposit or the total while it waits for
  * its payment, and the balance once it is ready. The API decides: this only shows or hides the button.
  */
-export function canPay(order: Order): boolean {
-  return (order.estado === 'pendiente_de_pago' && order.por_cobrar_ahora > 0 && !isPastDue(order)) ||
+export function canPay(order: Order, now?: number): boolean {
+  return (order.estado === 'pendiente_de_pago' && order.por_cobrar_ahora > 0 && !isPastDue(order, now)) ||
     (order.estado === 'listo' && order.saldo > 0)
 }
 
@@ -53,8 +53,8 @@ export function isPastDue(order: Pick<Order, 'estado' | 'vence_en'>, now: number
 }
 
 /** The status the pages show: an order whose time to pay ended reads as expired, as the sweep will mark it. */
-export function shownStatus(order: Pick<Order, 'estado' | 'vence_en'>): OrderStatus {
-  return isPastDue(order) ? 'vencido' : order.estado
+export function shownStatus(order: Pick<Order, 'estado' | 'vence_en'>, now?: number): OrderStatus {
+  return isPastDue(order, now) ? 'vencido' : order.estado
 }
 
 /**
@@ -77,8 +77,8 @@ export function isClosed(order: Pick<Order, 'estado'>): boolean {
  * Whether the customer may cancel the order, as the API admits it (#83): before it is ordered from the supplier and
  * before any decant is prepared. The API decides and answers 409 otherwise.
  */
-export function canCancel(order: Order): boolean {
-  return ['pendiente_de_pago', 'confirmado'].includes(order.estado) && !isPastDue(order) &&
+export function canCancel(order: Order, now?: number): boolean {
+  return ['pendiente_de_pago', 'confirmado'].includes(order.estado) && !isPastDue(order, now) &&
     !order.lineas.some((line) => line.estado === 'preparada')
 }
 
