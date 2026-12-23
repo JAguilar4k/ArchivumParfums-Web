@@ -22,6 +22,7 @@ const nombre = ref('')
 const correo = ref('')
 const contrasenaActual = ref('')
 const telefonos = ref<string[]>([])
+const avisosWhatsApp = ref<boolean[]>([])
 const problem = ref<ApiProblem | null>(null)
 const status = ref('')
 const sending = ref(false)
@@ -34,6 +35,7 @@ const saved = useApiData(async () => {
     nombre.value = outcome.data.cuenta.nombre
     correo.value = outcome.data.cuenta.correo
     telefonos.value = outcome.data.tiendas.map((tienda) => tienda.telefono ?? '')
+    avisosWhatsApp.value = outcome.data.tiendas.map((tienda) => Boolean(tienda.whatsapp_aceptado_en))
   }
 
   return outcome
@@ -54,7 +56,10 @@ async function save(): Promise<void> {
   status.value = ''
 
   const nameChanged = nombre.value.trim() !== current.cuenta.nombre
-  const phonesChanged = current.tiendas.some((tienda, index) => telefonos.value[index]?.trim() !== (tienda.telefono ?? ''))
+  const phonesChanged = current.tiendas.some(
+    (tienda, index) =>
+      telefonos.value[index]?.trim() !== (tienda.telefono ?? '') || avisosWhatsApp.value[index] !== Boolean(tienda.whatsapp_aceptado_en),
+  )
 
   if (!nameChanged && !emailChanged.value && !phonesChanged) {
     status.value = 'No hay cambios que guardar.'
@@ -70,7 +75,14 @@ async function save(): Promise<void> {
         ...(emailChanged.value ? { correo: correo.value.trim(), contrasena_actual: contrasenaActual.value } : {}),
         // Every phone goes, so telefonos.0 in a 422 is the first one of the form.
         ...(phonesChanged
-          ? { telefonos: current.tiendas.map((tienda, index) => ({ tienda: tienda.id, telefono: telefonos.value[index]?.trim() || null })) }
+          ? {
+              telefonos: current.tiendas.map((tienda, index) => {
+                const telefono = telefonos.value[index]?.trim() || null
+
+                // Without a phone there is nowhere to send the notices, so clearing it withdraws the consent too.
+                return { tienda: tienda.id, telefono, acepta_whatsapp: telefono !== null && avisosWhatsApp.value[index] === true }
+              }),
+            }
           : {}),
       },
     }),
@@ -199,6 +211,20 @@ async function download(): Promise<void> {
             v-bind="fieldAttributes(problem, `telefonos.${index}.telefono`, `pista-telefono-${index}`)"
           />
           <FieldError :problem="problem" :field="`telefonos.${index}.telefono`" />
+          <label class="checkbox-field">
+            <input
+              :id="`whatsapp-${index}`"
+              v-model="avisosWhatsApp[index]"
+              :name="`telefonos.${index}.acepta_whatsapp`"
+              type="checkbox"
+              v-bind="fieldAttributes(problem, `telefonos.${index}.acepta_whatsapp`, `pista-whatsapp-${index}`)"
+            />
+            Acepto recibir por WhatsApp las confirmaciones de mis pedidos y citas en {{ tienda.nombre }}
+          </label>
+          <p :id="`pista-whatsapp-${index}`" class="field-hint">
+            Escribe el teléfono con el código de país, por ejemplo +506 8888 0001. Puedes retirar tu permiso cuando quieras.
+          </p>
+          <FieldError :problem="problem" :field="`telefonos.${index}.acepta_whatsapp`" />
         </div>
         <FieldError :problem="problem" field="telefonos" />
 

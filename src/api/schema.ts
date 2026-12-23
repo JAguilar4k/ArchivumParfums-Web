@@ -39,7 +39,10 @@ export interface paths {
         delete: operations["accounts.users.destroy"];
         options?: never;
         head?: never;
-        /** Correct the account details and store phones of the signed-in customer. Changing the email requires the current password */
+        /**
+         * Correct the account details, the store phones and the consent of each one to receive notices by WhatsApp of the
+         *     signed-in customer. Changing the email requires the current password
+         */
         patch: operations["accounts.users.update"];
         trace?: never;
     };
@@ -2103,7 +2106,7 @@ export interface components {
         /** PasswordResetRequestedResource */
         PasswordResetRequestedResource: {
             /** @constant */
-            mensaje: "Si el correo tiene una cuenta, le enviamos un enlace para recuperar la contraseña.";
+            mensaje: "Si el correo tiene una cuenta, te enviamos un enlace para recuperar la contraseña.";
         };
         /** PatchDecantBottle */
         PatchDecantBottle: {
@@ -2841,6 +2844,8 @@ export interface components {
                 tienda: string;
                 /** @description A null value clears the store phone. */
                 telefono: string | null;
+                /** @description True accepts the notices of the store by WhatsApp in that phone, false withdraws it. Omitted, the consent stays only if the phone does not change. */
+                acepta_whatsapp?: boolean;
             }[];
         };
         /** UpdateMemberRequest */
@@ -3127,6 +3132,7 @@ export interface operations {
                             id: string;
                             nombre: string;
                             telefono: string | null;
+                            whatsapp_aceptado_en: string | null;
                             citas: components["schemas"]["CustomerAppointmentResource"][];
                             lista_de_espera: components["schemas"]["CustomerWaitlistEntry"][];
                             pedidos: components["schemas"]["OrderResource"][];

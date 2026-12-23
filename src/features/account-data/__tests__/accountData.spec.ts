@@ -13,8 +13,8 @@ afterEach(() => {
 
 const history = { citas: [], lista_de_espera: [], pedidos: [], pagos: [], paquetes_comprados: [], avisos: [] }
 const stores = [
-  { id: '0192f0c4-0000-7000-8000-000000000001', nombre: 'ArchivumParfums', telefono: '8888-0001', ...history },
-  { id: '0192f0c4-0000-7000-8000-000000000003', nombre: 'Aromas del Valle', telefono: null, ...history },
+  { id: '0192f0c4-0000-7000-8000-000000000001', nombre: 'ArchivumParfums', telefono: '8888-0001', whatsapp_aceptado_en: null, ...history },
+  { id: '0192f0c4-0000-7000-8000-000000000003', nombre: 'Aromas del Valle', telefono: null, whatsapp_aceptado_en: null, ...history },
 ]
 
 function exported() {
@@ -116,12 +116,49 @@ describe('"Mis datos"', () => {
     expect(await requests[requests.length - 1]?.json()).toEqual({
       correo: 'ana@example.test',
       contrasena_actual: 'otra-frase',
-      telefonos: [{ tienda: stores[0]?.id, telefono: '8888-0001' }, { tienda: stores[1]?.id, telefono: 'abc' }],
+      telefonos: [
+        { tienda: stores[0]?.id, telefono: '8888-0001', acepta_whatsapp: false },
+        { tienda: stores[1]?.id, telefono: 'abc', acepta_whatsapp: false },
+      ],
     })
     expect(wrapper.get('#error-contrasena_actual').text()).toBe('La contraseña actual no es correcta.')
     expect(wrapper.get('#telefono-1').attributes('aria-invalid')).toBe('true')
     expect(document.activeElement?.id).toBe('contrasena_actual')
     expect((wrapper.get('#contrasena_actual').element as HTMLInputElement).value).toBe('')
+  })
+
+  it('accepts and withdraws the notices by WhatsApp of one store', async () => {
+    const accepted = { ...exported(), tiendas: [{ ...stores[0], telefono: '+50688880001', whatsapp_aceptado_en: '2026-12-23T10:00:00+00:00' }, stores[1]] }
+    let current: unknown = exported()
+    const { requests } = fakeApi({
+      'GET /cuenta/datos': () => json(200, current),
+      'PATCH /cuenta': () => {
+        current = accepted
+
+        return new Response(null, { status: 204 })
+      },
+      'GET /cuenta': () => json(200, { data: accountOf('cliente') }),
+    })
+    const { wrapper } = await open('/cuenta/datos', 'cliente')
+    const checkbox = () => wrapper.get('#whatsapp-0').element as HTMLInputElement
+    const sent = async () => {
+      const patches = requests.filter((request) => request.method === 'PATCH')
+
+      return (await patches[patches.length - 1]?.clone().json())?.telefonos[0]
+    }
+    expect(checkbox().checked).toBe(false)
+
+    await wrapper.get('#telefono-0').setValue('+506 8888 0001')
+    await wrapper.get('#whatsapp-0').setValue(true)
+    await press(wrapper, 'Guardar mis datos')
+
+    expect(await sent()).toEqual({ tienda: stores[0]?.id, telefono: '+506 8888 0001', acepta_whatsapp: true })
+    expect(checkbox().checked).toBe(true)
+
+    await wrapper.get('#whatsapp-0').setValue(false)
+    await press(wrapper, 'Guardar mis datos')
+
+    expect(await sent()).toEqual({ tienda: stores[0]?.id, telefono: '+50688880001', acepta_whatsapp: false })
   })
 
   it('clears a phone that is left empty', async () => {
@@ -136,7 +173,10 @@ describe('"Mis datos"', () => {
     await press(wrapper, 'Guardar mis datos')
 
     expect(await requests.find((request) => request.method === 'PATCH')?.json()).toEqual({
-      telefonos: [{ tienda: stores[0]?.id, telefono: null }, { tienda: stores[1]?.id, telefono: null }],
+      telefonos: [
+        { tienda: stores[0]?.id, telefono: null, acepta_whatsapp: false },
+        { tienda: stores[1]?.id, telefono: null, acepta_whatsapp: false },
+      ],
     })
   })
 

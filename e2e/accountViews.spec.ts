@@ -18,7 +18,7 @@ const waiting = {
 const history = { citas: [], lista_de_espera: [], pedidos: [], pagos: [], paquetes_comprados: [], avisos: [] }
 const exported = {
   cuenta: { id: '0193b0d4-0000-7000-8000-000000000020', nombre: 'Ana Cliente', correo: 'ana@example.test', privacidad_aceptada_en: null, version_aviso_privacidad: null },
-  tiendas: [{ id: store.id, nombre: store.nombre, telefono: '8888-0001', ...history }],
+  tiendas: [{ id: store.id, nombre: store.nombre, telefono: '8888-0001', whatsapp_aceptado_en: null, ...history }],
 }
 const supplier = {
   id: '0193b0d4-0000-7000-8000-000000000041', nombre: 'Distribuidora Aroma', contacto: 'Ana Proveedora',
