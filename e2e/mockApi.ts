@@ -231,6 +231,10 @@ export async function mockApi(page: Page, options: Options = {}) {
         return json(route, { data: [] })
       }
 
+      if (path === '/panel/calendario/conexion') {
+        return json(route, { data: { conectado: true, conectado_en: '2035-12-01T10:00:00-06:00', requiere_reconexion: false } })
+      }
+
       if (path === '/panel/tienda') {
         return json(route, { data: panelProfile })
       }

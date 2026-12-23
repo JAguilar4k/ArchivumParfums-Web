@@ -156,12 +156,18 @@ const blocksHelp = staffHelp('ayuda-panel-bloqueos', 'Bloqueos de agenda',
 const staffMembersHelp = staffHelp('ayuda-panel-personal', 'Personal',
   'Agrega a las personas que trabajan contigo y di quiénes atienden citas. Un colaborador solo ve su agenda.',
 )
+const calendarHelp = staffHelp('ayuda-panel-calendario', 'Mi Google Calendar',
+  'Si atiendes citas, conecta tu calendario de Google. Google te pide permiso para agregar tus citas y para leer tus horas ocupadas, sin mostrar a la tienda qué tienes.',
+  'Si aparece «Hay que conectarlo de nuevo», presiona «Conectar de nuevo» y acepta los dos permisos.',
+)
 
 const staffHelpByRoute: Record<string, HelpSection> = {
   agenda: staffHelp('ayuda-panel-agenda', 'Agenda',
     'Muestra las citas del día o de la semana. Cambia de día con el calendario o con «Día anterior» y «Día siguiente». Si eres la persona dueña, también puedes ver solo las citas de alguien.',
     'Después de cada cita, márcala como atendida o di que la persona no asistió. Las citas nuevas aparecen sin recargar la página.',
   ),
+  'panel-calendar': calendarHelp,
+  'panel-calendar-return': calendarHelp,
   'panel-orders': ordersHelp,
   'panel-order': ordersHelp,
   'panel-perfumes': perfumesHelp,

@@ -160,6 +160,29 @@ for (const colorScheme of ['light', 'dark'] as const) {
   }
 }
 
+test('the Google Calendar of the panel passes axe and fits in 320 px', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await mockApi(page)
+  await page.goto('/iniciar-sesion')
+  await signIn(page, owner.correo)
+  await expect(page.getByRole('heading', { level: 1, name: 'Pedidos' })).toBeVisible()
+
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme })
+    await page.setViewportSize({ width: 1280, height: 960 })
+    await page.goto('/panel/agenda')
+    await page.getByRole('link', { name: 'Mi Google Calendar' }).click()
+    await expect(page.getByRole('heading', { level: 2, name: 'Conectado' })).toBeVisible()
+    await audit(page, `Mi Google Calendar, ${colorScheme}`)
+
+    await page.setViewportSize({ width: 320, height: 800 })
+    await page.getByRole('button', { name: 'Desconectar' }).click()
+    await expect(page.getByRole('button', { name: 'No, volver' })).toBeFocused()
+    await audit(page, `Desconectar, ${colorScheme}`)
+    await noOverflow(page, 'Mi Google Calendar')
+  }
+})
+
 test('explains the 409 of an adjustment and keeps the panel within 320 px', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 760 })
   await mockApi(page)

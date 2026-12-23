@@ -283,6 +283,48 @@ export interface paths {
         patch: operations["businesses.profile.update"];
         trace?: never;
     };
+    "/panel/calendario/conexion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tell whether the calendar of the person of the session is connected, since when and whether to connect it again */
+        get: operations["scheduling.calendar.connection.show"];
+        put?: never;
+        /**
+         * Start the connection: answer the address of Google where the person of the session allows the access to their own
+         *     events and busy times. Google returns to a page of archivum-web, which sends the code to the next endpoint
+         */
+        post: operations["scheduling.calendar.connection.store"];
+        /** Revoke the access in Google and forget the connection of the person of the session; their appointments stay */
+        delete: operations["scheduling.calendar.connection.destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/panel/calendario/conexion/autorizacion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish the connection with the code and the state of the return page. A state of another person, expired or
+         *     already used answers 422, like a code Google rejects
+         */
+        post: operations["scheduling.calendar.connection.authorize"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/panel/importaciones": {
         parameters: {
             query?: never;
@@ -1645,6 +1687,13 @@ export interface components {
             socket_id: string;
             channel_name: string;
         };
+        /** AuthorizeCalendar */
+        AuthorizeCalendar: {
+            /** @description The code Google added to the address of the return page. */
+            code: string;
+            /** @description The state Google sent back with the code. */
+            state: string;
+        };
         /** AvailableSlotResource */
         AvailableSlotResource: {
             inicia_en: string;
@@ -1695,6 +1744,18 @@ export interface components {
                     fuente: string;
                 } | null;
             };
+        };
+        /** CalendarAuthorizationUrl */
+        CalendarAuthorizationUrl: {
+            /** @description Address of Google where the person allows the access; the browser goes there. */
+            url: string;
+        };
+        /** CalendarConnection */
+        CalendarConnection: {
+            conectado: boolean;
+            conectado_en: string | null;
+            /** @description True when Google rejected the access, so the person has to connect the calendar again. */
+            requiere_reconexion: boolean;
         };
         /** CancelAppointmentRequest */
         CancelAppointmentRequest: {
@@ -4184,6 +4245,211 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: components["schemas"]["BusinessProfileResource"];
+                    };
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Acción no permitida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Datos inválidos */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemaDeValidacion"];
+                };
+            };
+            /** @description Error interno */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "scheduling.calendar.connection.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `CalendarConnection` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["CalendarConnection"];
+                    };
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Acción no permitida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Error interno */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "scheduling.calendar.connection.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `CalendarAuthorizationUrl` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["CalendarAuthorizationUrl"];
+                    };
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Acción no permitida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Error interno */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "scheduling.calendar.connection.destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Acción no permitida */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Error interno */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    "scheduling.calendar.connection.authorize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuthorizeCalendar"];
+            };
+        };
+        responses: {
+            /** @description `CalendarConnection` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["CalendarConnection"];
                     };
                 };
             };
