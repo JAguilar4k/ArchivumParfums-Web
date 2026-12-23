@@ -13,6 +13,7 @@ import { useApiData } from '@/shared/useApiData'
 import CancelOrderButton from './CancelOrderButton.vue'
 import { amountToPay, canCancel, canPay, isClosed, orderTitle, shownStatus, statusLabel } from './order'
 import UnfinishedPaymentNotice from './UnfinishedPaymentNotice.vue'
+import { useOrderClock } from './useOrderClock'
 
 /**
  * "Mis pedidos" (#130), from `GET /cuenta/pedidos`: each order with its status in Spanish, what is paid and the
@@ -35,6 +36,7 @@ const orders = useApiData(
 )
 
 const meta = computed(() => orders.data.value?.meta ?? null)
+const now = useOrderClock(() => orders.data.value?.data ?? [])
 const heading = useTemplateRef<HTMLElement>('heading')
 const notice = ref('')
 
@@ -83,10 +85,10 @@ watch(page, (current, previous) => {
             </div>
             <div>
               <dt>Estado</dt>
-              <dd class="orders__status">{{ statusLabel(shownStatus(order)) }}</dd>
+              <dd class="orders__status">{{ statusLabel(shownStatus(order, now)) }}</dd>
             </div>
             <!-- While the order waits for its payment, "Pagar" charges this amount and not the balance. -->
-            <div v-if="order.estado === 'pendiente_de_pago'">
+            <div v-if="shownStatus(order, now) === 'pendiente_de_pago'">
               <dt>Por cobrar ahora</dt>
               <dd>{{ formatColones(order.por_cobrar_ahora) }}</dd>
             </div>
@@ -94,13 +96,13 @@ watch(page, (current, previous) => {
               <dt>Pagado</dt>
               <dd>{{ formatColones(order.pagado) }}</dd>
             </div>
-            <div v-if="!isClosed({ estado: shownStatus(order) })">
+            <div v-if="!isClosed({ estado: shownStatus(order, now) })">
               <dt>Saldo</dt>
               <dd>{{ formatColones(order.saldo) }}</dd>
             </div>
           </dl>
           <RouterLink
-            v-if="canPay(order)"
+            v-if="canPay(order, now)"
             :id="`pagar-${order.id}`"
             :to="{ name: 'order', params: { pedido: order.id } }"
             :aria-labelledby="`pagar-${order.id} pedido-${order.id}`"
@@ -109,7 +111,7 @@ watch(page, (current, previous) => {
             Elegir cómo pagar {{ formatColones(amountToPay(order)) }}
           </RouterLink>
           <CancelOrderButton
-            v-if="canCancel(order)"
+            v-if="canCancel(order, now)"
             :order="order"
             :described-by="`pedido-${order.id}`"
             @cancelled="reloadAndFocus('Se canceló el pedido.')"

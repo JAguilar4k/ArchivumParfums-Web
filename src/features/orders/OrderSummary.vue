@@ -5,6 +5,7 @@ import { RouterLink } from 'vue-router'
 import MlAmount from '@/shared/MlAmount.vue'
 import { formatColones } from '@/shared/money'
 import { isClosed, isPastDue, lineStatusLabel, shownStatus, statusLabel, type Order } from './order'
+import { useOrderClock } from './useOrderClock'
 
 /**
  * An order with the amounts exactly as the API calculated them (#130): the client adds nothing up. The time to pay is
@@ -14,10 +15,10 @@ import { isClosed, isPastDue, lineStatusLabel, shownStatus, statusLabel, type Or
  */
 const props = defineProps<{ order: Order }>()
 
-/** Only decants are held for the order while it waits for its payment: an order of bottles alone frees nothing. */
+const now = useOrderClock(() => [props.order])
 /** An order whose time to pay ended owes nothing either, as an expired one. */
-const closed = computed(() => isClosed({ estado: shownStatus(props.order) }))
-
+const closed = computed(() => isClosed({ estado: shownStatus(props.order, now.value) }))
+/** Only decants are held for the order while it waits for its payment: an order of bottles alone frees nothing. */
 const holdsDecants = computed(() => props.order.lineas.some((line) => line.tipo === 'decant'))
 const dateTime = new Intl.DateTimeFormat('es-CR', { dateStyle: 'long', timeStyle: 'short' })
 </script>
@@ -32,7 +33,7 @@ const dateTime = new Intl.DateTimeFormat('es-CR', { dateStyle: 'long', timeStyle
       </div>
       <div>
         <dt>Estado</dt>
-        <dd class="order-summary__status">{{ statusLabel(shownStatus(order)) }}</dd>
+        <dd class="order-summary__status">{{ statusLabel(shownStatus(order, now)) }}</dd>
       </div>
       <div>
         <dt>Subtotal</dt>
@@ -54,7 +55,7 @@ const dateTime = new Intl.DateTimeFormat('es-CR', { dateStyle: 'long', timeStyle
     <p>
       Consulta en la ayuda <RouterLink to="/ayuda#ayuda-pedidos">qué significan los montos y los estados de un pedido</RouterLink>.
     </p>
-    <p v-if="isPastDue(order) && order.vence_en" class="order-summary__deadline">
+    <p v-if="isPastDue(order, now) && order.vence_en" class="order-summary__deadline">
       El plazo para pagar venció el {{ dateTime.format(new Date(order.vence_en)) }}<template v-if="holdsDecants">
         y tus decants vuelven a quedar disponibles para otras personas</template>. Si todavía lo quieres, crea el pedido de
       nuevo.

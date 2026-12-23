@@ -5,7 +5,7 @@ import { RouterLink } from 'vue-router'
 import { api } from '@/api/client'
 import { callApi } from '@/api/problem'
 import { formatColones } from '@/shared/money'
-import { isClosed, orderTitle, type Order } from './order'
+import { isClosed, isPastDue, orderTitle, type Order } from './order'
 import { clearPendingPayment, readPendingPayment } from './pendingPayment'
 
 /**
@@ -77,6 +77,11 @@ async function evaluate(): Promise<void> {
   if (isClosed(loaded)) {
     clearPendingPayment()
 
+    return
+  }
+
+  // Nothing to try again once the time to pay ended; the attempt is kept in case the API still credits it.
+  if (isPastDue(loaded)) {
     return
   }
 
